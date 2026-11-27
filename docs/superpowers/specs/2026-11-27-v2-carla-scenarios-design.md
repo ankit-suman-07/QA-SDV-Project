@@ -111,6 +111,13 @@ decided.
   - `status` is `SUCCEEDED` once the change has been applied: the prop is spawned
     and confirmed present in the world, or destroyed and confirmed gone.
   - It is `FAILED` if the spawn or destroy failed. An unknown ID is 404.
+  - `executionStartedAt` is the wall-clock UTC when the main loop started applying
+    the change, not the simulation-mapped time. The backend rejects a success whose
+    start is before its `requestedAt` or after its own current time. The runner and
+    backend share the host clock (the Docker Desktop VM syncs to it). The ground
+    truth stores both times.
+  - Checked in `V2ActionTracker`: the backend polls `results[...]` for every
+    action, scenario actions included, and enforces that window.
 - Request bodies are capped at 64 KiB and the endpoints have no authentication.
   They are loopback mocks, like V1 (V2-C7).
 
@@ -124,6 +131,11 @@ decided.
 - The expected distance is calculated from the attachment geometry and the prop's
   bounding box, not read from the LiDAR. That is the "independent" part of the
   ground truth.
+- The obstruction must hold while the cars drive, as they will in the demo. The
+  pass criterion for the evidence:
+  - while injected, the observed distance is within ±0.5 m of the geometric
+    expectation on every frame
+  - after clear on open road, it's back above 10 m (50 m when nothing is ahead)
 - **Risk to check first:** whether the ray-cast LiDAR detects a prop attached to
   the same parent vehicle. The first implementation step is a live check. If it
   can't, the fallback is a prop placed in the world and moved to the car's front
@@ -137,13 +149,16 @@ simulation seconds since the run origin.
   but its frames are discarded. The vehicle gets no observations, so the source
   goes silent (gap over 0.5 s), as V2-C2 requires. The run log records
   `NO_SENSOR_DATA`.
-- **`DEGRADE_START` / `DEGRADE_END`:** the sensor is swapped for one pointing at
-  the sky. Its scans are empty, so the extraction produces `INVALID_FRAME`, and the
+- **`DEGRADE_START` / `DEGRADE_END`:** the same sensor actor is turned to point at
+  the sky (`set_transform` relative to the car, pitch +90°), and turned back on
+  `END`. Its scans are empty, so the extraction produces `INVALID_FRAME`, and the
   observation is `sensorAvailable=false` with a null distance (CRITICAL sensor
   failure).
-  - The empty scans are real CARLA output, not fabricated.
-  - The sensor swap means the vehicle's sensor actor ID changes. The ground truth
-    records both IDs; the manifest keeps the original.
+  - The empty scans are real CARLA output, not fabricated, and the sensor ID never
+    changes.
+  - Fallback, if a re-aimed sensor still returns points: swap the sensor for one
+    pointing at the sky, and record both sensor IDs in the ground truth. The
+    publisher doesn't key on `sensorId`, so the swap is safe for it.
 - `INJECT_OBSTRUCTION` / `CLEAR_OBSTRUCTION` may also appear in a timeline for
   repeatable recorded runs. In that case there is no `actionId`.
 
@@ -200,6 +215,17 @@ No repository configuration owned by others is edited.
     observations showing about 3 m on vehicle-002 only
   - one dropout run and one degradation run
   - each replayed through the actual `Publisher`
+
+## Calls made in review (Emmanuel to check)
+
+- `executionStartedAt` is the wall-clock UTC at apply time, because the backend
+  checks it against its own clock.
+- Degradation re-aims the same sensor. A sensor swap is used only if that fails.
+- The obstruction tolerance is ±0.5 m, and it must work while the cars drive.
+- This is built stacked on PR #71. If #71 changes in review, this branch is rebased.
+  The provider and the timeline live in their own modules, and the runner loop only
+  gains a hook that applies queued changes before each tick, to keep the coupling
+  small.
 
 ## Left to the builder
 
