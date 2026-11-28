@@ -1336,3 +1336,308 @@ def test_shared_c5_store_persists_health_and_same_observation_status_before_ack(
         for gate in release:
             gate.set()
         subscriber.stop()
+
+
+def test_health_receipt_publishes_only_after_confirmed_c5_persistence(monkeypatch):
+    from ditto.c5_ditto_store import C5HealthStore
+    from ditto.mqtt_ingress import MAX_PAYLOAD_BYTES, decode_json
+
+    event = event_at(0)
+    raw = json.dumps(event, indent=2).encode("utf-8")
+    accepted = fingerprint_envelope(TOPIC, raw)
+    assert event["vehicleId"] == TARGET == "vehicle-003"
+    assert (event["sessionId"], event["sessionGeneration"]) == ("session-1", 1)
+    observation_ref = {key: event[key] for key in ("eventId", "sequence", "frame", "sourceTimestamp")}
+    expected_receipt = {
+        "schemaVersion": "2.0.0",
+        "vehicleId": TARGET,
+        "sessionId": "session-1",
+        "sessionGeneration": 1,
+        "observationRef": observation_ref,
+    }
+
+    def verify_delivery(*, enable_receipts):
+        http = DittoHTTP()
+        before = deepcopy(http.twins)
+        legacy_request = Mock(side_effect=AssertionError("C5 health reached the legacy writer"))
+        config = DittoConfig("http://ditto.invalid", "fixture", "fixture")
+        ingress = Ingress(DittoWriter(config, request=legacy_request))
+        store = C5HealthStore(config, initial_sessions={TARGET: "session-1"},
+                              max_observations=3, request=http)
+        client = Mock()
+        client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+        entered, release, acked, published = Event(), Event(), Event(), Event()
+        results, ack_snapshots, receipt_snapshots = [], [], []
+
+        def hold_put():
+            entered.set()
+            assert release.wait(5), "test did not release the health write"
+
+        persist_health = store.persist_health
+
+        def observe_health(topic, payload):
+            result = persist_health(topic, payload)
+            results.append((topic, payload, result))
+            return result
+
+        def snapshot():
+            return tuple(results), deepcopy(http.twins)
+
+        def ack(mid, qos):
+            ack_snapshots.append((mid, qos, snapshot()))
+            acked.set()
+            return 0
+
+        def publish_receipt(topic, payload, *, qos, retain):
+            receipt_snapshots.append(snapshot())
+            published.set()
+            return SimpleNamespace(rc=0, mid=90)
+
+        monkeypatch.setattr(store, "persist_health", observe_health)
+        client.ack.side_effect = ack
+        client.publish.side_effect = publish_receipt
+        http.before_put.append(hold_put)
+        options = {"receipt_publisher": client.publish} if enable_receipts else {}
+        subscriber = Subscriber(ingress, MqttConfig(), client=client, status_store=store,
+                                require_shared_store=True, **options)
+        try:
+            client.on_connect(client, None, {}, 0, None)
+            for mid in (11, 12, 13):
+                client.on_subscribe(client, None, mid, [1], None)
+            client.on_message(client, None, SimpleNamespace(
+                topic=TOPIC, payload=raw, mid=89, qos=1, retain=False,
+            ))
+            assert entered.wait(2), "health delivery did not reach the real C5 store"
+            client.publish.assert_not_called()
+            client.ack.assert_not_called()
+            assert results == [] and http.twins == before
+            assert "v2" not in http.twins[TARGET]["features"]
+
+            release.set()
+            assert acked.wait(2), "confirmed health persistence did not trigger PUBACK"
+            if enable_receipts:
+                assert published.wait(2), "confirmed health persistence did not publish a receipt"
+        finally:
+            release.set()
+            subscriber.stop()
+
+        committed = deepcopy(http.twins)
+        props = committed[TARGET]["features"]["v2"]["properties"]
+        assert {key: value for key, value in props.items() if key != "_ingress"} == properties(event)
+        assert props["_ingress"]["latest"] == {
+            **observation_ref, "sessionId": "session-1", "sessionGeneration": 1,
+            "fingerprint": accepted.sha256,
+        }
+        assert props["_ingress"]["observationCount"] == 1
+        assert len(http.put_headers()) == 1
+        after_persistence = ((TOPIC, raw, accepted),), committed
+        assert ack_snapshots == [(89, 1, after_persistence)]
+        client.ack.assert_called_once_with(89, 1)
+        legacy_request.assert_not_called()
+        if enable_receipts:
+            assert receipt_snapshots == [after_persistence]
+            client.publish.assert_called_once()
+            (topic, payload), kwargs = client.publish.call_args
+            assert topic == "sdv/vehicle-003/v2/health/receipt"
+            assert kwargs == {"qos": 1, "retain": False}
+            wire = payload.encode("utf-8") if isinstance(payload, str) else payload
+            assert isinstance(wire, bytes) and len(wire) <= MAX_PAYLOAD_BYTES
+            assert decode_json(wire, max_bytes=MAX_PAYLOAD_BYTES) == expected_receipt
+        else:
+            client.publish.assert_not_called()
+
+    verify_delivery(enable_receipts=False)
+    verify_delivery(enable_receipts=True)
+
+
+def test_failed_health_receipt_publish_retries_without_duplicate_ditto_write(monkeypatch, caplog):
+    from ditto.c5_ditto_store import C5HealthStore
+    from ditto.mqtt_ingress import MAX_PAYLOAD_BYTES, decode_json
+    from test_v2_ditto_writer import FEATURE_PATH
+
+    event = event_at(0)
+    raw = json.dumps(event, indent=2).encode("utf-8")
+    accepted = fingerprint_envelope(TOPIC, raw)
+    expected_receipt = {
+        "schemaVersion": "2.0.0",
+        "vehicleId": TARGET,
+        "sessionId": "session-1",
+        "sessionGeneration": 1,
+        "observationRef": {
+            key: event[key] for key in ("eventId", "sequence", "frame", "sourceTimestamp")
+        },
+    }
+    http = DittoHTTP()
+    legacy_request = Mock(side_effect=AssertionError("C5 health reached the legacy writer"))
+    config = DittoConfig("http://ditto.invalid", "fixture", "fixture")
+    ingress = Ingress(DittoWriter(config, request=legacy_request))
+    store = C5HealthStore(config, initial_sessions={TARGET: "session-1"},
+                          max_observations=3, request=http)
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+    retry_entered, release_retry = Event(), Event()
+    publish_entered, release_publish, acked = Event(), Event(), Event()
+    results, local_acceptances, ack_snapshots = [], [], []
+    persist_health = store.persist_health
+
+    def observe_health(topic, payload):
+        if len(results) == 1:
+            retry_entered.set()
+            assert release_retry.wait(5), "test did not release the durable retry"
+        result = persist_health(topic, payload)
+        results.append((topic, payload, result))
+        return result
+
+    def publish_receipt(topic, payload, *, qos, retain):
+        if client.publish.call_count == 1:
+            raise ConnectionError("fixture: local receipt publication failed")
+        publish_entered.set()
+        assert release_publish.wait(5), "test did not release the receipt publisher"
+        local_acceptances.append((topic, payload, qos, retain))
+        return SimpleNamespace(rc=0, mid=92)
+
+    def ack(mid, qos):
+        ack_snapshots.append((mid, qos, subscriber._generation, tuple(local_acceptances)))
+        acked.set()
+        return 0
+
+    monkeypatch.setattr(store, "persist_health", observe_health)
+    client.publish.side_effect = publish_receipt
+    client.ack.side_effect = ack
+    subscriber = Subscriber(ingress, MqttConfig(retry_seconds=0.001), client=client,
+                            status_store=store, require_shared_store=True,
+                            receipt_publisher=client.publish)
+    try:
+        client.on_connect(client, None, {}, 0, None)
+        for mid in (11, 12, 13):
+            client.on_subscribe(client, None, mid, [1], None)
+        generation = subscriber._generation
+        client.on_message(client, None, SimpleNamespace(
+            topic=TOPIC, payload=raw, mid=91, qos=1, retain=False,
+        ))
+        assert retry_entered.wait(2), "receipt failure did not trigger the worker retry"
+        client.publish.assert_called_once()
+        client.ack.assert_not_called()
+        assert not local_acceptances
+        assert results == [(TOPIC, raw, accepted)]
+
+        committed = deepcopy(http.twins)
+        etag = http.etag(TARGET)
+        props = committed[TARGET]["features"]["v2"]["properties"]
+        assert {key: value for key, value in props.items() if key != "_ingress"} == properties(event)
+        assert props["_ingress"]["latest"] == {
+            **expected_receipt["observationRef"],
+            "sessionId": "session-1", "sessionGeneration": 1, "fingerprint": accepted.sha256,
+        }
+        assert props["_ingress"]["observationCount"] == 1
+        assert len(http.put_headers()) == 1
+
+        release_retry.set()
+        assert publish_entered.wait(2), "successful durable health reconciliation was not observed"
+        assert results == [(TOPIC, raw, accepted)] * 2
+        assert http.twins == committed and http.etag(TARGET) == etag
+        assert len(http.put_headers()) == 1
+        client.ack.assert_not_called()
+        assert not local_acceptances
+
+        release_publish.set()
+        assert acked.wait(2), "local receipt acceptance did not release the inbound PUBACK"
+        assert len(local_acceptances) == 1
+        topic, payload, qos, retain = local_acceptances[0]
+        assert topic == "sdv/vehicle-003/v2/health/receipt"
+        assert qos == 1 and retain is False
+        assert isinstance(payload, bytes) and len(payload) <= MAX_PAYLOAD_BYTES
+        assert decode_json(payload, max_bytes=MAX_PAYLOAD_BYTES) == expected_receipt
+        assert client.publish.call_count == 2
+        assert client.publish.call_args_list[0] == client.publish.call_args_list[1]
+        client.ack.assert_called_once_with(91, 1)
+        assert ack_snapshots == [(91, 1, generation, tuple(local_acceptances))]
+        assert http.twins == committed and http.etag(TARGET) == etag
+        assert [path for method, path, _ in http.calls if method == "PUT"] == [FEATURE_PATH]
+        assert not any(record.msg.startswith("event_rejected") for record in caplog.records)
+        legacy_request.assert_not_called()
+    finally:
+        release_retry.set()
+        release_publish.set()
+        subscriber.stop()
+
+
+def test_unresolved_health_persistence_produces_no_receipt_or_puback(monkeypatch, caplog):
+    import requests
+
+    from ditto.c5_ditto_store import C5HealthStore
+    from ditto.v1_writer import DittoError
+    from test_v2_ditto_writer import FEATURE_PATH, THING_PATH
+
+    event = event_at(0)
+    raw = json.dumps(event, indent=2).encode("utf-8")
+    assert (event["vehicleId"], event["sessionId"], event["sessionGeneration"]) == (
+        TARGET, "session-1", 1,
+    )
+    http = DittoHTTP()
+    before, etag = deepcopy(http.twins), http.etag(TARGET)
+    legacy_request = Mock(side_effect=AssertionError("C5 health reached the legacy writer"))
+    config = DittoConfig("http://ditto.invalid", "fixture", "fixture")
+    ingress = Ingress(DittoWriter(config, request=legacy_request))
+    store = C5HealthStore(config, initial_sessions={TARGET: "session-1"},
+                          max_observations=3, request=http)
+    persist_health = store.persist_health
+    status = Mock(wraps=store.persist_status)
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+    retry_entered, release_retry = Event(), Event()
+    calls, errors, results = [], [], []
+
+    def timeout_before_commit():
+        raise requests.Timeout("fixture: health PUT timed out before commit")
+
+    def observe_health(topic, payload):
+        calls.append((topic, payload))
+        if len(calls) > 1:
+            retry_entered.set()
+            assert release_retry.wait(5), "test did not release the health retry"
+        try:
+            result = persist_health(topic, payload)
+        except DittoError as error:
+            errors.append(error.code)
+            raise
+        results.append(result)
+        return result
+
+    http.before_put.extend((timeout_before_commit, timeout_before_commit))
+    monkeypatch.setattr(store, "persist_health", observe_health)
+    monkeypatch.setattr(store, "persist_status", status)
+    client.disconnect.side_effect = release_retry.set
+    subscriber = Subscriber(ingress, MqttConfig(retry_seconds=0.001), client=client,
+                            status_store=store, require_shared_store=True,
+                            receipt_publisher=client.publish)
+    try:
+        client.on_connect(client, None, {}, 0, None)
+        for mid in (11, 12, 13):
+            client.on_subscribe(client, None, mid, [1], None)
+        client.on_message(client, None, SimpleNamespace(
+            topic=TOPIC, payload=raw, mid=93, qos=1, retain=False,
+        ))
+        assert retry_entered.wait(2), "unresolved health write did not enter the worker retry"
+        assert calls == [(TOPIC, raw), (TOPIC, raw)]
+        assert errors == ["C5_WRITE_UNRESOLVED"]
+        assert results == []
+        assert len(http.put_headers()) == 1
+        methods_and_paths = [(method, path) for method, path, _ in http.calls]
+        put_index = methods_and_paths.index(("PUT", FEATURE_PATH))
+        assert ("GET", THING_PATH) in methods_and_paths[put_index + 1:]
+        assert http.twins == before and http.etag(TARGET) == etag
+        assert "v2" not in http.twins[TARGET]["features"]
+        assert any(record.msg.startswith("persistence_pending")
+                   and "C5_WRITE_UNRESOLVED" in record.getMessage()
+                   for record in caplog.records)
+    finally:
+        # stop() sets the shutdown flag before disconnect releases the retry gate.
+        subscriber.stop()
+
+    client.publish.assert_not_called()
+    client.ack.assert_not_called()
+    legacy_request.assert_not_called()
+    status.assert_not_called()
+    assert not any(record.msg.startswith("event_rejected") for record in caplog.records)
+    assert http.twins == before and http.etag(TARGET) == etag

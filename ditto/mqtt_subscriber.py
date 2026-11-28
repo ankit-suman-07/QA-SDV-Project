@@ -6,8 +6,8 @@ import os
 from queue import Empty, Full, Queue
 from threading import Event, Lock, Thread
 
-from ditto.mqtt_ingress import (EventError, V2_VEHICLES, VEHICLES, decode_event,
-                                decode_v2_health, is_v2_health_topic)
+from ditto.mqtt_ingress import (MAX_PAYLOAD_BYTES, EventError, V2_VEHICLES, VEHICLES,
+                                decode_event, decode_v2_health, encode_json, is_v2_health_topic)
 
 LOG = logging.getLogger(__name__)
 _V1_HEALTH_FILTER = 'sdv/+/health'
@@ -71,7 +71,11 @@ class Subscriber:
     """
 
     def __init__(self, ingress, config=None, *, client=None,
-                 status_store=None, require_shared_store=False):
+                 status_store=None, require_shared_store=False, receipt_publisher=None):
+
+        if receipt_publisher is not None:
+            if not require_shared_store or not callable(receipt_publisher):
+                raise ValueError("receipt_publisher requires a callable and require_shared_store")
 
         if require_shared_store:
             if status_store is None:
@@ -91,6 +95,7 @@ class Subscriber:
 
         self.ingress = ingress
         self._status_store = status_store
+        self._receipt_publisher = receipt_publisher
         self.config = config or MqttConfig.from_env()
         self.client = client if client is not None else create_client(self.config)
         self._stopping = Event()
@@ -250,6 +255,23 @@ class Subscriber:
         except Full:
             self._fail('QUEUE_FULL')
 
+    def _publish_health_receipt(self, persisted):
+        """Queue the proposed receipt through an explicitly injected publisher."""
+        event = persisted.envelope
+        receipt = {field: event[field] for field in (
+            'schemaVersion', 'vehicleId', 'sessionId', 'sessionGeneration',
+        )}
+        receipt['observationRef'] = {field: event[field] for field in (
+            'eventId', 'sequence', 'frame', 'sourceTimestamp',
+        )}
+        payload = encode_json(receipt)
+        if len(payload) > MAX_PAYLOAD_BYTES:
+            raise ValueError('HEALTH_RECEIPT_TOO_LARGE')
+        result = self._receipt_publisher(f"sdv/{event['vehicleId']}/v2/health/receipt",
+                                         payload, qos=1, retain=False)
+        if result.rc != 0:
+            raise RuntimeError('HEALTH_RECEIPT_PUBLISH_FAILED')
+
     def _worker(self, queue):
         while not self._stopping.is_set():
             try:
@@ -259,7 +281,7 @@ class Subscriber:
             try:
                 while not self._stopping.is_set():
                     try:
-                        persist(topic, payload)
+                        persisted = persist(topic, payload)
                     except EventError as error:
                         LOG.warning('event_rejected code=%s topic=%r vehicle=%r event=%r',
                                     error.code, topic, vehicle, event_id)
@@ -273,6 +295,16 @@ class Subscriber:
                     else:
                         LOG.info('event_persisted topic=%r vehicle=%r event=%r',
                                  topic, vehicle, event_id)
+                        if self._receipt_publisher is not None and is_v2_health_topic(topic):
+                            try:
+                                self._publish_health_receipt(persisted)
+                            except Exception as error:
+                                # Local publish failure says nothing about durable health state.
+                                # Retry through the store so only the current exact event emits a receipt.
+                                LOG.error('receipt_pending code=%s topic=%r vehicle=%r event=%r',
+                                          type(error).__name__, topic, vehicle, event_id)
+                                self._stopping.wait(self.config.retry_seconds)
+                                continue
                     self._ack(mid, qos, generation)
                     break
             finally:
