@@ -2,13 +2,14 @@
 
 from copy import deepcopy
 import json
-from threading import Event
+from threading import Event, current_thread
 from types import SimpleNamespace
 from unittest.mock import Mock
 from urllib.parse import urlsplit
 
 import pytest
 
+from ditto.c5_fingerprint import fingerprint_envelope
 from ditto.mqtt_ingress import Ingress
 from ditto.mqtt_subscriber import MqttConfig, Subscriber
 from ditto.v1_writer import DittoConfig, DittoWriter
@@ -309,6 +310,525 @@ def test_v2_suback_denial_preserves_v1_delivery_and_persistence_gated_ack(caplog
         assert all(f"/things/{thing_id}" in url for _, url, _ in http.calls)
         assert any("v2" in record.getMessage().lower() and "subscr" in record.getMessage().lower()
                    for record in caplog.records)
+    finally:
+        release.set()
+        subscriber.stop()
+
+
+def test_opt_in_status_uses_vehicle_worker_and_acks_only_after_persistence():
+    config = MqttConfig()
+    health_filters = ["sdv/+/health", "sdv/+/v2/health"]
+    http = DittoHTTP()
+    ingress = Ingress(DittoWriter(
+        DittoConfig("http://ditto.invalid", "fixture", "fixture"), request=http,
+    ))
+    default_client = Mock()
+    default_client.subscribe.side_effect = [(0, 1), (0, 2)]
+    default = Subscriber(ingress, config, client=default_client)
+    try:
+        default.on_connect(default_client, None, {}, 0, None)
+        assert [(args[0], kwargs["qos"]) for args, kwargs in
+                default_client.subscribe.call_args_list] == [(topic, 1) for topic in health_filters]
+    finally:
+        default.stop()
+
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+    entered, release, confirmed, acked = Event(), Event(), Event(), Event()
+    calls = []
+    ack_snapshots = []
+    topic = "sdv/vehicle-003/v2/status"
+    status_filter = "sdv/+/v2/status"
+    event = event_at(0)
+    status = {
+        **{field: event[field] for field in ("schemaVersion", "vehicleId", "sessionId", "sessionGeneration")},
+        "statusEventId": "vehicle-003-reset-1",
+        "statusRevision": 1,
+        "evaluationTimestamp": event_at(1)["sourceTimestamp"],
+        "observationRef": {field: event[field] for field in ("eventId", "sequence", "frame", "sourceTimestamp")},
+        "recoveryState": "NONE",
+        "recoveryStartedAt": None,
+        "sourceSilent": False,
+        "health": "CRITICAL",
+        "faults": ["LIDAR_OBSTRUCTION"],
+    }
+    raw = json.dumps(status, indent=2).encode("utf-8")
+    expected = fingerprint_envelope(topic, raw)
+
+    def persist_status(status_topic, payload):
+        calls.append((current_thread().name, status_topic, payload,
+                      fingerprint_envelope(status_topic, payload)))
+        entered.set()
+        assert release.wait(5), "test did not release the pending status write"
+        confirmed.set()
+        return expected
+
+    def ack(mid, qos):
+        ack_snapshots.append((mid, qos, confirmed.is_set(), subscriber._generation))
+        acked.set()
+        return 0
+
+    status_store = SimpleNamespace(persist_status=Mock(side_effect=persist_status))
+    client.ack.side_effect = ack
+    subscriber = Subscriber(ingress, config, client=client, status_store=status_store)
+    try:
+        subscriber.on_connect(client, None, {}, 0, None)
+        client.manual_ack_set.assert_called_once_with(True)
+        filters = {args[0]: kwargs["qos"] for args, kwargs in client.subscribe.call_args_list}
+        assert filters == {name: 1 for name in [*health_filters, status_filter]}
+        for mid in (11, 12, 13):
+            subscriber.on_subscribe(client, None, mid, [1], None)
+        generation = subscriber._generation
+        subscriber.on_message(client, None, SimpleNamespace(
+            topic=topic, payload=raw, mid=71, qos=1, retain=False,
+        ))
+        assert entered.wait(2), "status delivery did not reach the worker"
+        assert calls == [("ingress-vehicle-003", topic, raw, expected)]
+        assert not confirmed.is_set()
+        client.ack.assert_not_called()
+        assert http.calls == []
+
+        release.set()
+        assert acked.wait(2), "confirmed status persistence did not trigger an ACK"
+        status_store.persist_status.assert_called_once_with(topic, raw)
+        client.ack.assert_called_once_with(71, 1)
+        assert ack_snapshots == [(71, 1, True, generation)]
+        assert http.calls == []
+    finally:
+        release.set()
+        subscriber.stop()
+
+
+def test_status_worker_cannot_ack_reused_mid_after_reconnect():
+    http = DittoHTTP()
+    ingress = Ingress(DittoWriter(
+        DittoConfig("http://ditto.invalid", "fixture", "fixture"), request=http,
+    ))
+    client = Mock()
+    client.subscribe.side_effect = [(0, mid) for mid in (11, 12, 13, 21, 22, 23)]
+    old_entered, new_entered = Event(), Event()
+    release_old, release_new = Event(), Event()
+    status_acked, health_acked = Event(), Event()
+    transitions = []
+    ack_snapshots = []
+    topic = f"sdv/{TARGET}/v2/status"
+    health = event_at(0)
+    old = {
+        **{field: health[field] for field in (
+            "schemaVersion", "vehicleId", "sessionId", "sessionGeneration", "health", "faults",
+        )},
+        "statusEventId": "vehicle-003-before-reconnect",
+        "statusRevision": 1,
+        "evaluationTimestamp": event_at(1)["sourceTimestamp"],
+        "observationRef": {field: health[field] for field in (
+            "eventId", "sequence", "frame", "sourceTimestamp",
+        )},
+        "recoveryState": "NONE",
+        "recoveryStartedAt": None,
+        "sourceSilent": False,
+    }
+    new = dict(old, statusEventId="vehicle-003-after-reconnect", statusRevision=2,
+               evaluationTimestamp=event_at(2)["sourceTimestamp"], sourceSilent=True)
+    raw_old, raw_new = (json.dumps(status).encode("utf-8") for status in (old, new))
+    gates = {raw_old: (old_entered, release_old), raw_new: (new_entered, release_new)}
+
+    def persist_status(status_topic, payload):
+        fingerprint = fingerprint_envelope(status_topic, payload)
+        entered, release = gates[payload]
+        transitions.append(("entered", payload, current_thread().name))
+        entered.set()
+        assert release.wait(5), "test did not release the pending status write"
+        transitions.append(("confirmed", payload, current_thread().name))
+        return fingerprint
+
+    def ack(mid, qos):
+        ack_snapshots.append((mid, qos, subscriber._generation, tuple(transitions)))
+        (status_acked if mid == 71 else health_acked).set()
+        return 0
+
+    status_store = SimpleNamespace(persist_status=Mock(side_effect=persist_status))
+    client.ack.side_effect = ack
+    subscriber = Subscriber(ingress, MqttConfig(), client=client, status_store=status_store)
+
+    def connect(*subscription_mids):
+        client.on_connect(client, None, {}, 0, None)
+        for subscription_mid in subscription_mids:
+            client.on_subscribe(client, None, subscription_mid, [1], None)
+        return subscriber._generation
+
+    def deliver(delivery_topic, payload, mid):
+        client.on_message(client, None, SimpleNamespace(
+            topic=delivery_topic, payload=payload, mid=mid, qos=1, retain=False,
+        ))
+
+    worker = f"ingress-{TARGET}"
+    before = deepcopy(http.twins)
+    try:
+        generation_a = connect(11, 12, 13)
+        deliver(topic, raw_old, 71)
+        assert old_entered.wait(2)
+        client.ack.assert_not_called()
+
+        client.on_disconnect(client, None, {}, 1, None)
+        generation_b = connect(21, 22, 23)
+        assert generation_b > generation_a
+        deliver(topic, raw_new, 71)
+        assert not new_entered.is_set()
+        client.ack.assert_not_called()
+
+        release_old.set()
+        assert new_entered.wait(2), "new-generation status did not reach the worker"
+        expected = [("entered", raw_old, worker), ("confirmed", raw_old, worker),
+                    ("entered", raw_new, worker)]
+        assert transitions == expected
+        client.ack.assert_not_called()
+        assert http.calls == []
+
+        release_new.set()
+        assert status_acked.wait(2), "new-generation status did not trigger a PUBACK"
+        expected.append(("confirmed", raw_new, worker))
+        assert ack_snapshots == [(71, 1, generation_b, tuple(expected))]
+        client.ack.assert_called_once_with(71, 1)
+        assert status_store.persist_status.call_count == 2
+
+        deliver(TOPIC, json.dumps(health).encode("utf-8"), 72)
+        assert health_acked.wait(2), "ordinary health delivery did not trigger a PUBACK"
+        before[TARGET]["features"]["v2"] = {"properties": properties(health)}
+        assert http.twins == before
+        assert len(http.put_headers()) == 1
+        assert [args for args, _ in client.ack.call_args_list] == [(71, 1), (72, 1)]
+        assert status_store.persist_status.call_count == 2
+    finally:
+        release_old.set()
+        release_new.set()
+        subscriber.stop()
+
+
+def test_status_unresolved_write_waits_for_exact_durable_retry_before_ack():
+    from hashlib import sha256
+
+    from ditto.v1_writer import DittoError
+    from test_c5_ditto_store import saved, send, store
+    from test_v2_ditto_writer import PROPERTIES_PATH
+
+    http = DittoHTTP()
+    accepted = send(store(http))
+    health = accepted.envelope
+    before = deepcopy(saved(http))
+    before_etag = http.etag(TARGET)
+    initial_puts = len(http.put_headers())
+    status = {
+        **{field: health[field] for field in (
+            "schemaVersion", "vehicleId", "sessionId", "sessionGeneration", "health", "faults",
+        )},
+        "statusEventId": "vehicle-003-lost-status-response",
+        "statusRevision": 1,
+        "evaluationTimestamp": event_at(1)["sourceTimestamp"],
+        "observationRef": {field: health[field] for field in (
+            "eventId", "sequence", "frame", "sourceTimestamp",
+        )},
+        "recoveryState": "NONE",
+        "recoveryStartedAt": None,
+        "sourceSilent": True,
+    }
+    topic = f"sdv/{TARGET}/v2/status"
+    raw = json.dumps(status, indent=2).encode("utf-8")
+    expected = fingerprint_envelope(topic, raw)
+    replay_record = {
+        "idHash": sha256(status["statusEventId"].encode("utf-8")).hexdigest(),
+        "fingerprint": expected.sha256,
+    }
+
+    # Ditto commits once, loses the response, and the first reconciliation
+    # read returns the pre-write properties instead of the committed record.
+    def first_attempt_request(method, url, **kwargs):
+        response = http(method, url, **kwargs)
+        if method == "GET" and url.endswith(PROPERTIES_PATH) and http.etag(TARGET) != before_etag:
+            return http.response(200, before, {"ETag": before_etag})
+        return response
+
+    second_entered, final_entered, acked = Event(), Event(), Event()
+    release_second, release_final = Event(), Event()
+    attempts, outcomes, ack_snapshots = [], [], []
+
+    def persist_status(delivery_topic, payload):
+        attempts.append((current_thread().name, delivery_topic, payload))
+        if len(attempts) == 1:
+            http.lose_reply = True
+            try:
+                return store(http, request=first_attempt_request).persist_status(delivery_topic, payload)
+            except DittoError as error:
+                outcomes.append(error.code)
+                raise
+            finally:
+                http.lose_reply = False
+        if len(attempts) == 2:
+            second_entered.set()
+            assert release_second.wait(5), "test did not release the additional unresolved attempt"
+            outcomes.append("C5_WRITE_UNRESOLVED")
+            raise DittoError("C5_WRITE_UNRESOLVED")
+
+        final_entered.set()
+        assert release_final.wait(5), "test did not release durable reconciliation"
+        ledger = saved(http)["_ingress"]
+        assert ledger["statusHighWatermark"] == status["statusRevision"]
+        assert ledger["statusRecords"] == {"1": replay_record}
+        assert all(ledger["latest"][field] == value for field, value in
+                   status["observationRef"].items())
+        result = store(http).persist_status(delivery_topic, payload)
+        assert result == expected
+        outcomes.append("durably-reconciled")
+        return result
+
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+    health_request = Mock(side_effect=AssertionError("status reached ordinary health transport"))
+    ingress = Ingress(DittoWriter(
+        DittoConfig("http://ditto.invalid", "fixture", "fixture"), request=health_request,
+    ))
+
+    def ack(mid, qos):
+        ack_snapshots.append((mid, qos, subscriber._generation, tuple(outcomes)))
+        acked.set()
+        return 0
+
+    client.ack.side_effect = ack
+    subscriber = Subscriber(ingress, MqttConfig(retry_seconds=0.001), client=client,
+                            status_store=SimpleNamespace(persist_status=persist_status))
+    try:
+        client.on_connect(client, None, {}, 0, None)
+        for mid in (11, 12, 13):
+            client.on_subscribe(client, None, mid, [1], None)
+        generation = subscriber._generation
+        client.on_message(client, None, SimpleNamespace(
+            topic=topic, payload=raw, mid=73, qos=1, retain=False,
+        ))
+        assert second_entered.wait(2), "subscriber did not retry the first unresolved write"
+        assert outcomes == ["C5_WRITE_UNRESOLVED"]
+        client.ack.assert_not_called()
+        client.publish.assert_not_called()
+        health_request.assert_not_called()
+        committed = deepcopy(http.twins)
+        committed_etag = http.etag(TARGET)
+        assert committed_etag != before_etag
+        assert len(http.put_headers()) == initial_puts + 1
+
+        release_second.set()
+        assert final_entered.wait(2), "subscriber did not retry the additional unresolved write"
+        assert outcomes == ["C5_WRITE_UNRESOLVED"] * 2
+        client.ack.assert_not_called()
+        client.publish.assert_not_called()
+        health_request.assert_not_called()
+
+        release_final.set()
+        assert acked.wait(2), "durable reconciliation did not trigger a PUBACK"
+        assert attempts == [(f"ingress-{TARGET}", topic, raw)] * 3
+        assert ack_snapshots == [
+            (73, 1, generation, ("C5_WRITE_UNRESOLVED", "C5_WRITE_UNRESOLVED", "durably-reconciled")),
+        ]
+        client.ack.assert_called_once_with(73, 1)
+        client.publish.assert_not_called()
+        health_request.assert_not_called()
+        assert len(http.put_headers()) == initial_puts + 1
+        assert http.twins == committed and http.etag(TARGET) == committed_etag
+    finally:
+        release_second.set()
+        release_final.set()
+        subscriber.stop()
+
+
+def test_status_suback_denial_preserves_authorized_health_delivery(caplog):
+    from paho.mqtt.packettypes import PacketTypes
+    from paho.mqtt.reasoncodes import ReasonCode
+
+    http = DittoHTTP()
+    before = deepcopy(http.twins)
+    ingress = Ingress(DittoWriter(
+        DittoConfig("http://ditto.invalid", "fixture", "fixture"), request=http,
+    ))
+    ingress.process = Mock(wraps=ingress.process)
+    health_filters = ["sdv/+/health", "sdv/+/v2/health"]
+    status_filter = "sdv/+/v2/status"
+    default_client = Mock()
+    default_client.subscribe.side_effect = [(0, 1), (0, 2)]
+    default = Subscriber(ingress, MqttConfig(), client=default_client)
+    try:
+        default_client.on_connect(default_client, None, {}, 0, None)
+        assert [args[0] for args, _ in default_client.subscribe.call_args_list] == health_filters
+    finally:
+        default.stop()
+
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+    status_store = SimpleNamespace(persist_status=Mock())
+    entered, release, acked = Event(), Event(), Event()
+    ack_snapshots = []
+
+    def hold_put():
+        entered.set()
+        assert release.wait(5), "test did not release the health write"
+
+    def ack(mid, qos):
+        ack_snapshots.append((mid, qos, deepcopy(http.twins)))
+        acked.set()
+        return 0
+
+    client.ack.side_effect = ack
+    subscriber = Subscriber(ingress, MqttConfig(), client=client, status_store=status_store)
+    try:
+        client.on_connect(client, None, {}, 0, None)
+        assert [(args[0], kwargs["qos"]) for args, kwargs in client.subscribe.call_args_list] == [
+            (topic, 1) for topic in [*health_filters, status_filter]
+        ]
+        granted = ReasonCode(PacketTypes.SUBACK, identifier=1)
+        denied = ReasonCode(PacketTypes.SUBACK, identifier=128)
+        for mid in (11, 12):
+            client.on_subscribe(client, None, mid, [granted], None)
+        assert subscriber._subscription_state[status_filter] == "pending"
+        client.on_subscribe(client, None, 13, [denied], None)
+        assert subscriber._subscription_state == {
+            **dict.fromkeys(health_filters, "granted"), status_filter: "denied",
+        }
+        assert any(f"mqtt_subscription_denied topic={status_filter}" in record.getMessage()
+                   for record in caplog.records)
+        client.disconnect.assert_not_called()
+        client.ack.assert_not_called()
+        client.publish.assert_not_called()
+        status_store.persist_status.assert_not_called()
+
+        event = event_at(0)
+        raw = json.dumps(event, indent=2).encode("utf-8")
+        http.before_put.append(hold_put)
+        client.on_message(client, None, SimpleNamespace(
+            topic=TOPIC, payload=raw, mid=74, qos=1, retain=False,
+        ))
+        assert entered.wait(2), "authorized health delivery did not reach the writer"
+        ingress.process.assert_called_once_with(TOPIC, raw)
+        client.ack.assert_not_called()
+        assert http.twins == before
+
+        release.set()
+        assert acked.wait(2), "confirmed health persistence did not trigger a PUBACK"
+        before[TARGET]["features"]["v2"] = {"properties": properties(event)}
+        assert http.twins == before
+        assert ack_snapshots == [(74, 1, before)]
+        assert len(http.put_headers()) == 1
+        client.ack.assert_called_once_with(74, 1)
+        client.disconnect.assert_not_called()
+        client.publish.assert_not_called()
+        status_store.persist_status.assert_not_called()
+    finally:
+        release.set()
+        subscriber.stop()
+
+
+@pytest.mark.parametrize(("case", "code"), [
+    ("malformed-json", "MALFORMED_JSON"),
+    ("missing-status-id", "MISSING_FIELD"),
+    ("invalid-status-id", "INVALID_TYPE"),
+    ("unsupported-schema", "UNSUPPORTED_VERSION"),
+    ("vehicle-mismatch", "TOPIC_MISMATCH"),
+    ("oversized", "MALFORMED_JSON"),
+    ("retained", "INVALID_MQTT_DELIVERY"),
+])
+def test_invalid_status_is_rejected_before_persistence_and_valid_status_still_acks(case, code, caplog):
+    from ditto.mqtt_ingress import MAX_PAYLOAD_BYTES
+
+    http = DittoHTTP()
+    before = deepcopy(http.twins)
+    ingress = Ingress(DittoWriter(
+        DittoConfig("http://ditto.invalid", "fixture", "fixture"), request=http,
+    ))
+    ingress.process = Mock(wraps=ingress.process)
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+    entered, release, confirmed, acked = Event(), Event(), Event(), Event()
+    dispatches = []
+    acknowledgments = []
+    topic = f"sdv/{TARGET}/v2/status"
+    observation = event_at(0)
+    status = {
+        **{field: observation[field] for field in (
+            "schemaVersion", "vehicleId", "sessionId", "sessionGeneration", "health", "faults",
+        )},
+        "statusEventId": "vehicle-003-reset-after-rejection",
+        "statusRevision": 1,
+        "evaluationTimestamp": event_at(1)["sourceTimestamp"],
+        "observationRef": {field: observation[field] for field in (
+            "eventId", "sequence", "frame", "sourceTimestamp",
+        )},
+        "recoveryState": "NONE",
+        "recoveryStartedAt": None,
+        "sourceSilent": False,
+    }
+    raw = json.dumps(status, indent=2).encode("utf-8")
+    fingerprint = fingerprint_envelope(topic, raw)
+    invalid = dict(status)
+    if case == "missing-status-id":
+        del invalid["statusEventId"]
+    elif case == "invalid-status-id":
+        invalid["statusEventId"] = " "
+    elif case == "unsupported-schema":
+        invalid["schemaVersion"] = "1.0.0"
+    elif case == "vehicle-mismatch":
+        invalid["vehicleId"] = "vehicle-002"
+    bad_raw = json.dumps(invalid, indent=2).encode("utf-8")
+    if case == "malformed-json":
+        bad_raw = raw[:-1]
+    elif case == "oversized":
+        bad_raw = raw.ljust(MAX_PAYLOAD_BYTES + 1, b" ")
+        assert len(bad_raw) == 65_537
+
+    def persist_status(delivery_topic, payload):
+        dispatches.append((current_thread().name, delivery_topic, payload))
+        entered.set()
+        assert release.wait(5), "test did not release the pending status write"
+        confirmed.set()
+        return fingerprint
+
+    def ack(mid, qos):
+        acknowledgments.append((mid, qos, confirmed.is_set()))
+        if mid == 76:
+            acked.set()
+        return 0
+
+    status_store = SimpleNamespace(persist_status=Mock(side_effect=persist_status))
+    client.ack.side_effect = ack
+    subscriber = Subscriber(ingress, MqttConfig(), client=client, status_store=status_store)
+
+    def deliver(payload, mid, *, retained=False):
+        client.on_message(client, None, SimpleNamespace(
+            topic=topic, payload=payload, mid=mid, qos=1, retain=retained,
+        ))
+
+    try:
+        client.on_connect(client, None, {}, 0, None)
+        for mid in (11, 12, 13):
+            client.on_subscribe(client, None, mid, [1], None)
+
+        deliver(bad_raw, 75, retained=case == "retained")
+        assert acknowledgments == [(75, 1, False)]
+        client.ack.assert_called_once_with(75, 1)
+        assert [record.args[:2] for record in caplog.records
+                if record.msg.startswith("event_rejected")] == [(code, topic)]
+        assert not any(record.msg.startswith("event_persisted") for record in caplog.records)
+        status_store.persist_status.assert_not_called()
+        ingress.process.assert_not_called()
+        client.publish.assert_not_called()
+        assert http.calls == [] and http.twins == before
+
+        deliver(raw, 76)
+        assert entered.wait(2), "valid status did not reach the vehicle worker"
+        assert dispatches == [(f"ingress-{TARGET}", topic, raw)]
+        assert acknowledgments == [(75, 1, False)]
+
+        release.set()
+        assert acked.wait(2), "confirmed status did not trigger a PUBACK"
+        assert acknowledgments == [(75, 1, False), (76, 1, True)]
+        status_store.persist_status.assert_called_once_with(topic, raw)
+        ingress.process.assert_not_called()
+        client.publish.assert_not_called()
+        assert http.calls == [] and http.twins == before
     finally:
         release.set()
         subscriber.stop()
