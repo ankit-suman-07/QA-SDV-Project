@@ -1,0 +1,4 @@
+[
+  {"atSeconds": 5, "vehicleId": "vehicle-002", "action": "INJECT_OBSTRUCTION"},
+  {"atSeconds": 15, "vehicleId": "vehicle-002", "action": "CLEAR_OBSTRUCTION"}
+]

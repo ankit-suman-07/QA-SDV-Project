@@ -12,7 +12,7 @@ import pytest
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-from control_server import serve  # noqa: E402
+from scenario_provider import serve  # noqa: E402
 from scenario_control import ScenarioControl  # noqa: E402
 
 

@@ -1,0 +1,4 @@
+[
+  {"atSeconds": 5, "vehicleId": "vehicle-001", "action": "DEGRADE_START"},
+  {"atSeconds": 15, "vehicleId": "vehicle-001", "action": "DEGRADE_END"}
+]
