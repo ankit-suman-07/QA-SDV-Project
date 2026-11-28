@@ -1641,3 +1641,208 @@ def test_unresolved_health_persistence_produces_no_receipt_or_puback(monkeypatch
     status.assert_not_called()
     assert not any(record.msg.startswith("event_rejected") for record in caplog.records)
     assert http.twins == before and http.etag(TARGET) == etag
+
+
+def test_health_receipt_reconnect_does_not_ack_reused_packet_before_new_persistence():
+    from ditto.c5_ditto_store import C5HealthStore
+    from ditto.mqtt_ingress import decode_json
+
+    old, new = event_at(0), event_at(1)
+    old_raw, new_raw = (json.dumps(event, indent=2).encode("utf-8") for event in (old, new))
+    http = DittoHTTP()
+    config = DittoConfig("http://ditto.invalid", "fixture", "fixture")
+    legacy_request = Mock(side_effect=AssertionError("C5 health reached the legacy writer"))
+    ingress = Ingress(DittoWriter(config, request=legacy_request))
+    store = C5HealthStore(config, initial_sessions={TARGET: "session-1"},
+                          max_observations=3, request=http)
+    client = Mock()
+    client.subscribe.side_effect = [(0, mid) for mid in (11, 12, 13, 21, 22, 23)]
+    old_entered, new_entered = Event(), Event()
+    release_old, release_new, acked = Event(), Event(), Event()
+    publications, acks = [], []
+
+    def hold_put(entered, release):
+        entered.set()
+        assert release.wait(5), "test did not release the health PUT"
+
+    http.before_put.extend((
+        lambda: hold_put(old_entered, release_old),
+        lambda: hold_put(new_entered, release_new),
+    ))
+
+    def latest():
+        return deepcopy(http.twins[TARGET]["features"]["v2"]["properties"]["_ingress"]["latest"])
+
+    def publish(topic, payload, *, qos, retain):
+        publications.append((topic, decode_json(payload), qos, retain, latest()))
+        return SimpleNamespace(rc=0)
+
+    def ack(mid, qos):
+        acks.append((mid, qos, subscriber._generation, latest()))
+        acked.set()
+        return 0
+
+    client.publish.side_effect = publish
+    client.ack.side_effect = ack
+    subscriber = Subscriber(ingress, MqttConfig(), client=client, status_store=store,
+                            require_shared_store=True, receipt_publisher=client.publish)
+
+    def connect(*mids):
+        client.on_connect(client, None, {}, 0, None)
+        for mid in mids:
+            client.on_subscribe(client, None, mid, [1], None)
+        return subscriber._generation
+
+    def deliver(payload):
+        client.on_message(client, None, SimpleNamespace(
+            topic=TOPIC, payload=payload, mid=71, qos=1, retain=False,
+        ))
+
+    def expected(event, raw):
+        reference = {key: event[key] for key in ("eventId", "sequence", "frame", "sourceTimestamp")}
+        session = {"sessionId": "session-1", "sessionGeneration": 1}
+        receipt = {"schemaVersion": "2.0.0", "vehicleId": TARGET,
+                   **session, "observationRef": reference}
+        persisted = {**reference, **session, "fingerprint": fingerprint_envelope(TOPIC, raw).sha256}
+        return f"sdv/{TARGET}/v2/health/receipt", receipt, 1, False, persisted
+
+    old_receipt, new_receipt = expected(old, old_raw), expected(new, new_raw)
+    try:
+        generation_a = connect(11, 12, 13)
+        deliver(old_raw)
+        assert old_entered.wait(2), "old delivery did not reach the C5 health PUT"
+        assert "v2" not in http.twins[TARGET]["features"]
+        client.publish.assert_not_called()
+        client.ack.assert_not_called()
+
+        client.on_disconnect(client, None, {}, 1, None)
+        generation_b = connect(21, 22, 23)
+        assert generation_b > generation_a
+        deliver(new_raw)
+        assert not new_entered.is_set()
+        client.publish.assert_not_called()
+        client.ack.assert_not_called()
+
+        release_old.set()
+        assert new_entered.wait(2), "new delivery did not reach its own C5 health PUT"
+        client.ack.assert_not_called()
+        assert latest() == old_receipt[-1]
+        delayed = list(publications)
+        assert delayed in ([], [old_receipt])
+        assert client.publish.call_count == len(delayed)
+
+        release_new.set()
+        assert acked.wait(2), "new delivery did not receive a PUBACK after persistence"
+    finally:
+        release_old.set()
+        release_new.set()
+        subscriber.stop()
+
+    client.ack.assert_called_once_with(71, 1)
+    assert acks == [(71, 1, generation_b, new_receipt[-1])]
+    assert publications == delayed + [new_receipt]
+    assert client.publish.call_count == len(publications)
+    assert latest() == new_receipt[-1]
+    assert len(http.put_headers()) == 2
+    legacy_request.assert_not_called()
+
+
+def test_superseded_health_replay_cannot_regenerate_receipt(monkeypatch, caplog):
+    from ditto.c5_ditto_store import C5HealthStore
+    from ditto.mqtt_ingress import EventError, decode_json
+
+    old, new = event_at(0), event_at(1)
+    old_raw, new_raw = (json.dumps(event, indent=2).encode("utf-8") for event in (old, new))
+    http = DittoHTTP()
+    config = DittoConfig("http://ditto.invalid", "fixture", "fixture")
+    legacy_request = Mock(side_effect=AssertionError("C5 health reached the legacy writer"))
+    ingress = Ingress(DittoWriter(config, request=legacy_request))
+    store = C5HealthStore(config, initial_sessions={TARGET: "session-1"},
+                          max_observations=3, request=http)
+    persist_health = store.persist_health
+    status = Mock(wraps=store.persist_status)
+    calls, results, rejections, receipts = [], [], [], []
+
+    def observe_health(topic, raw):
+        calls.append((topic, raw))
+        try:
+            result = persist_health(topic, raw)
+        except EventError as error:
+            rejections.append(error.code)
+            raise
+        results.append(result)
+        return result
+
+    monkeypatch.setattr(store, "persist_health", observe_health)
+    monkeypatch.setattr(store, "persist_status", status)
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+    acknowledged = {mid: Event() for mid in (81, 82, 83)}
+
+    def publish(topic, payload, *, qos, retain):
+        receipts.append((topic, decode_json(payload), qos, retain))
+        return SimpleNamespace(rc=0)
+
+    def ack(mid, qos):
+        acknowledged[mid].set()
+        return 0
+
+    client.publish.side_effect = publish
+    client.ack.side_effect = ack
+    subscriber = Subscriber(ingress, MqttConfig(), client=client, status_store=store,
+                            require_shared_store=True, receipt_publisher=client.publish)
+
+    def deliver(payload, mid):
+        client.on_message(client, None, SimpleNamespace(
+            topic=TOPIC, payload=payload, mid=mid, qos=1, retain=False,
+        ))
+        assert acknowledged[mid].wait(2), f"delivery {mid} did not reach its ACK outcome"
+
+    def latest():
+        return http.twins[TARGET]["features"]["v2"]["properties"]["_ingress"]["latest"]
+
+    try:
+        client.on_connect(client, None, {}, 0, None)
+        for mid in (11, 12, 13):
+            client.on_subscribe(client, None, mid, [1], None)
+
+        for mid, event, raw in ((81, old, old_raw), (82, new, new_raw)):
+            deliver(raw, mid)
+            accepted = fingerprint_envelope(TOPIC, raw)
+            reference = {key: event[key] for key in (
+                "eventId", "sequence", "frame", "sourceTimestamp",
+            )}
+            session = {"sessionId": "session-1", "sessionGeneration": 1}
+            assert results[-1] == accepted
+            assert latest() == {**reference, **session, "fingerprint": accepted.sha256}
+            assert receipts[-1] == (
+                f"sdv/{TARGET}/v2/health/receipt",
+                {"schemaVersion": "2.0.0", "vehicleId": TARGET,
+                 **session, "observationRef": reference},
+                1, False,
+            )
+            assert len(http.put_headers()) == len(receipts) == mid - 80
+
+        committed, etag, current = deepcopy(http.twins), http.etag(TARGET), deepcopy(latest())
+        published, successful = deepcopy(receipts), list(results)
+        writes = deepcopy(http.put_headers())
+        assert rejections == []
+
+        deliver(old_raw, 83)
+        assert calls == [(TOPIC, old_raw), (TOPIC, new_raw), (TOPIC, old_raw)]
+        assert rejections == ["EVENT_ID_CONFLICT"]
+        assert results == successful
+        assert [record.args for record in caplog.records
+                if record.msg.startswith("event_rejected")] == [
+            ("EVENT_ID_CONFLICT", TOPIC, TARGET, old["eventId"]),
+        ]
+    finally:
+        subscriber.stop()
+
+    assert [args for args, _ in client.ack.call_args_list] == [(81, 1), (82, 1), (83, 1)]
+    assert receipts == published and client.publish.call_count == 2
+    assert http.put_headers() == writes
+    assert http.twins == committed and http.etag(TARGET) == etag
+    assert latest() == current and current["eventId"] == new["eventId"]
+    legacy_request.assert_not_called()
+    status.assert_not_called()
