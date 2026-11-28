@@ -26,6 +26,15 @@ def _iso(moment):
     return moment.isoformat(timespec=timespec).replace("+00:00", "Z")
 
 
+def source_utc(manifest, simulation_seconds):
+    """sourceUTC = utcOrigin + (simulationSeconds - simulationOrigin), as V2-C2 defines."""
+    return _utc(manifest["utcOrigin"]) + timedelta(seconds=simulation_seconds - manifest["simulationOrigin"])
+
+
+def map_source_utc(manifest, simulation_seconds):
+    return _iso(source_utc(manifest, round(simulation_seconds, 3)))
+
+
 def build_observation(*, manifest, vehicle_id, sequence, frame, simulation_seconds,
                       reading, processed_at, velocity=None):
     if not any(row["vehicleId"] == vehicle_id for row in manifest["vehicles"]):
@@ -36,7 +45,7 @@ def build_observation(*, manifest, vehicle_id, sequence, frame, simulation_secon
     seconds = round(simulation_seconds, 3)
     if seconds < manifest["simulationOrigin"]:
         raise ValueError(f"simulation time {seconds} is before the manifest origin")
-    source = _utc(manifest["utcOrigin"]) + timedelta(seconds=seconds - manifest["simulationOrigin"])
+    source = source_utc(manifest, seconds)
     generation = manifest["sessionGeneration"]
 
     observation = {

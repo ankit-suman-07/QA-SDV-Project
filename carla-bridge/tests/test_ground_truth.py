@@ -40,7 +40,7 @@ def test_line_carries_identity_trigger_timing_and_expectation():
         "scenario": "LIDAR_OBSTRUCTION", "event": "INJECTED", "trigger": "ACTION",
         "actionId": "a-1", "traceId": "t-1", "sessionId": "carla-test", "sessionGeneration": 3,
         "frame": 1234, "simulationSeconds": 15.3,
-        "sourceTimestamp": "2026-11-27T12:00:05.423456Z",
+        "sourceTimestamp": "2026-11-27T12:00:05.423Z",
         "wallTimestamp": "2026-11-27T12:00:05.000007Z",
         "expected": {"distanceMeters": 2.39, "sensorAvailable": True},
     }
