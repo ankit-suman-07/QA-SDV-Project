@@ -1172,3 +1172,167 @@ def test_strict_shared_store_enables_v2_health_without_legacy_v2_writer():
         client.ack.assert_called_once_with(83, 1)
     finally:
         subscriber.stop()
+
+
+def test_shared_c5_store_persists_health_and_same_observation_status_before_ack(monkeypatch, caplog):
+    from hashlib import sha256
+
+    from ditto.c5_ditto_store import C5HealthStore
+    from test_v2_ditto_writer import FEATURE_PATH, PROPERTIES_PATH
+
+    http = DittoHTTP()
+    legacy_request = Mock(side_effect=AssertionError("V2 delivery reached the legacy writer"))
+    config = DittoConfig("http://ditto.invalid", "fixture", "fixture")
+    ingress = Ingress(DittoWriter(config, request=legacy_request))
+    shared_store = C5HealthStore(config, initial_sessions={TARGET: "session-1"},
+                                 max_observations=3, request=http)
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+    entered, release = (Event(), Event()), (Event(), Event())
+    acked = {mid: Event() for mid in (81, 82, 83)}
+    snapshots = []
+    workers = []
+    retry_returns = []
+    retry_returns_at_ack = []
+
+    def hold_put(index):
+        workers.append(current_thread())
+        entered[index].set()
+        assert release[index].wait(5), "test did not release the conditional PUT"
+
+    def ack(mid, qos):
+        snapshots.append((mid, qos, deepcopy(http.twins)))
+        if mid == 83:
+            retry_returns_at_ack.append(tuple(retry_returns))
+        acked[mid].set()
+        return 0
+
+    client.ack.side_effect = ack
+    http.before_put.extend([lambda: hold_put(0), lambda: hold_put(1)])
+    subscriber = Subscriber(ingress, MqttConfig(), client=client,
+                            status_store=shared_store, require_shared_store=True)
+    queue = subscriber._queues[TARGET]
+    queue.put_nowait = Mock(wraps=queue.put_nowait)
+
+    def deliver(topic, raw, mid):
+        client.on_message(client, None, SimpleNamespace(
+            topic=topic, payload=raw, mid=mid, qos=1, retain=False,
+        ))
+
+    try:
+        client.on_connect(client, None, {}, 0, None)
+        assert client.subscribe.call_args_list == [
+            ((topic,), {"qos": 1}) for topic in ("sdv/+/health", "sdv/+/v2/health", "sdv/+/v2/status")
+        ]
+        for mid in (11, 12, 13):
+            client.on_subscribe(client, None, mid, [1], None)
+
+        event = event_at(0, health="CRITICAL", faults=["LIDAR_OBSTRUCTION"],
+                         recoveryState="IN_PROGRESS",
+                         recoveryStartedAt=event_at(0)["sourceTimestamp"])
+        assert event["vehicleId"] == TARGET == "vehicle-003"
+        health_raw = json.dumps(event, indent=2).encode("utf-8")
+        accepted = fingerprint_envelope(TOPIC, health_raw)
+        before = deepcopy(http.twins)
+        deliver(TOPIC, health_raw, 81)
+        assert entered[0].wait(2), "health PUT did not reach Ditto"
+        client.ack.assert_not_called()
+        assert http.twins == before
+        release[0].set()
+        assert acked[81].wait(2), "health persistence did not trigger a PUBACK"
+
+        committed_health = deepcopy(http.twins)
+        props = committed_health[TARGET]["features"]["v2"]["properties"]
+        observation_ledger = deepcopy(props["_ingress"])
+        ref = {"eventId": props["lastEventId"],
+               **{field: props[field] for field in ("sequence", "frame", "sourceTimestamp")}}
+        assert ref == {field: event[field] for field in ref}
+        assert {key: value for key, value in props.items() if key != "_ingress"} == properties(event)
+        assert observation_ledger["latest"] == {
+            **ref, "sessionId": "session-1", "sessionGeneration": 1, "fingerprint": accepted.sha256,
+        }
+        assert observation_ledger["observationCount"] == 1
+        assert observation_ledger["observationIds"] == {
+            sha256(event["eventId"].encode("utf-8")).hexdigest(): True,
+        }
+        before[TARGET]["features"]["v2"] = {"properties": props}
+        assert committed_health == before
+        assert snapshots == [(81, 1, committed_health)]
+        health_etag = http.etag(TARGET)
+
+        status = {
+            **{field: props[field] for field in (
+                "schemaVersion", "vehicleId", "sessionId", "sessionGeneration", "health", "faults",
+            )},
+            "statusEventId": "vehicle-003-shared-store-reset",
+            "statusRevision": 1,
+            "evaluationTimestamp": event_at(1)["sourceTimestamp"],
+            "observationRef": ref,
+            "recoveryState": "NONE",
+            "recoveryStartedAt": None,
+            "sourceSilent": props["sourceSilent"],
+        }
+        status_topic = f"sdv/{TARGET}/v2/status"
+        status_raw = json.dumps(status, indent=2).encode("utf-8")
+        fingerprint = fingerprint_envelope(status_topic, status_raw)
+        deliver(status_topic, status_raw, 82)
+        assert entered[1].wait(2), "status PUT did not reach Ditto"
+        client.ack.assert_called_once_with(81, 1)
+        assert http.twins == committed_health
+        release[1].set()
+        assert acked[82].wait(2), "status persistence did not trigger a PUBACK"
+
+        committed_status = deepcopy(committed_health)
+        updated = committed_status[TARGET]["features"]["v2"]["properties"]
+        updated.update(recoveryState="NONE", recoveryStartedAt=None)
+        updated["_ingress"].update(statusHighWatermark=1, statusRecords={"1": {
+            "idHash": sha256(status["statusEventId"].encode("utf-8")).hexdigest(),
+            "fingerprint": fingerprint.sha256,
+        }})
+        assert http.twins == committed_status
+        assert snapshots == [(81, 1, committed_health), (82, 1, committed_status)]
+        status_etag = http.etag(TARGET)
+
+        persist_status = shared_store.persist_status
+
+        def observe_retry(topic, raw):
+            result = persist_status(topic, raw)
+            retry_returns.append((topic, raw, result))
+            return result
+
+        monkeypatch.setattr(shared_store, "persist_status", observe_retry)
+        log_start = len(caplog.records)
+        deliver(status_topic, status_raw, 83)
+        assert acked[83].wait(2), "exact status retry did not trigger a PUBACK"
+        assert retry_returns_at_ack == [((status_topic, status_raw, fingerprint),)], (
+            "successful status reconciliation was not observed before retry PUBACK"
+        )
+        assert retry_returns == [(status_topic, status_raw, fingerprint)]
+        _, _, reconciled = retry_returns[0]
+        assert reconciled.envelope["observationRef"] == ref
+        assert reconciled.envelope["statusEventId"] == status["statusEventId"]
+        assert reconciled.envelope["statusRevision"] == status["statusRevision"]
+        assert not any(record.msg.startswith("event_rejected") for record in caplog.records[log_start:])
+        assert snapshots[-1] == (83, 1, committed_status)
+        assert http.twins == committed_status and http.etag(TARGET) == status_etag
+        writes = [(path, headers) for method, path, headers in http.calls if method == "PUT"]
+        assert [path for path, _ in writes] == [FEATURE_PATH, PROPERTIES_PATH]
+        assert writes[0][1]["If-None-Match"] == "*"
+        assert writes[1][1]["If-Match"] == health_etag
+        assert workers[0] is workers[1] and workers[0].name == f"ingress-{TARGET}"
+        queued = [args[0] for args, _ in queue.put_nowait.call_args_list]
+        generation = subscriber._generation
+        assert queued == [
+            (TOPIC, health_raw, 81, 1, generation, shared_store.persist_health, TARGET, event["eventId"]),
+            (status_topic, status_raw, 82, 1, generation, persist_status, TARGET,
+             status["statusEventId"]),
+            (status_topic, status_raw, 83, 1, generation, shared_store.persist_status, TARGET,
+             status["statusEventId"]),
+        ]
+        assert [args for args, _ in client.ack.call_args_list] == [(81, 1), (82, 1), (83, 1)]
+        legacy_request.assert_not_called()
+        client.publish.assert_not_called()
+    finally:
+        for gate in release:
+            gate.set()
+        subscriber.stop()
