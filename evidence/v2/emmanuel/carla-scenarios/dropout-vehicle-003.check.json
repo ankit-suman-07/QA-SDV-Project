@@ -1,0 +1,36 @@
+{
+ "windows": [
+  {
+   "vehicle": "vehicle-003",
+   "event": "DROPOUT_STARTED",
+   "frames": [
+    10602,
+    10652
+   ],
+   "observations": 0,
+   "expected": {
+    "observations": "none"
+   },
+   "gapSeconds": 5.1
+  }
+ ],
+ "unaffected": {
+  "vehicle-001": {
+   "observations": 299,
+   "unavailable": 0,
+   "readingsAtOrBelow5m": 0,
+   "minDistance": 7.004404067993164
+  },
+  "vehicle-002": {
+   "observations": 299,
+   "unavailable": 0,
+   "readingsAtOrBelow5m": 0,
+   "minDistance": 16.13017463684082
+  }
+ },
+ "publisher": {
+  "vehicle-001": "299/299",
+  "vehicle-002": "299/299",
+  "vehicle-003": "249/249"
+ }
+}

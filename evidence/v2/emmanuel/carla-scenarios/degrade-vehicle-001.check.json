@@ -1,0 +1,37 @@
+{
+ "windows": [
+  {
+   "vehicle": "vehicle-001",
+   "event": "DEGRADE_STARTED",
+   "frames": [
+    11058,
+    11158
+   ],
+   "observations": 100,
+   "expected": {
+    "sensorAvailable": false,
+    "distanceMeters": null
+   },
+   "unavailable": 100
+  }
+ ],
+ "unaffected": {
+  "vehicle-002": {
+   "observations": 299,
+   "unavailable": 0,
+   "readingsAtOrBelow5m": 0,
+   "minDistance": 16.13017463684082
+  },
+  "vehicle-003": {
+   "observations": 299,
+   "unavailable": 0,
+   "readingsAtOrBelow5m": 0,
+   "minDistance": 15.802753448486328
+  }
+ },
+ "publisher": {
+  "vehicle-001": "299/299",
+  "vehicle-002": "299/299",
+  "vehicle-003": "299/299"
+ }
+}

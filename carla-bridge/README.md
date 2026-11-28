@@ -99,6 +99,9 @@ The provider replies only after the change is in the world (`active` reflects it
 or 504 after 1.5 s. Clear reports the injection removed; recovery is only what the
 observations show afterwards. `RESTART_APP` is rejected (422).
 
+Recorded scenario runs for replay: [replay/](replay/README.md).
+Live verification: [evidence/v2/emmanuel/carla-scenarios](../evidence/v2/emmanuel/carla-scenarios/README.md).
+
 **Timelines:** `SCENARIO=dropout-vehicle-003.json sh carla-bridge/run-fleet.sh` with a
 JSON list of `{"atSeconds", "vehicleId", "action"}` in `carla-bridge/scenarios/`;
 actions `INJECT_OBSTRUCTION`, `CLEAR_OBSTRUCTION`, `DROPOUT_START`, `DROPOUT_END`,
