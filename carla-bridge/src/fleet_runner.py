@@ -137,7 +137,9 @@ class ScenarioWorld:
         wall = datetime.now(timezone.utc)
         actor, sensor = self.vehicles[vid]
         sensor_x = self.mounts[vid]["x"]
-        line = lambda *a, **k: self._line(vid, *a, trigger, ids, frame, simulation_seconds, wall, **k)
+        def line(scenario, event, expected, prop=None):
+            return self._line(vid, scenario, event, trigger, ids, frame, simulation_seconds, wall,
+                              expected, prop=prop)
         try:
             if action in ("INJECT_SCENARIO", "INJECT_OBSTRUCTION"):
                 if vid in self.props:
