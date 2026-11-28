@@ -832,3 +832,343 @@ def test_invalid_status_is_rejected_before_persistence_and_valid_status_still_ac
     finally:
         release.set()
         subscriber.stop()
+
+def test_opt_in_shared_store_routes_v2_health_before_ack():
+    http = DittoHTTP()
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+
+    entered = Event()
+    release = Event()
+    confirmed = Event()
+    acked = Event()
+    calls = []
+
+    topic = TOPIC
+    raw = json.dumps(event_at(0)).encode("utf-8")
+
+    def persist_health(health_topic, payload):
+        calls.append((current_thread().name, health_topic, payload))
+        entered.set()
+
+        assert release.wait(5), "Health persistence was not released"
+        confirmed.set()
+
+        return fingerprint_envelope(health_topic, payload)
+
+    def ack(mid, qos):
+        assert confirmed.is_set(), "PUBACK before durable persistence"
+        acked.set()
+        return 0
+
+    shared_store = SimpleNamespace(
+        persist_health=Mock(side_effect=persist_health),
+        persist_status=Mock(),
+    )
+
+    ingress = Ingress(
+        DittoWriter(
+            DittoConfig("http://ditto.invalid", "fixture", "fixture"),
+            request=http,
+        )
+    )
+
+    client.ack.side_effect = ack
+
+    subscriber = Subscriber(
+        ingress,
+        MqttConfig(retry_seconds=0.001),
+        client=client,
+        status_store=shared_store,
+    )
+
+    try:
+        subscriber.on_connect(client, None, {}, 0, None)
+
+        for mid in (11, 12, 13):
+            subscriber.on_subscribe(client, None, mid, [1], None)
+
+        subscriber.on_message(
+            client,
+            None,
+            SimpleNamespace(
+                topic=topic,
+                payload=raw,
+                mid=81,
+                qos=1,
+                retain=False,
+            ),
+        )
+
+        assert entered.wait(2), (
+            "V2 health did not reach shared_store.persist_health"
+        )
+
+        assert calls == [
+            ("ingress-vehicle-003", topic, raw)
+        ]
+
+        assert not confirmed.is_set()
+        client.ack.assert_not_called()
+
+        assert http.calls == [], (
+            "Health incorrectly used the ordinary Ditto writer"
+        )
+
+        release.set()
+
+        assert acked.wait(2), "Confirmed persistence did not trigger PUBACK"
+
+        client.ack.assert_called_once_with(81, 1)
+        shared_store.persist_health.assert_called_once_with(topic, raw)
+        shared_store.persist_status.assert_not_called()
+
+        assert http.calls == []
+
+    finally:
+        release.set()
+        subscriber.stop()
+
+def test_strict_shared_store_rejects_missing_health_persistence():
+    ingress = Ingress(
+        DittoWriter(
+            DittoConfig("http://ditto.invalid", "fixture", "fixture"),
+            request=DittoHTTP(),
+        )
+    )
+
+    incomplete_store = SimpleNamespace(
+        persist_status=Mock()
+    )
+
+    subscriber = None
+    try:
+        with pytest.raises(ValueError, match="persist_health"):
+            subscriber = Subscriber(
+                ingress,
+                MqttConfig(),
+                client=Mock(),
+                status_store=incomplete_store,
+                require_shared_store=True,
+            )
+    finally:
+        if subscriber is not None:
+            subscriber.stop()
+
+def test_strict_shared_store_orders_health_and_status():
+    http = DittoHTTP()
+    ingress = Ingress(DittoWriter(
+        DittoConfig("http://ditto.invalid", "fixture", "fixture"),
+        request=http,
+    ))
+
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+
+    health_entered = Event()
+    status_entered = Event()
+    health_release = Event()
+    status_release = Event()
+    health_acked = Event()
+    status_acked = Event()
+
+    calls = []
+    acks = []
+
+    health_event = event_at(0)
+    health_raw = json.dumps(health_event).encode("utf-8")
+
+    status_topic = "sdv/vehicle-003/v2/status"
+    status_event = {
+        **{
+            field: health_event[field]
+            for field in (
+                "schemaVersion", "vehicleId",
+                "sessionId", "sessionGeneration"
+            )
+        },
+        "statusEventId": "vehicle-003-reset-shared",
+        "statusRevision": 1,
+        "evaluationTimestamp": event_at(1)["sourceTimestamp"],
+        "observationRef": {
+            field: health_event[field]
+            for field in (
+                "eventId", "sequence", "frame", "sourceTimestamp"
+            )
+        },
+        "recoveryState": "NONE",
+        "recoveryStartedAt": None,
+        "sourceSilent": False,
+        "health": "CRITICAL",
+        "faults": ["LIDAR_OBSTRUCTION"],
+    }
+    status_raw = json.dumps(status_event).encode("utf-8")
+
+    def persist_health(topic, payload):
+        calls.append((current_thread().name, topic, payload))
+        health_entered.set()
+        assert health_release.wait(5)
+        return fingerprint_envelope(topic, payload)
+
+    def persist_status(topic, payload):
+        calls.append((current_thread().name, topic, payload))
+        status_entered.set()
+        assert status_release.wait(5)
+        return fingerprint_envelope(topic, payload)
+
+    def ack(mid, qos):
+        acks.append((mid, qos))
+        if mid == 81:
+            health_acked.set()
+        elif mid == 82:
+            status_acked.set()
+        return 0
+
+    client.ack.side_effect = ack
+
+    shared_store = SimpleNamespace(
+        persist_health=Mock(side_effect=persist_health),
+        persist_status=Mock(side_effect=persist_status),
+    )
+
+    subscriber = Subscriber(
+        ingress,
+        MqttConfig(retry_seconds=0.001),
+        client=client,
+        status_store=shared_store,
+        require_shared_store=True,
+    )
+
+    def deliver(topic, payload, mid):
+        subscriber.on_message(
+            client, None,
+            SimpleNamespace(
+                topic=topic,
+                payload=payload,
+                mid=mid,
+                qos=1,
+                retain=False,
+            ),
+        )
+
+    try:
+        subscriber.on_connect(client, None, {}, 0, None)
+
+        for mid in (11, 12, 13):
+            subscriber.on_subscribe(client, None, mid, [1], None)
+
+        deliver(TOPIC, health_raw, 81)
+        assert health_entered.wait(2)
+
+        deliver(status_topic, status_raw, 82)
+
+        # Status cannot overtake the blocked health write.
+        assert not status_entered.is_set()
+        assert acks == []
+
+        health_release.set()
+        assert health_acked.wait(2)
+        assert status_entered.wait(2)
+
+        # Status persistence is still blocked.
+        assert acks == [(81, 1)]
+
+        status_release.set()
+        assert status_acked.wait(2)
+
+        assert acks == [(81, 1), (82, 1)]
+
+        assert calls == [
+            ("ingress-vehicle-003", TOPIC, health_raw),
+            ("ingress-vehicle-003", status_topic, status_raw),
+        ]
+
+        shared_store.persist_health.assert_called_once_with(
+            TOPIC, health_raw
+        )
+        shared_store.persist_status.assert_called_once_with(
+            status_topic, status_raw
+        )
+
+        # Neither message used the ordinary Ditto writer.
+        assert http.calls == []
+
+    finally:
+        health_release.set()
+        status_release.set()
+        subscriber.stop()
+
+def test_strict_shared_store_enables_v2_health_without_legacy_v2_writer():
+    client = Mock()
+    client.subscribe.side_effect = [
+        (0, 11),
+        (0, 12),
+        (0, 13),
+    ]
+
+    # Legacy ingress has no V2 writer capability.
+    ingress = SimpleNamespace(
+        supports_v2=False,
+        process=Mock(),
+    )
+
+    shared_store = SimpleNamespace(
+        persist_health=Mock(),
+        persist_status=Mock(),
+    )
+
+    subscriber = Subscriber(
+        ingress,
+        MqttConfig(),
+        client=client,
+        status_store=shared_store,
+        require_shared_store=True,
+    )
+
+    try:
+        subscriber.on_connect(client, None, {}, 0, None)
+
+        subscribed = {
+            args[0]: kwargs["qos"]
+            for args, kwargs in client.subscribe.call_args_list
+        }
+
+        assert subscribed == {
+            "sdv/+/health": 1,
+            "sdv/+/v2/health": 1,
+            "sdv/+/v2/status": 1,
+        }, "Strict shared store must enable both V2 subscriptions"
+
+        # Verify actual health delivery without a legacy V2 writer.
+        acked = Event()
+
+        def ack(mid, qos):
+            acked.set()
+            return 0
+
+        client.ack.side_effect = ack
+
+        raw = json.dumps(event_at(0)).encode("utf-8")
+
+        subscriber.on_message(
+            client,
+            None,
+            SimpleNamespace(
+                topic=TOPIC,
+                payload=raw,
+                mid=83,
+                qos=1,
+                retain=False,
+            ),
+        )
+
+        assert acked.wait(2), "Health delivery was not acknowledged"
+
+        shared_store.persist_health.assert_called_once_with(
+            TOPIC, raw
+        )
+        shared_store.persist_status.assert_not_called()
+        ingress.process.assert_not_called()
+        client.ack.assert_called_once_with(83, 1)
+    finally:
+        subscriber.stop()

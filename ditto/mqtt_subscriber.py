@@ -69,7 +69,26 @@ class Subscriber:
     health/status store and the same authorized sessions.
     Never run two subscribers/writers for the same individual twins.
     """
-    def __init__(self, ingress, config=None, *, client=None, status_store=None):
+
+    def __init__(self, ingress, config=None, *, client=None,
+                 status_store=None, require_shared_store=False):
+
+        if require_shared_store:
+            if status_store is None:
+                raise ValueError(
+                    "require_shared_store requires status_store"
+                )
+
+            if not callable(getattr(status_store, "persist_health", None)):
+                raise ValueError(
+                    "require_shared_store requires persist_health"
+                )
+
+            if not callable(getattr(status_store, "persist_status", None)):
+                raise ValueError(
+                    "require_shared_store requires persist_status"
+                )
+
         self.ingress = ingress
         self._status_store = status_store
         self.config = config or MqttConfig.from_env()
@@ -81,7 +100,10 @@ class Subscriber:
         self._fatal = None
         self._subscription_mids = {}
         self._subscription_state = {}
-        self._v2_enabled = getattr(ingress, 'supports_v2', False)
+        self._v2_enabled = bool(
+            getattr(ingress, 'supports_v2', False)
+            or require_shared_store
+        )
         vehicles = V2_VEHICLES if self._v2_enabled or status_store is not None else VEHICLES
         self._queues = {vehicle: Queue(self.config.queue_size) for vehicle in vehicles}
         self.client.manual_ack_set(True)
@@ -194,15 +216,26 @@ class Subscriber:
                 event = fingerprint_envelope(topic, message.payload).envelope
                 event_id = event['statusEventId']
                 persist = self._status_store.persist_status
+
             else:
                 decoder = decode_event
+                persist = self.ingress.process
+
                 if is_v2_health_topic(topic):
                     if not self._v2_enabled or v2_denied:
                         raise EventError('V2_SUBSCRIPTION_UNAVAILABLE')
+
                     decoder = decode_v2_health
+
+                    shared_health_persist = getattr(
+                        self._status_store, 'persist_health', None
+                    )
+                    if callable(shared_health_persist):
+                        persist = shared_health_persist
+
                 event = decoder(topic, message.payload)
                 event_id = event['eventId']
-                persist = self.ingress.process
+
         except EventError as error:
             LOG.warning('event_rejected code=%s topic=%r vehicle=%r event=%r',
                         error.code, message.topic, error.vehicle_id, error.event_id)
