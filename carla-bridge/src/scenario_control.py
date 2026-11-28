@@ -1,5 +1,23 @@
-"""Per-vehicle scenario control (stub)."""
+"""Per-vehicle scenario control for the CARLA scenario provider.
+
+HTTP threads call handle_post/handle_result. The fleet runner's main loop calls
+drain() before each tick, applies each Change to the CARLA world, then
+complete(). handle_post blocks until its change is applied, so the reply's
+`active` flag describes the world, not an intention. The acknowledgement shape
+is what Ankit's HttpSimulatorControlAdapter checks; results follow his
+HttpActionExecution.result poll. No health is decided here.
+"""
+
+import json
+import threading
+import time
 from dataclasses import dataclass
+from datetime import datetime, timezone
+
+MAX_BODY = 65536
+SCENARIO = "LIDAR_OBSTRUCTION"
+ACTIONS = ("INJECT_SCENARIO", "CLEAR_SCENARIO")
+FIELDS = ("vehicleId", "action", "scenario", "actionId", "traceId")
 
 
 @dataclass
@@ -11,25 +29,120 @@ class Change:
     noop: bool
 
 
+class _Invalid(Exception):
+    def __init__(self, status, message):
+        super().__init__(message)
+        self.status, self.message = status, message
+
+
+def _no_duplicates(pairs):
+    keys = [k for k, _ in pairs]
+    if len(keys) != len(set(keys)):
+        raise _Invalid(400, "duplicate key")
+    return dict(pairs)
+
+
+def _iso(moment):
+    return moment.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
+
+
 class ScenarioControl:
-    def __init__(self, vehicle_id, clock=None):
+    def __init__(self, vehicle_id, clock=lambda: datetime.now(timezone.utc)):
         self.vehicle_id = vehicle_id
-
-    def handle_post(self, body, timeout=1.5):
-        raise NotImplementedError
-
-    def handle_result(self, action_id):
-        raise NotImplementedError
-
-    def drain(self):
-        raise NotImplementedError
-
-    def complete(self, change, ok, ground_truth):
-        raise NotImplementedError
-
-    def stop(self):
-        raise NotImplementedError
+        self._clock = clock
+        self._lock = threading.Condition()
+        self._pending = []
+        self._records = {}   # actionId -> {"request", "reply", "status", "started", "done"}
+        self._active = False
+        self._stopped = False
 
     @property
     def active(self):
-        raise NotImplementedError
+        with self._lock:
+            return self._active
+
+    def _parse(self, body):
+        if len(body) > MAX_BODY:
+            raise _Invalid(400, "body too large")
+        try:
+            data = json.loads(body, object_pairs_hook=_no_duplicates)
+        except (ValueError, UnicodeDecodeError) as error:
+            if isinstance(error, _Invalid):
+                raise
+            raise _Invalid(400, "malformed JSON") from error
+        if not isinstance(data, dict):
+            raise _Invalid(400, "expected an object")
+        for key in FIELDS:
+            value = data.get(key)
+            if not isinstance(value, str) or not value.strip() or value != value.strip():
+                raise _Invalid(400, f"invalid {key}")
+        if data["vehicleId"] != self.vehicle_id:
+            raise _Invalid(409, f"provider serves {self.vehicle_id}, not {data['vehicleId']}")
+        if data["action"] not in ACTIONS or data["scenario"] != SCENARIO:
+            raise _Invalid(422, "unsupported action or scenario")
+        return {key: data[key] for key in FIELDS}
+
+    def handle_post(self, body, timeout=1.5):
+        try:
+            request = self._parse(body)
+        except _Invalid as error:
+            return error.status, {"error": error.message}
+        deadline = time.monotonic() + timeout
+        with self._lock:
+            if self._stopped:
+                return 503, {"error": "provider stopping"}
+            record = self._records.get(request["actionId"])
+            if record is not None:
+                if record["request"] != request:
+                    return 409, {"error": "actionId reused with a different payload"}
+            else:
+                inject = request["action"] == "INJECT_SCENARIO"
+                change = Change(self.vehicle_id, request["action"], request["actionId"],
+                                request["traceId"], noop=(inject == self._active))
+                record = {"request": request, "reply": None, "status": "ACCEPTED",
+                          "started": None, "change": change}
+                self._records[request["actionId"]] = record
+                self._pending.append(change)
+            while record["reply"] is None and not self._stopped:
+                left = deadline - time.monotonic()
+                if left <= 0:
+                    return 504, {"error": "not applied in time"}
+                self._lock.wait(left)
+            if record["reply"] is None:
+                return 503, {"error": "provider stopping"}
+            return record["reply"]
+
+    def handle_result(self, action_id):
+        with self._lock:
+            record = self._records.get(action_id)
+            if record is None or record["status"] == "ACCEPTED":
+                return 404, {"error": "unknown action"}
+            request = record["request"]
+            return 200, {"vehicleId": request["vehicleId"], "actionId": request["actionId"],
+                         "traceId": request["traceId"], "status": record["status"],
+                         "executionStartedAt": _iso(record["started"])}
+
+    def drain(self):
+        with self._lock:
+            changes, self._pending = self._pending, []
+            for change in changes:
+                record = self._records[change.action_id]
+                record["status"], record["started"] = "EXECUTING", self._clock()
+            return changes
+
+    def complete(self, change, ok, ground_truth):
+        with self._lock:
+            record = self._records[change.action_id]
+            if ok:
+                self._active = change.action == "INJECT_SCENARIO"
+            record["status"] = "SUCCEEDED" if ok else "FAILED"
+            record["groundTruth"] = ground_truth
+            status = 200 if ok else 500
+            reply = {**record["request"], "active": self._active} if ok else {"error": "apply failed"}
+            record["reply"] = (status, reply)
+            self._lock.notify_all()
+
+    def stop(self):
+        with self._lock:
+            self._stopped = True
+            self._lock.notify_all()
