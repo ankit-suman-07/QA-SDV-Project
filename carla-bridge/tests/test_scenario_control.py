@@ -182,3 +182,24 @@ def test_concurrent_posts_for_two_controls_apply_once_each():
         a.close()
     assert {v: r[0] for v, r in results.items()} == {"vehicle-001": 200, "vehicle-002": 200}
     assert [[ch.vehicle_id for ch in a.applied] for a in appliers] == [["vehicle-001"], ["vehicle-002"]]
+
+
+def test_reply_active_reports_the_world_state_given_by_the_runner():
+    """A timeline may change the world between HTTP calls; the reply follows the world."""
+    c = ScenarioControl("vehicle-002", clock=lambda: T0)
+    stop = threading.Event()
+
+    def apply_world_without_obstruction():
+        while not stop.is_set():
+            for change in c.drain():
+                c.complete(change, True, {}, world_active=False)
+            time.sleep(0.005)
+
+    worker = threading.Thread(target=apply_world_without_obstruction, daemon=True)
+    worker.start()
+    try:
+        status, reply = c.handle_post(body())
+    finally:
+        stop.set()
+        worker.join()
+    assert (status, reply["active"], c.active) == (200, False, False)
