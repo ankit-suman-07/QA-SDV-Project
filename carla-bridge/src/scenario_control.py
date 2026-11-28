@@ -130,10 +130,17 @@ class ScenarioControl:
                 record["status"], record["started"] = "EXECUTING", self._clock()
             return changes
 
-    def complete(self, change, ok, ground_truth):
+    def complete(self, change, ok, ground_truth, world_active=None):
+        """world_active: whether the obstruction is in the world after the apply.
+
+        The runner passes it because timeline steps can change the world between
+        HTTP calls; without it, the requested action is assumed to have taken effect.
+        """
         with self._lock:
             record = self._records[change.action_id]
-            if ok:
+            if world_active is not None:
+                self._active = world_active
+            elif ok:
                 self._active = change.action == "INJECT_SCENARIO"
             record["status"] = "SUCCEEDED" if ok else "FAILED"
             record["groundTruth"] = ground_truth

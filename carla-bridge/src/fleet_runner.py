@@ -314,7 +314,8 @@ def main():
                                                           (change.action_id, change.trace_id),
                                                           next_frame, next_seconds)
                         truth.write(ground)
-                        control.complete(change, ok, json.loads(ground))
+                        control.complete(change, ok, json.loads(ground),
+                                         world_active=vid in scenario_world.props)
                 wanted = world.tick()
                 elapsed_simulation = world.get_snapshot().timestamp.elapsed_seconds - simulation_origin
                 if duration > 0 and elapsed_simulation > duration:
