@@ -154,3 +154,16 @@ def test_sessions_file_and_a_single_approved_session_are_exclusive(runner_env, m
     with pytest.raises(SystemExit):
         fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
     assert connected == []
+
+
+@pytest.mark.parametrize("used", ["session-state.json", "session-state-vehicle-002.json"])
+def test_used_state_directory_is_refused_before_carla(runner_env, monkeypatch, used):
+    (runner_env / used).write_text('{"sessionGeneration": 1, "sessionId": "old", '
+                                   '"utcOrigin": "2026-11-28T00:00:00.000000Z"}')
+    synthetic = os.path.join(os.path.dirname(__file__), "..", "..",
+                             "tests/fixtures/v2/integration/synthetic-sessions.json")
+    monkeypatch.setenv("SESSIONS_FILE", synthetic)
+    connected = []
+    with pytest.raises(ValueError, match="already used"):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []  # no world mutation or warmup

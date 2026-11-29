@@ -72,6 +72,16 @@ def claim_session(path, *, session_id, utc_origin, generation=None):
         return generation
 
 
+def ensure_fresh_state(state_dir):
+    """Refuse a state directory that already holds any session state (per-vehicle or
+    legacy session-state.json); an approved generation-1 run needs a fresh one."""
+    used = sorted(p for p in os.listdir(os.fspath(state_dir))
+                  if p.startswith("session-state") and p.endswith(".json"))
+    if used:
+        raise ValueError(f"runner state directory already used ({', '.join(used)}); "
+                         "use a fresh RUNNER_STATE for an approved generation-1 run")
+
+
 def claim_vehicle_sessions(state_dir, sessions, utc_origin):
     """Claim each vehicle's authorized session in its own state file.
 

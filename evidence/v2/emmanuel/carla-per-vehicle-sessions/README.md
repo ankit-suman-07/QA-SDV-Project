@@ -52,3 +52,15 @@ applying one session to all three vehicles.
   runner state directory").
 - First attempt failed in Docker (`apply layer error … parent snapshot does not
   exist`) right after a Docker Desktop restart; the rebuilt image ran normally.
+
+## Review fixes (2026-11-29)
+
+- A used runner state directory (any `session-state*.json`, including legacy
+  `session-state.json`) is refused right after the sessions file is read, before
+  CARLA is contacted, so before any world mutation or warmup:
+  `test_used_state_directory_is_refused_before_carla` (legacy and per-vehicle).
+- `check_scenario_run.py` now passes the original manifest, unmodified, to the
+  publisher (`replay()`; `adapter_view` removed):
+  `test_replay_passes_the_original_per_vehicle_manifest`. A per-vehicle run replays
+  end to end once #77's consumer is on main.
+- Full suite: 1093 passed, 2 skipped. Not re-run live.
