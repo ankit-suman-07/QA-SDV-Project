@@ -588,8 +588,9 @@ remain pending.
 
 ##### Proposed versioned authorization semantics
 
-The table specifies semantic information. Field spelling and transport
-encoding remain part of the handoff.
+The table specifies semantic information. See the
+[versioned backend HTTP handoff](v2-rollover-authorization.md) for field
+spelling, transport and the durable claim approved by Ankit.
 
 | Information | Origin and ingress verification |
 |---|---|
@@ -610,13 +611,9 @@ decision, or revalidate the complete decision before a bounded retry.
 Reject stale or out-of-order decisions whose predecessor is no longer
 current. They cannot reopen a retired generation.
 
-**HANDOFF REQUIRED — ANKIT:** Specify the versioned backend interface,
-issuer trust and verification mechanism, authorization transport, and
-how publishers learn remaining capacity and receive durable cutover
-confirmation. Agree how concurrent requests are coordinated and how
-decisions and their bindings are recovered and verified after restart.
-No API endpoint, MQTT topic, credential format, signing scheme or backend
-storage model is established by this proposal.
+The backend authorization and durable claim are separate from ingress
+cutover confirmation. Publisher capacity signaling and buffering still
+require joined runtime validation and affected-owner review.
 
 ##### Durable replay and failure invariants
 
