@@ -203,3 +203,21 @@ def test_reply_active_reports_the_world_state_given_by_the_runner():
         stop.set()
         worker.join()
     assert (status, reply["active"], c.active) == (200, False, False)
+
+
+def test_drain_hands_over_one_change_per_tick_so_reversals_get_their_own_frame():
+    c = ScenarioControl("vehicle-002", clock=lambda: T0)
+    replies = []
+    for action, action_id in (("INJECT_SCENARIO", "i"), ("CLEAR_SCENARIO", "c")):
+        threading.Thread(target=lambda a=action, i=action_id: replies.append(
+            c.handle_post(body(a, action_id=i), timeout=2.0)), daemon=True).start()
+    deadline = time.monotonic() + 1
+    while len(c._pending) < 2 and time.monotonic() < deadline:
+        time.sleep(0.005)
+    first = c.drain()
+    assert [ch.action for ch in first] == ["INJECT_SCENARIO"]
+    c.complete(first[0], True, {}, world_active=True)
+    second = c.drain()
+    assert [ch.action for ch in second] == ["CLEAR_SCENARIO"]
+    c.complete(second[0], True, {}, world_active=False)
+    assert c.drain() == []

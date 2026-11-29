@@ -56,3 +56,27 @@ def test_due_returns_each_step_exactly_once():
     assert due(steps, 1.0) == [Step(1.0, "vehicle-001", "DROPOUT_START")]
     assert due(steps, 5.0) == [Step(2.0, "vehicle-001", "DROPOUT_END")]
     assert due(steps, 9.0) == []
+
+
+from scenario_timeline import one_per_vehicle  # noqa: E402
+
+
+@pytest.mark.parametrize("raw", [
+    '[{"atSeconds": NaN, "vehicleId": "vehicle-001", "action": "DROPOUT_START"}]',
+    '[{"atSeconds": Infinity, "vehicleId": "vehicle-001", "action": "DROPOUT_START"}]',
+    '[{"atSeconds": -Infinity, "vehicleId": "vehicle-001", "action": "DROPOUT_START"}]',
+    '[{"atSeconds": 1e400, "vehicleId": "vehicle-001", "action": "DROPOUT_START"}]',
+    '[{"atSeconds": 1, "atSeconds": 2, "vehicleId": "vehicle-001", "action": "DROPOUT_START"}]',
+])
+def test_nonfinite_times_and_duplicate_keys_are_rejected_on_load(tmp_path, raw):
+    path = tmp_path / "t.json"
+    path.write_text(raw)
+    with pytest.raises(ValueError):
+        load_timeline(path)
+
+
+def test_one_change_per_vehicle_per_tick_defers_the_rest_in_order():
+    steps = [Step(5.0, "vehicle-002", "INJECT_OBSTRUCTION"), Step(5.0, "vehicle-001", "DROPOUT_START"),
+             Step(5.05, "vehicle-002", "CLEAR_OBSTRUCTION")]
+    now, later = one_per_vehicle(steps)
+    assert now == steps[:2] and later == [steps[2]]

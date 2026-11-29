@@ -44,3 +44,7 @@ def due(steps, elapsed_seconds):
     ready = [step for step in steps if step.at_seconds <= elapsed_seconds]
     del steps[:len(ready)]
     return ready
+
+
+def one_per_vehicle(steps):
+    raise NotImplementedError
