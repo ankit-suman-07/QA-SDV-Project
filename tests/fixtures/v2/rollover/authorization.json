@@ -1,0 +1,31 @@
+{
+  "fixtureLabel": "SYNTHETIC",
+  "vehicleId": "vehicle-001",
+  "journal": {
+    "sessions": {
+      "vehicle-001": {"sessionId": "session-one", "sessionGeneration": 1},
+      "vehicle-002": {"sessionId": "session-two", "sessionGeneration": 1},
+      "vehicle-003": {"sessionId": "session-three", "sessionGeneration": 1}
+    },
+    "decisions": {}
+  },
+  "request": {
+    "requestId": "10000000-0000-4000-8000-000000000001",
+    "predecessor": {"sessionId": "session-one", "sessionGeneration": 1}
+  },
+  "authorization": {
+    "vehicleId": "vehicle-001",
+    "requestId": "10000000-0000-4000-8000-000000000001",
+    "authorizationId": "20000000-0000-4000-8000-000000000001",
+    "predecessor": {"sessionId": "session-one", "sessionGeneration": 1},
+    "successor": {"sessionId": "30000000-0000-4000-8000-000000000001", "sessionGeneration": 2},
+    "issuedAt": "2026-01-01T00:00:00Z",
+    "expiresAt": "2026-01-01T00:01:00Z",
+    "state": "AUTHORIZED"
+  },
+  "claim": {"authorizationId": "20000000-0000-4000-8000-000000000001"},
+  "confirm": {
+    "authorizationId": "20000000-0000-4000-8000-000000000001",
+    "successor": {"sessionId": "30000000-0000-4000-8000-000000000001", "sessionGeneration": 2}
+  }
+}
