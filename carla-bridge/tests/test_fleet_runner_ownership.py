@@ -121,3 +121,14 @@ def test_ownership_is_released_and_settings_restored_when_cleanup_fails(runner_e
         fleet_runner.main(connect=lambda host, port: FakeClient(world, destroy_fails=True))
     assert world.applied[-1] == (False, None)
     world_lock(runner_env, EPISODE).release()
+
+
+def test_invalid_timeline_is_rejected_before_carla_or_a_session(runner_env, tmp_path, monkeypatch):
+    bad = tmp_path / "bad.json"
+    bad.write_text('{"steps": [{"at": NaN, "vehicleId": "vehicle-002", "action": "INJECT"}]}')
+    monkeypatch.setenv("SCENARIO", str(bad))
+    connected = []
+    with pytest.raises(ValueError):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []  # CARLA never contacted, so no world change
+    assert not (runner_env / "session-state.json").exists()  # no session claimed

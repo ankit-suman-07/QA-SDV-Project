@@ -217,6 +217,42 @@ class ScenarioWorld:
         raise ValueError(f"unknown action {action}")
 
 
+def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds):
+    """Apply this tick's changes, tick, then report the HTTP actions.
+
+    Timeline steps go first; a vehicle a step touched takes no HTTP change this
+    tick. An action is SUCCEEDED only once world.tick() has completed and produced
+    `next_frame`, the frame its change was applied for. If the tick raises, every
+    action applied for it is reported FAILED and the error propagates.
+    Returns the frame the tick produced.
+    """
+    touched = {step.vehicle_id for step in steps}
+    for step in steps:
+        _, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
+                                         (None, None), next_frame, next_seconds)
+        truth.write(ground)
+    applied = []
+    for vid, control in controls.items():
+        if vid in touched:
+            continue
+        for change in control.drain():
+            ok, ground = scenario_world.apply(vid, change.action, "ACTION",
+                                              (change.action_id, change.trace_id),
+                                              next_frame, next_seconds)
+            truth.write(ground)
+            applied.append((vid, control, change, ok, json.loads(ground)))
+    try:
+        wanted = world.tick()
+    except BaseException:
+        for vid, control, change, _, ground in applied:
+            control.complete(change, False, ground, world_active=vid in scenario_world.props)
+        raise
+    for vid, control, change, ok, ground in applied:
+        control.complete(change, ok and wanted == next_frame, ground,
+                         world_active=vid in scenario_world.props)
+    return wanted
+
+
 def _stop_on_sigterm(signum, frame):
     raise KeyboardInterrupt
 
@@ -350,22 +386,8 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                 # At most one change per vehicle per tick: the rest wait a tick.
                 now, later = one_per_vehicle(due(timeline, next_simulation))
                 timeline[:0] = later
-                touched = {step.vehicle_id for step in now}
-                for step in now:
-                    _, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
-                                                     (None, None), next_frame, next_seconds)
-                    truth.write(ground)
-                for vid, control in controls.items():
-                    if vid in touched:
-                        continue
-                    for change in control.drain():
-                        ok, ground = scenario_world.apply(vid, change.action, "ACTION",
-                                                          (change.action_id, change.trace_id),
-                                                          next_frame, next_seconds)
-                        truth.write(ground)
-                        control.complete(change, ok, json.loads(ground),
-                                         world_active=vid in scenario_world.props)
-                wanted = world.tick()
+                wanted = apply_and_tick(world, scenario_world, controls, now, truth,
+                                        next_frame, next_seconds)
                 elapsed_simulation = world.get_snapshot().timestamp.elapsed_seconds - simulation_origin
                 if duration > 0 and elapsed_simulation > duration:
                     break

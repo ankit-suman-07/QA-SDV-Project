@@ -68,3 +68,29 @@ with non-finite times must be rejected. Code on top of `62e0a47`.
   Both got 200. The clear arrived first and was a `NOOP` on frame 20792; the inject
   landed on frame 20793, where the LiDAR read 2.392 m. Cleanup removed 7 actors,
   including the prop, with 0 errors.
+
+## Second review: validation order and success after the tick (2026-11-29)
+
+Ankit's second #72 review: validate the scenario timeline before modifying the
+CARLA world or allocating a session; report success only after the simulation
+tick completes; a regression for tick failure; incorporate the final #71.
+
+- **#71 incorporated:** `emmanuel/feature/v2-carla-fleet-runner-v2` (world-keyed
+  ownership, release on every failure path, approved session) merged in `b8ac556`;
+  conflicts in `fleet_runner.py`, `run-fleet.sh` and the README resolved by hand.
+- **Validation order:** `SCENARIO`, `BROKER_ENDPOINTS`, `CONTROL_PORT_BASE` and the
+  approved session are all parsed before CARLA is contacted.
+  `test_invalid_timeline_is_rejected_before_carla_or_a_session`: CARLA is never
+  connected and no session state is written. Checked that it fails when timeline
+  loading is moved back after the connection.
+- **Success after the tick:** `apply_and_tick` applies the due changes, ticks, and
+  only then completes the HTTP actions. SUCCEEDED requires the tick to have
+  completed and produced the frame the change was applied for; if the tick
+  raises, each action is FAILED (HTTP 500) and the error propagates.
+  `test_scenario_tick.py`: status is EXECUTING during the tick; tick failure →
+  FAILED and re-raised; a tick that lands on another frame → FAILED.
+- **Full suite:** 753 passed, 2 skipped (`python -m pytest -q -ra -m "not integration"`).
+- **Live, Town10, `CONTROL=1`, generation 8:** inject on vehicle-002 → HTTP 200,
+  `active: true`, then SUCCEEDED; clear → 200, `active: false`, SUCCEEDED. Ground
+  truth recorded INJECTED and CLEARED with the action and trace IDs; runner exit 0,
+  owner file released.
