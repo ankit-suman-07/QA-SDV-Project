@@ -1,0 +1,52 @@
+"""Offline checks for the initial C5 integration configuration."""
+
+import importlib.util
+import json
+from pathlib import Path
+import unittest
+
+ROOT = Path(__file__).resolve().parents[1]
+SPEC = importlib.util.spec_from_file_location("v2_integration_prepare", ROOT / "integration/v2/prepare.py")
+prepare = importlib.util.module_from_spec(SPEC)
+SPEC.loader.exec_module(prepare)
+
+
+class InitialSessionTest(unittest.TestCase):
+    def test_fixture_matches_all_registered_launcher_identities(self):
+        path = ROOT / "tests/fixtures/v2/integration/synthetic-sessions.json"
+        fixture = json.loads(path.read_text())
+        self.assertEqual(fixture["fixtureLabel"], "SYNTHETIC")
+        self.assertEqual(prepare.validate_sessions(fixture["sessions"]), fixture["sessions"])
+
+    def test_carla_mapping_preserves_the_actual_identity(self):
+        manifest = {"provenance": "CARLA", "sessionId": "carla-session", "sessionGeneration": 1,
+                    "vehicles": [{"vehicleId": vehicle} for vehicle in prepare.VEHICLES]}
+        expected = {vehicle: {"sessionId": "carla-session", "sessionGeneration": 1}
+                    for vehicle in prepare.VEHICLES}
+        self.assertEqual(prepare.sessions_from_carla(manifest), expected)
+        for generation in (True, 1.0, 0, 2):
+            with self.subTest(generation=generation), self.assertRaises(ValueError):
+                prepare.sessions_from_carla(dict(manifest, sessionGeneration=generation))
+
+    def test_incomplete_duplicate_and_padded_manifest_rejected(self):
+        rows = [{"vehicleId": vehicle} for vehicle in prepare.VEHICLES]
+        manifest = {"provenance": "CARLA", "sessionId": "carla-session", "sessionGeneration": 1}
+        for malformed in (rows[:2], rows + rows[:1], rows[:2] + [{"vehicleId": "vehicle-004"}]):
+            with self.subTest(rows=malformed), self.assertRaises(ValueError):
+                prepare.sessions_from_carla(dict(manifest, vehicles=malformed))
+        with self.assertRaises(ValueError):
+            prepare.sessions_from_carla(dict(manifest, vehicles=rows, sessionId=" padded "))
+        with self.assertRaises(ValueError):
+            json.loads('{"vehicle-001":1,"vehicle-001":2}', object_pairs_hook=prepare.unique_object)
+
+    def test_occupied_ditto_boundary_prevents_all_writes(self):
+        requests = []
+
+        def request(method, path):
+            requests.append((method, path))
+            return 200 if path == "things/sdv:vehicle-002" else 404, {}, b""
+
+        with self.assertRaisesRegex(RuntimeError, "vehicle-002"):
+            prepare.provision(request)
+        self.assertTrue(requests)
+        self.assertTrue(all(method == "GET" for method, _ in requests))

@@ -1,0 +1,11 @@
+services:
+  broker:
+    image: eclipse-mosquitto:2.0.23
+    user: "${V2_UID:?set V2_UID}:${V2_GID:?set V2_GID}"
+    ports:
+      - "127.0.0.1:${V2_MQTT_PORT:-18884}:8883"
+    volumes:
+      - ./mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./mqtt.acl:/mosquitto/config/acl:ro
+      - ${V2_RUNTIME:?set V2_RUNTIME}/mqtt:/runtime:ro
+      - ${V2_RUNTIME:?set V2_RUNTIME}/broker-data:/mosquitto/data

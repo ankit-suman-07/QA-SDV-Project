@@ -1,0 +1,40 @@
+# Deny all permissions except these exact vehicle routes.
+user c5-ingress
+topic read sdv/vehicle-001/v2/health
+topic read sdv/vehicle-001/v2/status
+topic write sdv/vehicle-001/v2/health/receipt
+topic read sdv/vehicle-001/health
+topic read sdv/vehicle-002/v2/health
+topic read sdv/vehicle-002/v2/status
+topic write sdv/vehicle-002/v2/health/receipt
+topic read sdv/vehicle-002/health
+topic read sdv/vehicle-003/v2/health
+topic read sdv/vehicle-003/v2/status
+topic write sdv/vehicle-003/v2/health/receipt
+
+user adapter-vehicle-001
+topic write sdv/vehicle-001/v2/observations
+
+user producer-vehicle-001
+topic read sdv/vehicle-001/v2/observations
+topic read sdv/vehicle-001/v2/health/receipt
+topic write sdv/vehicle-001/v2/health
+topic write sdv/vehicle-001/v2/status
+
+user adapter-vehicle-002
+topic write sdv/vehicle-002/v2/observations
+
+user producer-vehicle-002
+topic read sdv/vehicle-002/v2/observations
+topic read sdv/vehicle-002/v2/health/receipt
+topic write sdv/vehicle-002/v2/health
+topic write sdv/vehicle-002/v2/status
+
+user adapter-vehicle-003
+topic write sdv/vehicle-003/v2/observations
+
+user producer-vehicle-003
+topic read sdv/vehicle-003/v2/observations
+topic read sdv/vehicle-003/v2/health/receipt
+topic write sdv/vehicle-003/v2/health
+topic write sdv/vehicle-003/v2/status
