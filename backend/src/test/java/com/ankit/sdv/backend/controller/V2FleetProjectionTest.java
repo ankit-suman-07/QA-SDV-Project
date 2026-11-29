@@ -5,6 +5,7 @@ import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.*;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -202,6 +203,94 @@ class V2FleetProjectionTest {
         var state = state("vehicle-002");
         assertThat(state.get("availability").asText()).isEqualTo("UNAVAILABLE");
         assertThat(state.get("healthStatus").isNull()).isTrue();
+    }
+
+    @Test
+    void telemetryMatchesIndividualFleetAndMaterializedStateWithoutCrossVehicleFallback() throws Exception {
+        var motion = json.readTree(Files.readAllBytes(FIXTURES.resolve("observations/vehicle-001-motion.json")))
+                .get("velocityMetersPerSecond");
+        setMotion("vehicle-001", "CARLA", motion);
+        setMotion("vehicle-002", "SYNTHETIC", json.readTree("{\"x\":0,\"y\":0,\"z\":2.5}"));
+        twins.remove(THINGS + "vehicle-003");
+
+        var examples = telemetryExamples();
+        var carla = state("vehicle-001");
+        assertThat(carla).isEqualTo(examples.get("availableCarla"));
+        assertThat(carla.at("/telemetry/speedKmh").asDouble()).isEqualTo(18);
+        assertThat(carla.at("/telemetry/provenance/speedKmh").asText()).isEqualTo("CARLA");
+        assertThat(carla.at("/telemetry/provenance/lidar").asText()).isEqualTo("CARLA");
+        for (String field : List.of("batteryPercent", "coolantTemperatureCelsius",
+                "coolantPressureKpa", "frontLeftTirePressureKpa")) {
+            assertThat(carla.at("/telemetry/" + field).isNull()).as(field).isTrue();
+            assertThat(carla.at("/telemetry/provenance/" + field).asText()).isEqualTo("UNKNOWN");
+        }
+
+        var synthetic = state("vehicle-002");
+        assertThat(synthetic).isEqualTo(examples.get("availableSynthetic"));
+        assertThat(synthetic.at("/telemetry/speedKmh").asDouble()).isEqualTo(9);
+        assertThat(synthetic.at("/telemetry/provenance/speedKmh").asText()).isEqualTo("SYNTHETIC");
+        assertThat(synthetic.at("/telemetry/provenance/lidar").asText()).isEqualTo("SYNTHETIC");
+        var unavailable = state("vehicle-003");
+        assertThat(unavailable).isEqualTo(examples.get("unavailable"));
+        assertThat(unavailable.at("/telemetry/speedKmh").isNull()).isTrue();
+        assertThat(unavailable.at("/telemetry/provenance/lidar").asText()).isEqualTo("UNKNOWN");
+        assertThat(unavailable.get("lidar").isNull()).isTrue();
+
+        writer.update();
+        var fleet = read("/api/v2/fleet");
+        assertThat(fleet).isEqualTo(json.readTree(written));
+        assertThat(fleet.get("vehicles").valueStream().toList()).containsExactly(carla, synthetic, unavailable);
+        assertThat(read("/api/v1/vehicles/vehicle-001/state").has("telemetry")).isFalse();
+    }
+
+    @ParameterizedTest
+    @ValueSource(strings = {"null", "{\"x\":1,\"y\":2}", "{\"x\":1,\"y\":2,\"z\":3,\"unit\":\"km/h\"}",
+            "{\"x\":true,\"y\":2,\"z\":3}", "{\"x\":\"3\",\"y\":2,\"z\":3}",
+            "{\"x\":3e38,\"y\":0,\"z\":0}"})
+    void invalidMotionDoesNotCorruptTrustedHealth(String motion) throws Exception {
+        setMotion("vehicle-001", "CARLA", json.readTree(motion));
+        var state = state("vehicle-001");
+        assertThat(state.get("availability").asText()).isEqualTo("AVAILABLE");
+        assertThat(state.get("healthStatus").asText()).isEqualTo("HEALTHY");
+        assertThat(state.get("lastEventId").asText()).isEqualTo("vehicle-001-s1-0");
+        assertThat(state.at("/telemetry/speedKmh").isNull()).isTrue();
+        assertThat(state.at("/telemetry/provenance/speedKmh").asText()).isEqualTo("UNKNOWN");
+    }
+
+    @Test
+    void absentMotionStaysUnknownAndStaleMotionRetainsItsOriginalTime() throws Exception {
+        var examples = telemetryExamples();
+        var lidarOnly = thing("vehicle-001");
+        var props = (ObjectNode) lidarOnly.at("/features/v2/properties");
+        // A plausible legacy field is not a trusted C5 signal.
+        props.put("batteryPercent", 86).put("speedKmh", 50);
+        save("vehicle-001", lidarOnly);
+        assertThat(state("vehicle-001")).isEqualTo(examples.get("lidarOnly"));
+        setMotion("vehicle-001", "CARLA", json.readTree("{\"x\":0,\"y\":0,\"z\":0}"));
+        now.set(SOURCE.plusSeconds(6));
+        var stale = state("vehicle-001");
+        assertThat(stale).isEqualTo(examples.get("staleCarla"));
+        assertThat(stale.get("availability").asText()).isEqualTo("STALE");
+        assertThat(stale.at("/telemetry/speedKmh").asDouble()).isZero();
+        assertThat(Instant.parse(stale.get("sourceTimestamp").asText())).isEqualTo(SOURCE);
+        now.set(SOURCE.plusSeconds(31));
+        var aged = state("vehicle-001");
+        assertThat(aged.get("availability").asText()).isEqualTo("UNAVAILABLE");
+        assertThat(aged.at("/telemetry/speedKmh").isNull()).isTrue();
+        assertThat(aged.get("lidar")).isEqualTo(stale.get("lidar"));
+        assertThat(aged.get("lastEventId")).isEqualTo(stale.get("lastEventId"));
+    }
+
+    private JsonNode telemetryExamples() throws Exception {
+        return json.readTree(Files.readAllBytes(FIXTURES.resolve("telemetry/vehicle-state-responses.json")))
+                .get("examples");
+    }
+
+    private void setMotion(String vehicle, String provenance, JsonNode motion) throws Exception {
+        var thing = thing(vehicle);
+        var props = (ObjectNode) thing.at("/features/v2/properties");
+        props.put("provenance", provenance).set("velocityMetersPerSecond", motion);
+        save(vehicle, thing);
     }
 
     @Test

@@ -685,7 +685,9 @@ status. Explicit `/api/v2/vehicles`, `/api/v2/vehicles/{id}/state`,
 carry V2 projections. State retains V1 names `healthStatus`, `availability`,
 `activeFaults`, lidar, sourceTimestamp, lastEventId, vehicleId, thingId; adds C5
 recovery/sourceSilent/session fields. Unknown vehicle 404; known unavailable 200
-with null fields if no trusted snapshot. No silent mock fallback in production.
+with null fields if no trusted snapshot. No silent mock fallback in production. The additive
+[V2 telemetry projection](v2-backend-telemetry.md) shares the trusted C5
+source snapshot and availability on both vehicle and fleet responses.
 
 Ankit alone counts/materializes `sdv:fleet-v2`, summary feature, same derived API
 snapshot at one generatedAt. Exactly three sorted registered entries, even missing.

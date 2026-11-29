@@ -24,11 +24,13 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
+import java.util.Set;
 import java.util.regex.Pattern;
 
 /** Whole-Thing reads only: no cache, write path, retries or generated fallback. */
 public final class HttpVehicleTwinReader {
     private static final Logger LOG = LoggerFactory.getLogger(HttpVehicleTwinReader.class);
+    private static final Set<String> VELOCITY_AXES = Set.of("x", "y", "z");
     private static final int MAX_RESPONSE_BYTES = 1024 * 1024;
     private static final Pattern UTC = Pattern.compile(
             "[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\\.([0-9]+))?(?:Z|\\+00:00)");
@@ -134,7 +136,8 @@ public final class HttpVehicleTwinReader {
         String source = text(props, "sourceTimestamp");
         BigDecimal epoch = sourceEpoch(source);
         sourceEpoch(text(props, "processingTimestamp"));
-        require(List.of("CARLA", "SYNTHETIC").contains(text(props, "provenance")));
+        String provenance = text(props, "provenance");
+        require(List.of("CARLA", "SYNTHETIC").contains(provenance));
         JsonNode simulation = props.path("simulationSeconds");
         require(simulation.isNumber() && Double.isFinite(simulation.doubleValue()) && simulation.decimalValue().signum() >= 0);
         if (props.has("actionId") || props.has("traceId")) {
@@ -173,7 +176,20 @@ public final class HttpVehicleTwinReader {
         return new V2Snapshot(new V2VehicleResponse(vehicleId, thingId, health, null, List.copyOf(faults),
                 new Lidar(distance, sensorAvailable), source, text(props, "lastEventId"), text(props, "sessionId"),
                 integer(props, "sessionGeneration", 1), integer(props, "sequence", 0), integer(props, "frame", 0),
-                recovery, started, silent), epoch);
+                recovery, started, silent, V2VehicleResponse.Telemetry.fromObservation(
+                    speedKmh(props.path("velocityMetersPerSecond")),
+                    V2VehicleResponse.Provenance.valueOf(provenance))), epoch);
+    }
+
+    private static Double speedKmh(JsonNode velocity) {
+        if (!velocity.isObject() || !VELOCITY_AXES.equals(Set.copyOf(velocity.propertyNames()))) return null;
+        for (String axis : VELOCITY_AXES) {
+            var component = velocity.get(axis);
+            if (!component.isNumber() || Math.abs(component.doubleValue()) > Float.MAX_VALUE) return null;
+        }
+        double speed = 3.6 * Math.hypot(Math.hypot(velocity.get("x").doubleValue(),
+                velocity.get("y").doubleValue()), velocity.get("z").doubleValue());
+        return speed <= Float.MAX_VALUE ? speed : null;
     }
 
     private static boolean trustedHealth(String health, List<String> faults, BigDecimal distance, boolean recovering) {
