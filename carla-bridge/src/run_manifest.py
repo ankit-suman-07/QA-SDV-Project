@@ -20,7 +20,16 @@ def _iso_ms(moment):
 
 
 def parse_broker_endpoints(text):
-    raise NotImplementedError
+    """'host:port,host:port,host:port' for vehicle-001..003 -> [(host, port), ...]."""
+    endpoints = []
+    for item in text.split(","):
+        host, separator, port = item.strip().rpartition(":")
+        if not separator or not host or not port.isdigit() or not 1 <= int(port) <= 65535:
+            raise ValueError(f"invalid broker endpoint {item.strip()!r}; expected host:port")
+        endpoints.append((host, int(port)))
+    if len(endpoints) != len(VEHICLE_IDS) or len(set(endpoints)) != len(endpoints):
+        raise ValueError("expected three distinct broker endpoints, one per vehicle")
+    return endpoints
 
 
 def build_manifest(*, session_id, generation, utc_origin, simulation_origin, actors, run,
@@ -30,6 +39,10 @@ def build_manifest(*, session_id, generation, utc_origin, simulation_origin, act
     if (type(clock_uncertainty_seconds) not in (int, float)
             or not math.isfinite(clock_uncertainty_seconds) or clock_uncertainty_seconds < 0):
         raise ValueError("clock uncertainty must be a finite number of seconds >= 0")
+    if brokers is None:
+        brokers = [(f"kuksa-{v.rsplit('-', 1)[1]}", BROKER_PORT) for v in VEHICLE_IDS]
+    if len(brokers) != len(VEHICLE_IDS) or len(set(brokers)) != len(brokers):
+        raise ValueError("expected three distinct broker endpoints, one per vehicle")
     rows = sorted(actors)
     if tuple(vehicle for vehicle, _, _ in rows) != VEHICLE_IDS:
         raise ValueError("actors must map vehicle-001, vehicle-002 and vehicle-003 exactly once")
@@ -38,15 +51,15 @@ def build_manifest(*, session_id, generation, utc_origin, simulation_origin, act
         raise ValueError("each actor and sensor ID must be distinct")
 
     vehicles = []
-    for vehicle_id, actor_id, sensor_id in rows:
+    for (vehicle_id, actor_id, sensor_id), (broker, broker_port) in zip(rows, brokers):
         number = vehicle_id.rsplit("-", 1)[1]
         vehicles.append({
             "vehicleId": vehicle_id,
             "actorId": actor_id,
             "sensorId": sensor_id,
             "provider": f"provider-{number}",
-            "broker": f"kuksa-{number}",
-            "brokerPort": BROKER_PORT,
+            "broker": broker,
+            "brokerPort": broker_port,
             "app": f"app-{number}",
             "twinId": f"sdv:{vehicle_id}",
         })

@@ -20,7 +20,8 @@ Session generation is claimed from SESSION_STATE before anything is written.
 Environment: CARLA_HOST (host.docker.internal), CARLA_PORT (2000),
 DURATION_SECONDS (30), OUT_DIR (/out), SPAWN_POINTS ("1,2,3"),
 EXPECT_MAP (Town10HD_Opt), DRIVE (0 = parked, 1 = autopilot), SEED (7),
-SESSION_STATE (/state/session-state.json).
+SESSION_STATE (/state/session-state.json),
+BROKER_ENDPOINTS (host:port x3 for vehicle-001..003; default kuksa-00N:55555).
 """
 
 import json
@@ -38,7 +39,7 @@ from carla_observation import to_json_line
 from scenario_provider import serve
 from ground_truth import expected_distance, ground_truth_line
 from line_sink import LineSink
-from run_manifest import VEHICLE_IDS, build_manifest
+from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints
 from scenario_control import ScenarioControl
 from scenario_timeline import due, load_timeline
 from session_state import claim_session
@@ -205,6 +206,8 @@ def main():
     drive = env("DRIVE", "0") == "1"
     seed = int(env("SEED", "7"))
     random.seed(seed)
+    # Validated before CARLA is touched; unset keeps the Compose names kuksa-00N:55555.
+    brokers = parse_broker_endpoints(env("BROKER_ENDPOINTS", "")) if env("BROKER_ENDPOINTS", "") else None
 
     client = carla.Client(env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000")))
     client.set_timeout(30.0)
@@ -262,6 +265,7 @@ def main():
             session_id=session_id, generation=generation,
             utc_origin=utc_origin, simulation_origin=simulation_origin,
             clock_uncertainty_seconds=uncertainty,
+            brokers=brokers,
             actors=[(vid, actor.id, sensor.id) for vid, actor, sensor, _ in vehicles],
             run={
                 "map": map_name,

@@ -38,6 +38,9 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 | `SPAWN_POINTS` | 1,2,3 | map spawn-point indices for vehicle-001..003 |
 | `SEED` | 7 | Traffic Manager seed |
 | `EXPECT_MAP` | Town10HD_Opt | refuses to run on another map |
+| `BROKER_ENDPOINTS` | unset (`kuksa-00N:55555`) | KUKSA `host:port` for vehicle-001,002,003, written into the manifest for the publisher, e.g. `127.0.0.1:55556,127.0.0.1:55557,127.0.0.1:55558` (acceptance runbook ports) |
+| `CONTROL` | 0 | 1 = serve the scenario provider on 127.0.0.1:8191–8193 |
+| `SCENARIO` | unset | timeline file in `carla-bridge/scenarios/` |
 
 Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):
 `manifest.json`, `vehicle-00N.jsonl` (publisher input), `run-log.jsonl`

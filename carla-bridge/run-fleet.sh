@@ -5,7 +5,7 @@
 #   sh carla-bridge/run-fleet.sh [out-dir]
 #
 # Environment passed through: DURATION_SECONDS, SPAWN_POINTS, DRIVE, SEED,
-# EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO.
+# EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO, BROKER_ENDPOINTS.
 #   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193
 #   SCENARIO=<name>    timeline file under carla-bridge/scenarios/
 #   DURATION_SECONDS=0 run until Ctrl-C
@@ -37,6 +37,7 @@ docker run --rm --platform linux/amd64 ${PORTS} \
     -v "${STATE}:/state" \
     -v "${BRIDGE}/scenarios:/scenarios:ro" \
     -e CONTROL="${CONTROL:-0}" \
+    -e BROKER_ENDPOINTS="${BROKER_ENDPOINTS:-}" \
     -e SCENARIO="${SCENARIO_FILE}" \
     -e CARLA_HOST="${CARLA_HOST:-host.docker.internal}" \
     -e CARLA_PORT="${CARLA_PORT:-2000}" \
