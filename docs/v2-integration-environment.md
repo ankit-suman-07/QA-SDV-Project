@@ -7,7 +7,8 @@ successors. Keep their implementations in the owners' branches.
 
 ## Session and receipt decision
 
-For this short run, use the proposed #68 receipt as written. The exact topic is
+Ankit approved adopting the [#68 receipt contract](v2-interface-contracts.md#observation-persistence-receipts)
+for the initial generation-1 scope. The exact topic is
 `sdv/{vehicleId}/v2/health/receipt`, QoS 1, non-retained. Ingress alone publishes
 after a confirmed Ditto write or exact retry of the current accepted observation.
 The producer matches schema, vehicle, session and all four observation-reference
@@ -33,8 +34,8 @@ observation count and combined metadata ceilings. Measure the serialized whole
 Thing and properties against the C5 read limit and confirm the live status
 serialization profile before the joined run. Stop before exhaustion. The
 30-minute run requires authorized rollover, independent ingress verification,
-producer cutover and measured capacity. The receipt review and this setup
-do not settle those interfaces.
+producer cutover and measured capacity. Backend authorization and durable
+ingress cutover are separate follow-up work.
 
 ## Owner handoff
 

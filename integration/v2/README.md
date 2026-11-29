@@ -82,7 +82,7 @@ access and keep materialization outside this initial check.
    ```
 
 3. Bayan sets the following in each #68 role terminal. Use the launcher
-   commands in [#68's pinned acceptance guide](https://github.com/ankit-suman-07/QA-SDV-Project/blob/8d753eb/docs/v2-c5-acceptance.md).
+   commands in [the C5 acceptance guide](../../docs/v2-c5-acceptance.md).
 
    | Variable | Value |
    |---|---|
