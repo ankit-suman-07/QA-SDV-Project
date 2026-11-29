@@ -1,0 +1,17 @@
+{
+  "fixtureLabel": "SYNTHETIC",
+  "sessions": {
+    "vehicle-001": {
+      "sessionId": "synthetic-c5-001",
+      "sessionGeneration": 1
+    },
+    "vehicle-002": {
+      "sessionId": "synthetic-c5-002",
+      "sessionGeneration": 1
+    },
+    "vehicle-003": {
+      "sessionId": "synthetic-c5-003",
+      "sessionGeneration": 1
+    }
+  }
+}

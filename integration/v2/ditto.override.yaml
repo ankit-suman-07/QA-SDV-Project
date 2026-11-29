@@ -1,0 +1,14 @@
+services:
+  mongodb:
+    ports: !reset []
+    volumes:
+      - c5-mongodb:/data/db
+  gateway:
+    ports: !reset []
+  nginx:
+    ports: !override
+      - "127.0.0.1:${V2_DITTO_PORT:-18084}:80"
+    volumes:
+      - ${V2_RUNTIME:?set V2_RUNTIME}/ditto.htpasswd:/etc/nginx/nginx.htpasswd:ro
+volumes:
+  c5-mongodb:
