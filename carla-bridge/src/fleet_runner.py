@@ -41,7 +41,7 @@ from ground_truth import expected_distance, ground_truth_line
 from line_sink import LineSink
 from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints
 from scenario_control import ScenarioControl
-from scenario_timeline import due, load_timeline
+from scenario_timeline import due, load_timeline, one_per_vehicle
 from session_state import claim_session
 from vehicle_stream import VehicleStream, pace_delay
 
@@ -308,11 +308,17 @@ def main():
                 # frame, which is the frame recorded in ground truth.
                 next_frame = world.get_snapshot().frame + 1
                 next_seconds = simulation_origin + next_simulation
-                for step in due(timeline, next_simulation):
+                # At most one change per vehicle per tick: the rest wait a tick.
+                now, later = one_per_vehicle(due(timeline, next_simulation))
+                timeline[:0] = later
+                touched = {step.vehicle_id for step in now}
+                for step in now:
                     _, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
                                                      (None, None), next_frame, next_seconds)
                     truth.write(ground)
                 for vid, control in controls.items():
+                    if vid in touched:
+                        continue
                     for change in control.drain():
                         ok, ground = scenario_world.apply(vid, change.action, "ACTION",
                                                           (change.action_id, change.trace_id),

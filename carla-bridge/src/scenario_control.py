@@ -123,8 +123,13 @@ class ScenarioControl:
                          "executionStartedAt": _iso(record["started"])}
 
     def drain(self):
+        """Hand the runner at most one change per tick, oldest first.
+
+        Later changes wait for the next tick, so an inject and a clear sent
+        together each get their own frame and a real effect in the world.
+        """
         with self._lock:
-            changes, self._pending = self._pending, []
+            changes, self._pending = self._pending[:1], self._pending[1:]
             for change in changes:
                 record = self._records[change.action_id]
                 record["status"], record["started"] = "EXECUTING", self._clock()

@@ -49,3 +49,22 @@ That failed run's output is not kept.
   trajectories across runs.
 - **Wall lag:** `maxWallLagSeconds` reached 0.93 s in the HTTP run, against
   0.03–0.09 s in earlier runs. Not investigated.
+
+## Review fixes: same-frame reversals and finite timeline times (2026-11-29)
+
+Ankit's #72 review asked for two things: conflicting inject and clear commands
+for one vehicle must not both claim an effect on the same frame, and timelines
+with non-finite times must be rejected. Code on top of `62e0a47`.
+
+- **One change per vehicle per tick.** Any further inject or clear for that
+  vehicle, and any further due timeline step, waits a tick (0.1 s, inside the
+  1.5 s reply limit). If a timeline step changed a vehicle this tick, that
+  vehicle's HTTP changes wait too.
+  - Tests: `test_drain_hands_over_one_change_per_tick_so_reversals_get_their_own_frame`
+    and `test_one_change_per_vehicle_per_tick_defers_the_rest_in_order`.
+- **Timeline loading** rejects NaN, ±Infinity, overflowing numbers such as
+  `1e400`, and duplicate keys (`test_nonfinite_times_and_duplicate_keys_are_rejected_on_load`).
+- **Live:** an inject and a clear were sent to vehicle-002 at the same moment.
+  Both got 200. The clear arrived first and was a `NOOP` on frame 20792; the inject
+  landed on frame 20793, where the LiDAR read 2.392 m. Cleanup removed 7 actors,
+  including the prop, with 0 errors.
