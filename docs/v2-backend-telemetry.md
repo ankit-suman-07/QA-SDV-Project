@@ -40,3 +40,8 @@ Ankit owns adapter validation and unit mapping, Bayan owns health-envelope
 and Ditto persistence, and Emmanuel reviews any new CARLA evidence/source
 mapping. The backend does not join legacy Thing values or KUKSA polling
 samples to a C5 event. Affected-owner review is pending.
+
+The [synthetic API examples](../tests/fixtures/v2/telemetry/vehicle-state-responses.json)
+cover available CARLA and synthetic motion, LiDAR-only, stale, and unavailable
+states. Each example is an individual state response and can also be used as
+a fleet vehicle entry.

@@ -1,0 +1,177 @@
+{
+  "fixtureLabel": "SYNTHETIC",
+  "examples": {
+    "availableCarla": {
+      "vehicleId": "vehicle-001",
+      "thingId": "sdv:vehicle-001",
+      "healthStatus": "HEALTHY",
+      "activeFaults": [],
+      "lidar": {
+        "distanceMeters": 20,
+        "sensorAvailable": true
+      },
+      "sourceTimestamp": "2026-01-01T00:00:00.000Z",
+      "lastEventId": "vehicle-001-s1-0",
+      "sessionId": "session-1",
+      "sessionGeneration": 1,
+      "sequence": 0,
+      "frame": 100,
+      "recoveryState": "NONE",
+      "recoveryStartedAt": null,
+      "sourceSilent": false,
+      "availability": "AVAILABLE",
+      "telemetry": {
+        "speedKmh": 18.0,
+        "batteryPercent": null,
+        "coolantTemperatureCelsius": null,
+        "coolantPressureKpa": null,
+        "frontLeftTirePressureKpa": null,
+        "provenance": {
+          "speedKmh": "CARLA",
+          "batteryPercent": "UNKNOWN",
+          "coolantTemperatureCelsius": "UNKNOWN",
+          "coolantPressureKpa": "UNKNOWN",
+          "frontLeftTirePressureKpa": "UNKNOWN",
+          "lidar": "CARLA"
+        }
+      }
+    },
+    "availableSynthetic": {
+      "vehicleId": "vehicle-002",
+      "thingId": "sdv:vehicle-002",
+      "healthStatus": "HEALTHY",
+      "activeFaults": [],
+      "lidar": {
+        "distanceMeters": 20,
+        "sensorAvailable": true
+      },
+      "sourceTimestamp": "2026-01-01T00:00:00.000Z",
+      "lastEventId": "vehicle-002-s1-0",
+      "sessionId": "session-1",
+      "sessionGeneration": 1,
+      "sequence": 0,
+      "frame": 100,
+      "recoveryState": "NONE",
+      "recoveryStartedAt": null,
+      "sourceSilent": false,
+      "availability": "AVAILABLE",
+      "telemetry": {
+        "speedKmh": 9.0,
+        "batteryPercent": null,
+        "coolantTemperatureCelsius": null,
+        "coolantPressureKpa": null,
+        "frontLeftTirePressureKpa": null,
+        "provenance": {
+          "speedKmh": "SYNTHETIC",
+          "batteryPercent": "UNKNOWN",
+          "coolantTemperatureCelsius": "UNKNOWN",
+          "coolantPressureKpa": "UNKNOWN",
+          "frontLeftTirePressureKpa": "UNKNOWN",
+          "lidar": "SYNTHETIC"
+        }
+      }
+    },
+    "lidarOnly": {
+      "vehicleId": "vehicle-001",
+      "thingId": "sdv:vehicle-001",
+      "healthStatus": "HEALTHY",
+      "activeFaults": [],
+      "lidar": {
+        "distanceMeters": 20,
+        "sensorAvailable": true
+      },
+      "sourceTimestamp": "2026-01-01T00:00:00.000Z",
+      "lastEventId": "vehicle-001-s1-0",
+      "sessionId": "session-1",
+      "sessionGeneration": 1,
+      "sequence": 0,
+      "frame": 100,
+      "recoveryState": "NONE",
+      "recoveryStartedAt": null,
+      "sourceSilent": false,
+      "availability": "AVAILABLE",
+      "telemetry": {
+        "speedKmh": null,
+        "batteryPercent": null,
+        "coolantTemperatureCelsius": null,
+        "coolantPressureKpa": null,
+        "frontLeftTirePressureKpa": null,
+        "provenance": {
+          "speedKmh": "UNKNOWN",
+          "batteryPercent": "UNKNOWN",
+          "coolantTemperatureCelsius": "UNKNOWN",
+          "coolantPressureKpa": "UNKNOWN",
+          "frontLeftTirePressureKpa": "UNKNOWN",
+          "lidar": "SYNTHETIC"
+        }
+      }
+    },
+    "staleCarla": {
+      "vehicleId": "vehicle-001",
+      "thingId": "sdv:vehicle-001",
+      "healthStatus": "HEALTHY",
+      "activeFaults": [],
+      "lidar": {
+        "distanceMeters": 20,
+        "sensorAvailable": true
+      },
+      "sourceTimestamp": "2026-01-01T00:00:00.000Z",
+      "lastEventId": "vehicle-001-s1-0",
+      "sessionId": "session-1",
+      "sessionGeneration": 1,
+      "sequence": 0,
+      "frame": 100,
+      "recoveryState": "NONE",
+      "recoveryStartedAt": null,
+      "sourceSilent": false,
+      "availability": "STALE",
+      "telemetry": {
+        "speedKmh": 0.0,
+        "batteryPercent": null,
+        "coolantTemperatureCelsius": null,
+        "coolantPressureKpa": null,
+        "frontLeftTirePressureKpa": null,
+        "provenance": {
+          "speedKmh": "CARLA",
+          "batteryPercent": "UNKNOWN",
+          "coolantTemperatureCelsius": "UNKNOWN",
+          "coolantPressureKpa": "UNKNOWN",
+          "frontLeftTirePressureKpa": "UNKNOWN",
+          "lidar": "CARLA"
+        }
+      }
+    },
+    "unavailable": {
+      "vehicleId": "vehicle-003",
+      "thingId": "sdv:vehicle-003",
+      "healthStatus": null,
+      "activeFaults": null,
+      "lidar": null,
+      "sourceTimestamp": null,
+      "lastEventId": null,
+      "sessionId": null,
+      "sessionGeneration": null,
+      "sequence": null,
+      "frame": null,
+      "recoveryState": null,
+      "recoveryStartedAt": null,
+      "sourceSilent": null,
+      "availability": "UNAVAILABLE",
+      "telemetry": {
+        "speedKmh": null,
+        "batteryPercent": null,
+        "coolantTemperatureCelsius": null,
+        "coolantPressureKpa": null,
+        "frontLeftTirePressureKpa": null,
+        "provenance": {
+          "speedKmh": "UNKNOWN",
+          "batteryPercent": "UNKNOWN",
+          "coolantTemperatureCelsius": "UNKNOWN",
+          "coolantPressureKpa": "UNKNOWN",
+          "frontLeftTirePressureKpa": "UNKNOWN",
+          "lidar": "UNKNOWN"
+        }
+      }
+    }
+  }
+}
