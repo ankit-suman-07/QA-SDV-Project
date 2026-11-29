@@ -218,20 +218,21 @@ class ScenarioWorld:
 
 
 def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds):
-    """Apply this tick's changes, tick, then report the HTTP actions.
+    """Apply this tick's changes, tick, then confirm them.
 
     Timeline steps go first; a vehicle a step touched takes no HTTP change this
-    tick. An action is SUCCEEDED only once world.tick() has completed and produced
-    `next_frame`, the frame its change was applied for. If the tick raises, every
-    action applied for it is reported FAILED and the error propagates.
-    Returns the frame the tick produced.
+    tick. Only once world.tick() has completed and produced `next_frame`, the
+    frame the changes were applied for, are their effects written to the ground
+    truth and the HTTP actions reported SUCCEEDED. If the tick raises or lands on
+    another frame, nothing is recorded as confirmed and each action is FAILED;
+    a raised error propagates. Returns the frame the tick produced.
     """
     touched = {step.vehicle_id for step in steps}
+    applied = []  # (vehicle, control or None, change or None, ok, ground line)
     for step in steps:
-        _, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
-                                         (None, None), next_frame, next_seconds)
-        truth.write(ground)
-    applied = []
+        ok, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
+                                          (None, None), next_frame, next_seconds)
+        applied.append((step.vehicle_id, None, None, ok, ground))
     for vid, control in controls.items():
         if vid in touched:
             continue
@@ -239,17 +240,22 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
             ok, ground = scenario_world.apply(vid, change.action, "ACTION",
                                               (change.action_id, change.trace_id),
                                               next_frame, next_seconds)
-            truth.write(ground)
-            applied.append((vid, control, change, ok, json.loads(ground)))
+            applied.append((vid, control, change, ok, ground))
     try:
         wanted = world.tick()
     except BaseException:
         for vid, control, change, _, ground in applied:
-            control.complete(change, False, ground, world_active=vid in scenario_world.props)
+            if control is not None:
+                control.complete(change, False, json.loads(ground),
+                                 world_active=vid in scenario_world.props)
         raise
+    verified = wanted == next_frame
     for vid, control, change, ok, ground in applied:
-        control.complete(change, ok and wanted == next_frame, ground,
-                         world_active=vid in scenario_world.props)
+        if ok and verified:
+            truth.write(ground)
+        if control is not None:
+            control.complete(change, ok and verified, json.loads(ground),
+                             world_active=vid in scenario_world.props)
     return wanted
 
 

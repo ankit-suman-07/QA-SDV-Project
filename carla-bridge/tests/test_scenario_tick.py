@@ -68,6 +68,7 @@ def run_tick(world_cls_kwargs):
     except RuntimeError as error:
         outcome = error
     worker.join(5)
+    run_tick.truth = truth
     return control, world, reply["r"], outcome
 
 
@@ -90,3 +91,29 @@ def test_a_tick_that_lands_on_another_frame_is_not_success():
     control, world, (status, body), wanted = run_tick({"frame": FRAME + 1})
     assert status == 500
     assert control.handle_result("a-1")[1]["status"] == "FAILED"
+
+
+def test_ground_truth_is_recorded_after_a_verified_tick():
+    run_tick({})
+    assert [json.loads(line)["action"] for line in run_tick.truth] == ["INJECT_SCENARIO"]
+
+
+def test_failed_tick_records_no_ground_truth():
+    run_tick({"fails": True})
+    assert run_tick.truth == []
+
+
+def test_unexpected_frame_records_no_ground_truth():
+    run_tick({"frame": FRAME + 1})
+    assert run_tick.truth == []
+
+
+def test_timeline_step_ground_truth_waits_for_the_verified_tick():
+    world = TickWorld(ScenarioControl("vehicle-001"), fails=True)
+    world.control.handle_result = lambda action_id: (404, {})
+    truth = []
+    step = types.SimpleNamespace(vehicle_id="vehicle-002", action="INJECT_SCENARIO")
+    with pytest.raises(RuntimeError):
+        apply_and_tick(world, FakeScenarioWorld(), {}, [step],
+                       types.SimpleNamespace(write=truth.append), FRAME, 50.0)
+    assert truth == []

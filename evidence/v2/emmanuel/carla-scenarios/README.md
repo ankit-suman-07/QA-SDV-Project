@@ -94,3 +94,17 @@ tick completes; a regression for tick failure; incorporate the final #71.
   `active: true`, then SUCCEEDED; clear → 200, `active: false`, SUCCEEDED. Ground
   truth recorded INJECTED and CLEARED with the action and trace IDs; runner exit 0,
   owner file released.
+
+## Third review: ground truth only after frame verification (2026-11-29)
+
+`apply_and_tick` now holds each applied change's ground-truth line until the tick
+has completed and returned the frame the change was applied for; only then is it
+written to `ground-truth.jsonl` (timeline steps and HTTP actions alike). A failed
+tick or an unexpected frame records nothing as confirmed and reports the HTTP
+actions FAILED. Regressions in `test_scenario_tick.py`:
+`test_failed_tick_records_no_ground_truth`,
+`test_unexpected_frame_records_no_ground_truth` and
+`test_timeline_step_ground_truth_waits_for_the_verified_tick` failed before the
+change; `test_ground_truth_is_recorded_after_a_verified_tick` covers the normal
+path. Full suite: 757 passed, 2 skipped. This branch does not yet contain #71's
+`745863a`; it is merged in once #71 merges.
