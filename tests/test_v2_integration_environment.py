@@ -39,6 +39,39 @@ class InitialSessionTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             json.loads('{"vehicle-001":1,"vehicle-001":2}', object_pairs_hook=prepare.unique_object)
 
+    def test_per_vehicle_carla_sessions_and_legacy_shared_copy(self):
+        rows = [
+            {"vehicleId": vehicle, "sessionId": f"run-{vehicle}", "sessionGeneration": 1}
+            for vehicle in prepare.VEHICLES
+        ]
+        manifest = {"provenance": "CARLA", "vehicles": rows}
+        self.assertEqual(prepare.sessions_from_carla(manifest), {
+            row["vehicleId"]: {"sessionId": row["sessionId"], "sessionGeneration": 1}
+            for row in rows
+        })
+        shared = {"sessionId": "legacy", "sessionGeneration": 1}
+        manifest.update(shared, vehicles=[dict(row, **shared) for row in rows])
+        self.assertEqual(prepare.sessions_from_carla(manifest),
+                         dict.fromkeys(prepare.VEHICLES, shared))
+
+    def test_rejects_incomplete_or_ambiguous_vehicle_sessions(self):
+        rows = [
+            {"vehicleId": vehicle, "sessionId": f"run-{vehicle}", "sessionGeneration": 1}
+            for vehicle in prepare.VEHICLES
+        ]
+        for first in (
+            {"vehicleId": rows[0]["vehicleId"], "sessionId": rows[0]["sessionId"]},
+            dict(rows[0], vehicleId=rows[1]["vehicleId"]),
+            dict(rows[0], sessionId=rows[1]["sessionId"]),
+            dict(rows[0], sessionGeneration=True),
+            dict(rows[0], sessionGeneration=2),
+        ):
+            with self.subTest(first=first), self.assertRaises(ValueError):
+                prepare.sessions_from_carla({"provenance": "CARLA", "vehicles": [first, *rows[1:]]})
+        with self.assertRaises(ValueError):
+            prepare.sessions_from_carla({"provenance": "CARLA", "vehicles": rows,
+                                         "sessionId": "shared", "sessionGeneration": 1})
+
     def test_occupied_ditto_boundary_prevents_all_writes(self):
         requests = []
 
