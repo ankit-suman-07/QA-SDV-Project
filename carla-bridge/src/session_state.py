@@ -10,16 +10,16 @@ no earlier session; an unreadable file is an error, never a reset to 1.
 An externally approved session (for example generation 1 for the initial C5
 integration) is passed as `generation`; it must still exceed any persisted one.
 
-runner_lock holds a non-blocking exclusive lock per CARLA host:port for the
-whole run, taken before world settings change or actors spawn. It covers runners
-sharing this state directory; fleet_runner also refuses a world that already has
-vehicles with our role names.
+world_lock gives one runner ownership of a CARLA world, keyed on the episode ID
+the server reports (not the host alias), for the whole run, taken before world
+settings change or actors spawn. It covers runners sharing this state directory;
+fleet_runner also refuses a world that already has vehicles with our role names.
 """
 
 import fcntl
 import json
 import os
-import re
+import socket
 from datetime import datetime, timezone
 
 
@@ -76,13 +76,38 @@ class RunnerBusy(RuntimeError):
     """Another fleet runner already holds this CARLA world."""
 
 
-def runner_lock(state_dir, carla_host, carla_port):
-    """Hold the world lock for the run; close the returned handle to release it."""
-    name = re.sub(r"[^A-Za-z0-9.-]", "_", f"{carla_host}-{carla_port}")
-    handle = open(os.path.join(os.fspath(state_dir), f"runner-{name}.lock"), "a")
+class WorldLock:
+    """Ownership of one CARLA world; release() is idempotent."""
+
+    def __init__(self, path):
+        self.path = path
+        self._held = True
+
+    def release(self):
+        if self._held:
+            self._held = False
+            try:
+                os.unlink(self.path)
+            except FileNotFoundError:
+                pass
+
+
+def world_lock(state_dir, world_id):
+    """Take ownership of the CARLA world whose episode ID is `world_id`.
+
+    Keyed on the world the server reports, never on the host name used to reach
+    it, so two aliases of one CARLA server compete for the same owner file.
+    The file is created with O_EXCL, which is atomic on a shared bind mount
+    (flock is not shared between containers on macOS). A run killed without
+    cleanup leaves the file behind; the RunnerBusy message names it.
+    """
+    path = os.path.join(os.fspath(state_dir), f"world-{int(world_id)}.owner")
     try:
-        fcntl.flock(handle, fcntl.LOCK_EX | fcntl.LOCK_NB)
-    except BlockingIOError:
-        handle.close()
-        raise RunnerBusy(f"another fleet runner is using CARLA at {carla_host}:{carla_port}") from None
-    return handle
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError:
+        raise RunnerBusy(f"another fleet runner owns CARLA world {world_id} ({path}); "
+                         "stop it, or delete the file if that run is gone") from None
+    with os.fdopen(fd, "w") as handle:
+        json.dump({"pid": os.getpid(), "host": socket.gethostname(),
+                   "since": datetime.now(timezone.utc).isoformat()}, handle)
+    return WorldLock(path)

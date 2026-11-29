@@ -59,7 +59,7 @@ import multiprocessing  # noqa: E402
 import threading  # noqa: E402
 import time  # noqa: E402
 
-from session_state import RunnerBusy, runner_lock  # noqa: E402
+from session_state import RunnerBusy, world_lock  # noqa: E402
 
 
 def test_claim_waits_while_another_claim_holds_the_state_lock(tmp_path):
@@ -102,10 +102,10 @@ def test_concurrent_claims_never_share_a_generation(tmp_path):
 def _start(state_dir, results, barrier):
     barrier.wait()
     try:
-        lock = runner_lock(state_dir, "host.docker.internal", 2000)
+        lock = world_lock(state_dir, 4242)
         results.put("started")
         time.sleep(0.5)
-        lock.close()
+        lock.release()
     except RunnerBusy:
         results.put("busy")
 
@@ -121,15 +121,27 @@ def test_concurrent_runner_starts_on_one_world_admit_exactly_one(tmp_path):
     assert sorted(results.get(timeout=1) for _ in workers) == ["busy", "started"]
 
 
-def test_runner_lock_is_released_when_closed(tmp_path):
-    runner_lock(tmp_path, "h", 2000).close()
-    runner_lock(tmp_path, "h", 2000).close()
+def test_world_lock_is_released_and_release_is_idempotent(tmp_path):
+    lock = world_lock(tmp_path, 4242)
+    lock.release()
+    lock.release()
+    world_lock(tmp_path, 4242).release()
 
 
 def test_different_worlds_do_not_block_each_other(tmp_path):
-    a, b = runner_lock(tmp_path, "h", 2000), runner_lock(tmp_path, "h", 2001)
-    a.close()
-    b.close()
+    a, b = world_lock(tmp_path, 4242), world_lock(tmp_path, 4243)
+    a.release()
+    b.release()
+
+
+def test_busy_message_names_the_owner_file(tmp_path):
+    held = world_lock(tmp_path, 4242)
+    try:
+        world_lock(tmp_path, 4242)
+    except RunnerBusy as busy:
+        assert "world-4242.owner" in str(busy)
+    finally:
+        held.release()
 
 
 def test_explicit_approved_generation_one_on_fresh_state(tmp_path):

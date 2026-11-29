@@ -25,6 +25,7 @@ import json
 import os
 import queue
 import random
+import signal
 import time
 from datetime import datetime, timezone
 from pathlib import Path
@@ -34,7 +35,7 @@ import carla
 from carla_observation import to_json_line
 from line_sink import LineSink
 from run_manifest import VEHICLE_IDS, build_manifest
-from session_state import claim_session, runner_lock
+from session_state import claim_session, world_lock
 from vehicle_stream import VehicleStream, pace_delay
 
 FIXED_DELTA_SECONDS = 0.1
@@ -111,7 +112,13 @@ def approved_session():
     return session_id, int(generation)
 
 
-def main():
+def _stop_on_sigterm(signum, frame):
+    raise SystemExit(f"stopped by signal {signum}")
+
+
+def main(connect=lambda host, port: carla.Client(host, port)):
+    # docker stop sends SIGTERM: turn it into SystemExit so cleanup still runs.
+    signal.signal(signal.SIGTERM, _stop_on_sigterm)
     out = Path(env("OUT_DIR", "/out"))
     out.mkdir(parents=True, exist_ok=True)
     duration = float(env("DURATION_SECONDS", "30"))
@@ -124,11 +131,21 @@ def main():
     approved_id, approved_generation = approved_session()
     state_path = env("SESSION_STATE", "/state/session-state.json")
     carla_host, carla_port = env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000"))
-    # One runner per CARLA world, held for the whole run, before anything changes.
-    world_lock = runner_lock(os.path.dirname(state_path) or ".", carla_host, carla_port)
-    client = carla.Client(carla_host, carla_port)
+    client = connect(carla_host, carla_port)
     client.set_timeout(30.0)
     world = client.get_world()
+    # One runner per CARLA world, keyed on the episode the server reports (any host
+    # alias reaches the same key), held for the whole run, before anything changes.
+    ownership = world_lock(os.path.dirname(state_path) or ".", world.id)
+    try:
+        run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
+            state_path, approved_id, approved_generation)
+    finally:
+        ownership.release()
+
+
+def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
+        state_path, approved_id, approved_generation):
     map_name = world.get_map().name
     if not map_name.endswith(expect_map):
         raise SystemExit(f"loaded map {map_name} is not {expect_map}; load it in CARLA first")
@@ -234,19 +251,26 @@ def main():
                         "counts": counts,
                         "maxWallLagSeconds": round(max_lag, 3)})
     finally:
-        for sensor in sensors:
-            sensor.stop()
-        destroyed = client.apply_batch_sync(
-            [carla.command.DestroyActor(a.id) for a in sensors + owned], True)
-        summary["cleanup"] = {"owned": len(sensors) + len(owned),
-                              "errors": [r.error for r in destroyed if r.error]}
-        if traffic is not None:
-            traffic.set_synchronous_mode(False)
-        world.apply_settings(original)
-        world_lock.close()
-        (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-        print(json.dumps(summary))
-
+        # Each step runs even if the one before it fails: settings are always
+        # restored, and the caller always releases ownership.
+        try:
+            for sensor in sensors:
+                sensor.stop()
+            destroyed = client.apply_batch_sync(
+                [carla.command.DestroyActor(a.id) for a in sensors + owned], True)
+            summary["cleanup"] = {"owned": len(sensors) + len(owned),
+                                  "errors": [r.error for r in destroyed if r.error]}
+        except Exception as error:
+            summary["cleanup"] = {"owned": len(sensors) + len(owned), "errors": [repr(error)]}
+            raise
+        finally:
+            try:
+                if traffic is not None:
+                    traffic.set_synchronous_mode(False)
+            finally:
+                world.apply_settings(original)
+                (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+                print(json.dumps(summary))
 
 if __name__ == "__main__":
     main()
