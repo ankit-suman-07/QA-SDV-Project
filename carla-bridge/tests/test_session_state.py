@@ -52,3 +52,112 @@ def test_corrupt_state_is_not_reset_to_one(tmp_path):
     path.write_text("{not json")
     with pytest.raises(ValueError):
         claim_session(path, session_id="a", utc_origin=T0)
+
+
+import fcntl  # noqa: E402
+import multiprocessing  # noqa: E402
+import threading  # noqa: E402
+import time  # noqa: E402
+
+from session_state import RunnerBusy, world_lock  # noqa: E402
+
+
+def test_claim_waits_while_another_claim_holds_the_state_lock(tmp_path):
+    path = tmp_path / "state.json"
+    with open(f"{path}.lock", "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        result = {}
+        worker = threading.Thread(target=lambda: result.update(
+            g=claim_session(path, session_id="a", utc_origin=T0)))
+        worker.start()
+        time.sleep(0.2)
+        blocked = worker.is_alive() and not path.exists()
+        fcntl.flock(held, fcntl.LOCK_UN)
+    worker.join(2)
+    assert blocked and result == {"g": 1}
+
+
+def _claim(path, index, results):
+    try:
+        results.put(claim_session(path, session_id=f"s{index}",
+                                  utc_origin=T0 + timedelta(seconds=index)))
+    except ValueError:
+        results.put("rejected")
+
+
+def test_concurrent_claims_never_share_a_generation(tmp_path):
+    path = str(tmp_path / "state.json")
+    results = multiprocessing.Queue()
+    workers = [multiprocessing.Process(target=_claim, args=(path, i, results)) for i in range(8)]
+    for w in workers:
+        w.start()
+    for w in workers:
+        w.join(10)
+    outcomes = [results.get(timeout=1) for _ in workers]
+    generations = sorted(g for g in outcomes if g != "rejected")
+    assert generations == list(range(1, len(generations) + 1))
+    assert json.loads((tmp_path / "state.json").read_text())["sessionGeneration"] == len(generations)
+
+
+def _start(state_dir, results, barrier):
+    barrier.wait()
+    try:
+        lock = world_lock(state_dir, 4242)
+        results.put("started")
+        time.sleep(0.5)
+        lock.release()
+    except RunnerBusy:
+        results.put("busy")
+
+
+def test_concurrent_runner_starts_on_one_world_admit_exactly_one(tmp_path):
+    results, barrier = multiprocessing.Queue(), multiprocessing.Barrier(2)
+    workers = [multiprocessing.Process(target=_start, args=(str(tmp_path), results, barrier))
+               for _ in range(2)]
+    for w in workers:
+        w.start()
+    for w in workers:
+        w.join(10)
+    assert sorted(results.get(timeout=1) for _ in workers) == ["busy", "started"]
+
+
+def test_world_lock_is_released_and_release_is_idempotent(tmp_path):
+    lock = world_lock(tmp_path, 4242)
+    lock.release()
+    lock.release()
+    world_lock(tmp_path, 4242).release()
+
+
+def test_different_worlds_do_not_block_each_other(tmp_path):
+    a, b = world_lock(tmp_path, 4242), world_lock(tmp_path, 4243)
+    a.release()
+    b.release()
+
+
+def test_busy_message_names_the_owner_file(tmp_path):
+    held = world_lock(tmp_path, 4242)
+    try:
+        world_lock(tmp_path, 4242)
+    except RunnerBusy as busy:
+        assert "world-4242.owner" in str(busy)
+    finally:
+        held.release()
+
+
+def test_explicit_approved_generation_one_on_fresh_state(tmp_path):
+    path = tmp_path / "state.json"
+    assert claim_session(path, session_id="approved-1", utc_origin=T0, generation=1) == 1
+    assert json.loads(path.read_text())["sessionId"] == "approved-1"
+
+
+def test_explicit_generation_must_exceed_the_persisted_one(tmp_path):
+    path = tmp_path / "state.json"
+    claim_session(path, session_id="a", utc_origin=T0, generation=1)
+    with pytest.raises(ValueError, match="generation"):
+        claim_session(path, session_id="b", utc_origin=T0 + timedelta(seconds=5), generation=1)
+
+
+@pytest.mark.parametrize("bad", [0, -1, True, 1.0])
+def test_explicit_generation_must_be_a_positive_integer(tmp_path, bad):
+    with pytest.raises(ValueError, match="generation"):
+        claim_session(tmp_path / "s.json", session_id="a", utc_origin=T0, generation=bad)

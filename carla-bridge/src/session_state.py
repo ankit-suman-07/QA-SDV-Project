@@ -1,14 +1,25 @@
-"""Persisted CARLA session generation.
+"""Persisted CARLA session generation and the one-runner-per-world guard.
 
 V2-C2: a restart creates a new session with an increasing, persisted
-generation, and UTC must not roll backwards across sessions. The claim is
-written (atomically) before the run publishes anything, so a crashed run still
-uses up its generation and the next run cannot reuse it. A missing file means
+generation, and UTC must not roll backwards across sessions. The claim is a
+read-modify-write under an exclusive lock (`<state>.lock`), written atomically
+before the run publishes anything, so concurrent runs can never claim the same
+generation and a crashed run still uses up its generation. A missing file means
 no earlier session; an unreadable file is an error, never a reset to 1.
+
+An externally approved session (for example generation 1 for the initial C5
+integration) is passed as `generation`; it must still exceed any persisted one.
+
+world_lock gives one runner ownership of a CARLA world, keyed on the episode ID
+the server reports (not the host alias), for the whole run, taken before world
+settings change or actors spawn. It covers runners sharing this state directory;
+fleet_runner also refuses a world that already has vehicles with our role names.
 """
 
+import fcntl
 import json
 import os
+import socket
 from datetime import datetime, timezone
 
 
@@ -16,31 +27,87 @@ def _iso(moment):
     return moment.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
-def claim_session(path, *, session_id, utc_origin):
-    path = os.fspath(path)
-    previous = None
-    if os.path.exists(path):
-        try:
-            with open(path) as handle:
-                previous = json.load(handle)
-            generation = previous["sessionGeneration"]
-            last_origin = datetime.fromisoformat(previous["utcOrigin"].replace("Z", "+00:00"))
-        except (ValueError, KeyError, TypeError) as error:
-            raise ValueError(f"unreadable session state {path}; fix it, do not delete it") from error
-        if type(generation) is not int or generation < 1:
-            raise ValueError(f"invalid session generation in {path}")
-        if utc_origin <= last_origin:
-            raise ValueError("UTC origin must be later than the previous session's")
-        if session_id == previous.get("sessionId"):
-            raise ValueError("session ID was already used by the previous session")
-    generation = previous["sessionGeneration"] + 1 if previous else 1
+def _read(path):
+    if not os.path.exists(path):
+        return None
+    try:
+        with open(path) as handle:
+            previous = json.load(handle)
+        generation = previous["sessionGeneration"]
+        origin = datetime.fromisoformat(previous["utcOrigin"].replace("Z", "+00:00"))
+    except (ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"unreadable session state {path}; fix it, do not delete it") from error
+    if type(generation) is not int or generation < 1:
+        raise ValueError(f"invalid session generation in {path}")
+    return previous, origin
 
-    state = {"sessionGeneration": generation, "sessionId": session_id,
-             "utcOrigin": _iso(utc_origin)}
-    temporary = f"{path}.tmp"
-    with open(temporary, "w") as handle:
-        json.dump(state, handle)
-        handle.flush()
-        os.fsync(handle.fileno())
-    os.replace(temporary, path)
-    return generation
+
+def claim_session(path, *, session_id, utc_origin, generation=None):
+    path = os.fspath(path)
+    if generation is not None and (type(generation) is not int or generation < 1):
+        raise ValueError("approved session generation must be an integer >= 1")
+    with open(f"{path}.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        state = _read(path)
+        if state is not None:
+            previous, last_origin = state
+            if utc_origin <= last_origin:
+                raise ValueError("UTC origin must be later than the previous session's")
+            if session_id == previous.get("sessionId"):
+                raise ValueError("session ID was already used by the previous session")
+            if generation is not None and generation <= previous["sessionGeneration"]:
+                raise ValueError(f"approved generation {generation} does not exceed persisted "
+                                 f"generation {previous['sessionGeneration']}")
+        if generation is None:
+            generation = state[0]["sessionGeneration"] + 1 if state else 1
+
+        record = {"sessionGeneration": generation, "sessionId": session_id,
+                  "utcOrigin": _iso(utc_origin)}
+        temporary = f"{path}.tmp"
+        with open(temporary, "w") as handle:
+            json.dump(record, handle)
+            handle.flush()
+            os.fsync(handle.fileno())
+        os.replace(temporary, path)
+        return generation
+
+
+class RunnerBusy(RuntimeError):
+    """Another fleet runner already holds this CARLA world."""
+
+
+class WorldLock:
+    """Ownership of one CARLA world; release() is idempotent."""
+
+    def __init__(self, path):
+        self.path = path
+        self._held = True
+
+    def release(self):
+        if self._held:
+            self._held = False
+            try:
+                os.unlink(self.path)
+            except FileNotFoundError:
+                pass
+
+
+def world_lock(state_dir, world_id):
+    """Take ownership of the CARLA world whose episode ID is `world_id`.
+
+    Keyed on the world the server reports, never on the host name used to reach
+    it, so two aliases of one CARLA server compete for the same owner file.
+    The file is created with O_EXCL, which is atomic on a shared bind mount
+    (flock is not shared between containers on macOS). A run killed without
+    cleanup leaves the file behind; the RunnerBusy message names it.
+    """
+    path = os.path.join(os.fspath(state_dir), f"world-{int(world_id)}.owner")
+    try:
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
+    except FileExistsError:
+        raise RunnerBusy(f"another fleet runner owns CARLA world {world_id} ({path}); "
+                         "stop it, or delete the file if that run is gone") from None
+    with os.fdopen(fd, "w") as handle:
+        json.dump({"pid": os.getpid(), "host": socket.gethostname(),
+                   "since": datetime.now(timezone.utc).isoformat()}, handle)
+    return WorldLock(path)

@@ -5,7 +5,8 @@
 #   sh carla-bridge/run-fleet.sh [out-dir]
 #
 # Environment passed through: DURATION_SECONDS, SPAWN_POINTS, DRIVE, SEED,
-# EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO, BROKER_ENDPOINTS.
+# EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO, BROKER_ENDPOINTS,
+# SESSION_ID, SESSION_GENERATION.
 #   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193
 #   SCENARIO=<name>    timeline file under carla-bridge/scenarios/
 #   DURATION_SECONDS=0 run until Ctrl-C
@@ -21,6 +22,16 @@ mkdir -p "${OUT}" "${STATE}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 docker build --platform linux/amd64 -q -t "${IMAGE}" "${BRIDGE}" >/dev/null
 
+# One runner per CARLA world: Docker refuses a second container with this name,
+# atomically, for same-alias starts. The runner itself owns the world by its
+# episode ID (state/world-<episode>.owner), which covers every host alias.
+WORLD="${CARLA_HOST:-host.docker.internal}-${CARLA_PORT:-2000}"
+NAME="qa-sdv-carla-runner-$(printf '%s' "${WORLD}" | tr -c 'A-Za-z0-9.-' '_')"
+if docker container inspect "${NAME}" >/dev/null 2>&1; then
+    echo "another fleet runner (${NAME}) is using CARLA at ${WORLD}; stop it first" >&2
+    exit 75
+fi
+
 PORTS=""
 if [ "${CONTROL:-0}" = "1" ]; then
     PORTS="-p 127.0.0.1:8191:8191 -p 127.0.0.1:8192:8192 -p 127.0.0.1:8193:8193"
@@ -31,7 +42,7 @@ if [ -n "${SCENARIO:-}" ]; then
 fi
 
 # shellcheck disable=SC2086
-docker run --rm --platform linux/amd64 ${PORTS} \
+docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} \
     --add-host host.docker.internal:host-gateway \
     -v "${OUT}:/out" \
     -v "${STATE}:/state" \
@@ -45,6 +56,8 @@ docker run --rm --platform linux/amd64 ${PORTS} \
     -e SPAWN_POINTS="${SPAWN_POINTS:-1,2,3}" \
     -e DRIVE="${DRIVE:-0}" \
     -e SEED="${SEED:-7}" \
+    -e SESSION_ID="${SESSION_ID:-}" \
+    -e SESSION_GENERATION="${SESSION_GENERATION:-}" \
     -e EXPECT_MAP="${EXPECT_MAP:-Town10HD_Opt}" \
     "${IMAGE}"
 

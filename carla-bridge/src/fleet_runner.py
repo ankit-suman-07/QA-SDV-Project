@@ -21,7 +21,9 @@ Environment: CARLA_HOST (host.docker.internal), CARLA_PORT (2000),
 DURATION_SECONDS (30), OUT_DIR (/out), SPAWN_POINTS ("1,2,3"),
 EXPECT_MAP (Town10HD_Opt), DRIVE (0 = parked, 1 = autopilot), SEED (7),
 SESSION_STATE (/state/session-state.json),
-BROKER_ENDPOINTS (host:port x3 for vehicle-001..003; default kuksa-00N:55555).
+BROKER_ENDPOINTS (host:port x3 for vehicle-001..003; default kuksa-00N:55555),
+SESSION_ID + SESSION_GENERATION (an externally approved session; default: generated
+ID and the next persisted generation).
 """
 
 import json
@@ -42,7 +44,7 @@ from line_sink import LineSink
 from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints
 from scenario_control import ScenarioControl
 from scenario_timeline import due, load_timeline, one_per_vehicle
-from session_state import claim_session
+from session_state import claim_session, world_lock
 from vehicle_stream import VehicleStream, pace_delay
 
 FIXED_DELTA_SECONDS = 0.1
@@ -102,6 +104,24 @@ def frame_for(frames, wanted):
             return None
         if data.frame >= wanted:
             return data
+
+
+def existing_fleet_actors(actors):
+    """(id, role) of vehicles already carrying one of our vehicle IDs as role_name."""
+    return [(a.id, a.attributes.get("role_name")) for a in actors
+            if a.type_id.startswith("vehicle.") and a.attributes.get("role_name") in VEHICLE_IDS]
+
+
+def approved_session():
+    """SESSION_ID and SESSION_GENERATION together, or neither."""
+    session_id, generation = env("SESSION_ID", ""), env("SESSION_GENERATION", "")
+    if bool(session_id) != bool(generation):
+        raise SystemExit("set SESSION_ID and SESSION_GENERATION together")
+    if not session_id:
+        return None, None
+    if not generation.isdigit() or int(generation) < 1 or session_id != session_id.strip():
+        raise SystemExit("SESSION_GENERATION must be an integer >= 1 and SESSION_ID unpadded")
+    return session_id, int(generation)
 
 
 class ScenarioWorld:
@@ -197,7 +217,13 @@ class ScenarioWorld:
         raise ValueError(f"unknown action {action}")
 
 
-def main():
+def _stop_on_sigterm(signum, frame):
+    raise KeyboardInterrupt
+
+
+def main(connect=lambda host, port: carla.Client(host, port)):
+    # docker stop sends SIGTERM: stop the loop and run cleanup.
+    signal.signal(signal.SIGTERM, _stop_on_sigterm)
     out = Path(env("OUT_DIR", "/out"))
     out.mkdir(parents=True, exist_ok=True)
     duration = float(env("DURATION_SECONDS", "30"))
@@ -206,24 +232,39 @@ def main():
     drive = env("DRIVE", "0") == "1"
     seed = int(env("SEED", "7"))
     random.seed(seed)
-    # Validated before CARLA is touched; unset keeps the Compose names kuksa-00N:55555.
+    # Everything a run is configured with is validated before CARLA is touched or a
+    # session is claimed. Unset BROKER_ENDPOINTS keeps the Compose names kuksa-00N:55555.
     brokers = parse_broker_endpoints(env("BROKER_ENDPOINTS", "")) if env("BROKER_ENDPOINTS", "") else None
+    timeline = load_timeline(env("SCENARIO", "")) if env("SCENARIO", "") else []
+    control_base = int(env("CONTROL_PORT_BASE", "8190")) if env("CONTROL", "0") == "1" else None
+    approved_id, approved_generation = approved_session()
+    state_path = env("SESSION_STATE", "/state/session-state.json")
 
-    client = carla.Client(env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000")))
+    client = connect(env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000")))
     client.set_timeout(30.0)
     world = client.get_world()
+    # One runner per CARLA world, keyed on the episode the server reports (any host
+    # alias reaches the same key), held for the whole run, before anything changes.
+    ownership = world_lock(os.path.dirname(state_path) or ".", world.id)
+    try:
+        run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
+            timeline, control_base, state_path, approved_id, approved_generation)
+    finally:
+        ownership.release()
+
+
+def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
+        timeline, control_base, state_path, approved_id, approved_generation):
     map_name = world.get_map().name
     if not map_name.endswith(expect_map):
         raise SystemExit(f"loaded map {map_name} is not {expect_map}; load it in CARLA first")
+    foreign = existing_fleet_actors(world.get_actors())
+    if foreign:
+        raise SystemExit(f"CARLA world already has fleet vehicles {foreign}; stop that runner first")
 
     original = world.get_settings()
     owned, sensors, summary = [], [], {"cleanup": None}
     servers, scenario_owned, mount_by_vehicle = [], [], {}
-
-    def interrupted(signum, frame):
-        raise KeyboardInterrupt
-
-    signal.signal(signal.SIGTERM, interrupted)
     traffic = None
     try:
         settings = world.get_settings()
@@ -257,9 +298,9 @@ def main():
         utc_origin = datetime.now(timezone.utc)
         wall_origin = time.monotonic()
         uncertainty = round(wall_origin - before, 6)
-        session_id = f"carla-{utc_origin:%Y%m%dT%H%M%S%fZ}"
-        generation = claim_session(env("SESSION_STATE", "/state/session-state.json"),
-                                   session_id=session_id, utc_origin=utc_origin)
+        session_id = approved_id or f"carla-{utc_origin:%Y%m%dT%H%M%S%fZ}"
+        generation = claim_session(state_path, session_id=session_id, utc_origin=utc_origin,
+                                   generation=approved_generation)
 
         manifest = build_manifest(
             session_id=session_id, generation=generation,
@@ -284,13 +325,11 @@ def main():
 
         mounts = {vid: m for vid, m in mount_by_vehicle.items()}
         scenario_world = ScenarioWorld(world, blueprints, manifest, vehicles, mounts)
-        timeline = load_timeline(env("SCENARIO", "")) if env("SCENARIO", "") else []
         controls = {}
-        if env("CONTROL", "0") == "1":
-            base = int(env("CONTROL_PORT_BASE", "8190"))
+        if control_base is not None:
             for number, vid in enumerate(VEHICLE_IDS, start=1):
                 controls[vid] = ScenarioControl(vid)
-                servers.append(serve(controls[vid], base + number))
+                servers.append(serve(controls[vid], control_base + number))
         streams = {vid: VehicleStream(manifest, vid) for vid, _, _, _ in vehicles}
         files = {vid: LineSink(out / f"{vid}.jsonl") for vid, _, _, _ in vehicles}
         log = LineSink(out / "run-log.jsonl")
@@ -368,19 +407,28 @@ def main():
                         "counts": counts,
                         "maxWallLagSeconds": round(max_lag, 3)})
     finally:
-        for sensor in sensors + [a for a in scenario_owned if a.type_id.startswith("sensor.")]:
-            sensor.stop()
+        # Each step runs even if the one before it fails: settings are always
+        # restored, and the caller always releases ownership.
         everything = scenario_owned + sensors + owned
-        destroyed = client.apply_batch_sync(
-            [carla.command.DestroyActor(a.id) for a in everything], True)
-        summary["cleanup"] = {"owned": len(everything), "scenarioActors": len(scenario_owned),
-                              "errors": [r.error for r in destroyed if r.error]}
-        if traffic is not None:
-            traffic.set_synchronous_mode(False)
-        world.apply_settings(original)
-        (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
-        print(json.dumps(summary))
-
+        try:
+            for sensor in sensors + [a for a in scenario_owned if a.type_id.startswith("sensor.")]:
+                sensor.stop()
+            destroyed = client.apply_batch_sync(
+                [carla.command.DestroyActor(a.id) for a in everything], True)
+            summary["cleanup"] = {"owned": len(everything), "scenarioActors": len(scenario_owned),
+                                  "errors": [r.error for r in destroyed if r.error]}
+        except Exception as error:
+            summary["cleanup"] = {"owned": len(everything), "scenarioActors": len(scenario_owned),
+                                  "errors": [repr(error)]}
+            raise
+        finally:
+            try:
+                if traffic is not None:
+                    traffic.set_synchronous_mode(False)
+            finally:
+                world.apply_settings(original)
+                (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
+                print(json.dumps(summary))
 
 if __name__ == "__main__":
     main()

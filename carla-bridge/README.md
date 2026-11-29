@@ -41,12 +41,22 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 | `BROKER_ENDPOINTS` | unset (`kuksa-00N:55555`) | KUKSA `host:port` for vehicle-001,002,003, written into the manifest for the publisher, e.g. `127.0.0.1:55556,127.0.0.1:55557,127.0.0.1:55558` (acceptance runbook ports) |
 | `CONTROL` | 0 | 1 = serve the scenario provider on 127.0.0.1:8191–8193 |
 | `SCENARIO` | unset | timeline file in `carla-bridge/scenarios/` |
+| `SESSION_ID` + `SESSION_GENERATION` | unset | an externally approved session (e.g. generation 1 for the initial C5 integration); both or neither; the generation must exceed any persisted one |
 
 Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):
 `manifest.json`, `vehicle-00N.jsonl` (publisher input), `run-log.jsonl`
 (per-frame reason codes) and `summary.json` (counts, lag, cleanup).
 
 Session state lives in `carla-bridge/state/session-state.json` (git-ignored).
+Claims are made under an exclusive lock, so concurrent runs never share a
+generation. Only one runner may use a CARLA world at a time. The runner creates
+`state/world-<episode>.owner` exclusively (O_EXCL), keyed on the episode ID the CARLA
+server reports, so two host names for one server compete for the same file. It is
+taken before any world change and released on every exit path, including startup
+and cleanup failures; `docker stop` (SIGTERM) also runs cleanup. A run killed with
+SIGKILL leaves the file behind, and the next runner's error names it. The runner
+also refuses a world that already has vehicles named `vehicle-001..003`, and
+`run-fleet.sh` keeps its per-host container name as a second, same-alias guard.
 Each run claims the next generation there before writing anything, so a
 restarted run is generation 2, 3, … as V2-C2 requires. Do not delete it to
 "reset": consumers reject a generation they have already passed. If it is

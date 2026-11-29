@@ -8,10 +8,12 @@ from datetime import datetime, timezone
 
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "src"))
 
-fake_carla = types.ModuleType("carla")
-fake_carla.Transform = lambda location, rotation=None: ("T", location)
-fake_carla.Location = lambda x=0.0, y=0.0, z=0.0: (x, y, z)
-sys.modules.setdefault("carla", fake_carla)
+# Another test module may already have installed a bare carla stub; add what this
+# module needs to whichever stub is there.
+fake_carla = sys.modules.setdefault("carla", types.ModuleType("carla"))
+if not hasattr(fake_carla, "Transform"):
+    fake_carla.Transform = lambda location, rotation=None: ("T", location)
+    fake_carla.Location = lambda x=0.0, y=0.0, z=0.0: (x, y, z)
 
 from fleet_runner import ScenarioWorld  # noqa: E402
 from run_manifest import build_manifest  # noqa: E402
