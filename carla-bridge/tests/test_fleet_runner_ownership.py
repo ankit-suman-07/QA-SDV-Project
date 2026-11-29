@@ -132,3 +132,25 @@ def test_invalid_timeline_is_rejected_before_carla_or_a_session(runner_env, tmp_
         fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
     assert connected == []  # CARLA never contacted, so no world change
     assert not (runner_env / "session-state.json").exists()  # no session claimed
+
+
+def test_invalid_sessions_file_is_rejected_before_carla(runner_env, tmp_path, monkeypatch):
+    bad = tmp_path / "sessions.json"
+    bad.write_text('{"vehicle-001": {"sessionId": "a", "sessionGeneration": 2}}')
+    monkeypatch.setenv("SESSIONS_FILE", str(bad))
+    connected = []
+    with pytest.raises(ValueError):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []
+
+
+def test_sessions_file_and_a_single_approved_session_are_exclusive(runner_env, monkeypatch):
+    synthetic = os.path.join(os.path.dirname(__file__), "..", "..",
+                             "tests/fixtures/v2/integration/synthetic-sessions.json")
+    monkeypatch.setenv("SESSIONS_FILE", synthetic)
+    monkeypatch.setenv("SESSION_ID", "approved-a")
+    monkeypatch.setenv("SESSION_GENERATION", "1")
+    connected = []
+    with pytest.raises(SystemExit):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []

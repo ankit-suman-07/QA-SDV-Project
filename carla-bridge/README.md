@@ -42,12 +42,20 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 | `CONTROL` | 0 | 1 = serve the scenario provider on 127.0.0.1:8191–8193 |
 | `SCENARIO` | unset | timeline file in `carla-bridge/scenarios/` |
 | `SESSION_ID` + `SESSION_GENERATION` | unset | an externally approved session (e.g. generation 1 for the initial C5 integration); both or neither; the generation must exceed any persisted one |
+| `SESSIONS_FILE` | unset | distinct authorized generation-1 sessions per vehicle in the #73 `sessions.json` schema (`{"vehicle-00N": {"sessionId", "sessionGeneration": 1}}`, optionally under `"sessions"`); validated before CARLA is touched; exclusive with `SESSION_ID` |
+| `RUNNER_STATE` | `carla-bridge/state` | runner state directory; use a fresh, dedicated one for an approved generation-1 run |
 
 Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):
 `manifest.json`, `vehicle-00N.jsonl` (publisher input), `run-log.jsonl`
 (per-frame reason codes) and `summary.json` (counts, lag, cleanup).
 
 Session state lives in `carla-bridge/state/session-state.json` (git-ignored).
+With `SESSIONS_FILE`, each vehicle claims its own session in
+`session-state-vehicle-00N.json`; all three are checked before any is written, so
+a used state directory refuses the run. Each manifest vehicle row carries its
+`sessionId` and `sessionGeneration`; the top-level session is written only when
+all vehicles share one, so a consumer reading only the top level fails instead
+of applying one vehicle's session to all three.
 Claims are made under an exclusive lock, so concurrent runs never share a
 generation. Only one runner may use a CARLA world at a time. The runner creates
 `state/world-<episode>.owner` exclusively (O_EXCL), keyed on the episode ID the CARLA

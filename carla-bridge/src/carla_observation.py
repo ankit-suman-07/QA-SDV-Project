@@ -10,6 +10,8 @@ INVALID_FRAME) belong in run logs, not in the envelope.
 import json
 from datetime import datetime, timedelta, timezone
 
+from run_manifest import session_of
+
 SCHEMA_VERSION = "2.0.0"
 PROVENANCE = "CARLA"
 
@@ -46,13 +48,13 @@ def build_observation(*, manifest, vehicle_id, sequence, frame, simulation_secon
     if seconds < manifest["simulationOrigin"]:
         raise ValueError(f"simulation time {seconds} is before the manifest origin")
     source = source_utc(manifest, seconds)
-    generation = manifest["sessionGeneration"]
+    session_id, generation = session_of(manifest, vehicle_id)
 
     observation = {
         "schemaVersion": SCHEMA_VERSION,
         "vehicleId": vehicle_id,
         "eventId": f"{vehicle_id}-s{generation}-{sequence}",
-        "sessionId": manifest["sessionId"],
+        "sessionId": session_id,
         "sessionGeneration": generation,
         "sequence": sequence,
         "frame": frame,

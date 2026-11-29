@@ -63,9 +63,20 @@ class Stub:
     def publish(self, topic, wire): pass
 
 
+def adapter_view(manifest, vid):
+    """The manifest as one vehicle's adapter sees it. A per-vehicle-session manifest
+    has no shared top-level session, and the current publisher reads the top level,
+    so give it this vehicle's row session (what a per-vehicle adapter copy carries)."""
+    row = next(r for r in manifest["vehicles"] if r["vehicleId"] == vid)
+    if "sessionId" in manifest or "sessionId" not in row:
+        return manifest
+    return {**manifest, "sessionId": row["sessionId"], "sessionGeneration": row["sessionGeneration"]}
+
+
 for vid, rows in obs.items():
     now = [None]
-    p = Publisher(sqlite3.connect(":memory:"), vid, manifest, Stub(), Stub(), clock=lambda: now[0],
+    p = Publisher(sqlite3.connect(":memory:"), vid, adapter_view(manifest, vid), Stub(), Stub(),
+                  clock=lambda: now[0],
                   pause=lambda _: None)
     outcomes = []
     for o in rows:

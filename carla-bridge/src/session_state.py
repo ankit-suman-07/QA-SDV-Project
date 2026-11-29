@@ -72,6 +72,32 @@ def claim_session(path, *, session_id, utc_origin, generation=None):
         return generation
 
 
+def claim_vehicle_sessions(state_dir, sessions, utc_origin):
+    """Claim each vehicle's authorized session in its own state file.
+
+    `sessions` is {vehicleId: {"sessionId", "sessionGeneration"}}. Every vehicle is
+    checked before any is claimed, so a used state directory refuses the run
+    without recording a partial claim. The runner holds world ownership, so no
+    other runner claims from this directory meanwhile.
+    """
+    paths = {vid: os.path.join(os.fspath(state_dir), f"session-state-{vid}.json")
+             for vid in sessions}
+    for vid, entry in sessions.items():
+        state = _read(paths[vid])
+        if state is None:
+            continue
+        previous, last_origin = state
+        if entry["sessionGeneration"] <= previous["sessionGeneration"]:
+            raise ValueError(f"{vid}: approved generation {entry['sessionGeneration']} does not "
+                             f"exceed persisted generation {previous['sessionGeneration']}; "
+                             "use a fresh runner state directory")
+        if entry["sessionId"] == previous.get("sessionId") or utc_origin <= last_origin:
+            raise ValueError(f"{vid}: session already used or UTC not later than the previous one")
+    for vid, entry in sessions.items():
+        claim_session(paths[vid], session_id=entry["sessionId"], utc_origin=utc_origin,
+                      generation=entry["sessionGeneration"])
+
+
 class RunnerBusy(RuntimeError):
     """Another fleet runner already holds this CARLA world."""
 

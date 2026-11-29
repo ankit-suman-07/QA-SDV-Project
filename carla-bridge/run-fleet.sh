@@ -6,7 +6,10 @@
 #
 # Environment passed through: DURATION_SECONDS, SPAWN_POINTS, DRIVE, SEED,
 # EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO, BROKER_ENDPOINTS,
-# SESSION_ID, SESSION_GENERATION.
+# SESSION_ID, SESSION_GENERATION, SESSIONS_FILE, RUNNER_STATE.
+#   SESSIONS_FILE=<path> distinct authorized generation-1 sessions per vehicle (#73 sessions.json)
+#   RUNNER_STATE=<dir>   runner state directory (default carla-bridge/state); use a fresh
+#                        one for an approved generation-1 run
 #   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193
 #   SCENARIO=<name>    timeline file under carla-bridge/scenarios/
 #   DURATION_SECONDS=0 run until Ctrl-C
@@ -17,9 +20,17 @@ BRIDGE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 OUT=${1:-"${BRIDGE}/runs/$(date -u +%Y%m%dT%H%M%SZ)"}
 IMAGE="qa-sdv-carla-client:0.9.15"
 
-STATE="${BRIDGE}/state"   # persisted session generation; git-ignored
+STATE="${RUNNER_STATE:-${BRIDGE}/state}"   # persisted session generation; git-ignored
 mkdir -p "${OUT}" "${STATE}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
+STATE=$(CDPATH= cd -- "${STATE}" && pwd)
+SESSIONS_MOUNT=""
+SESSIONS_PATH=""
+if [ -n "${SESSIONS_FILE:-}" ]; then
+    [ -f "${SESSIONS_FILE}" ] || { echo "SESSIONS_FILE ${SESSIONS_FILE} not found" >&2; exit 64; }
+    SESSIONS_MOUNT="-v $(CDPATH= cd -- "$(dirname -- "${SESSIONS_FILE}")" && pwd)/$(basename -- "${SESSIONS_FILE}"):/sessions.json:ro"
+    SESSIONS_PATH="/sessions.json"
+fi
 docker build --platform linux/amd64 -q -t "${IMAGE}" "${BRIDGE}" >/dev/null
 
 # One runner per CARLA world: Docker refuses a second container with this name,
@@ -42,7 +53,7 @@ if [ -n "${SCENARIO:-}" ]; then
 fi
 
 # shellcheck disable=SC2086
-docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} \
+docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} ${SESSIONS_MOUNT} \
     --add-host host.docker.internal:host-gateway \
     -v "${OUT}:/out" \
     -v "${STATE}:/state" \
@@ -58,6 +69,7 @@ docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} \
     -e SEED="${SEED:-7}" \
     -e SESSION_ID="${SESSION_ID:-}" \
     -e SESSION_GENERATION="${SESSION_GENERATION:-}" \
+    -e SESSIONS_FILE="${SESSIONS_PATH}" \
     -e EXPECT_MAP="${EXPECT_MAP:-Town10HD_Opt}" \
     "${IMAGE}"
 

@@ -10,6 +10,7 @@ import json
 from datetime import timezone
 
 from carla_observation import map_source_utc
+from run_manifest import session_of
 
 
 def expected_distance(sensor_x, prop_x, prop_extent_x):
@@ -24,7 +25,7 @@ def ground_truth_line(*, manifest, vehicle_id, actor_id, sensor_id, prop_actor_i
         "vehicleId": vehicle_id, "actorId": actor_id, "sensorId": sensor_id,
         "propActorId": prop_actor_id, "scenario": scenario, "event": event, "trigger": trigger,
         "actionId": action_id, "traceId": trace_id,
-        "sessionId": manifest["sessionId"], "sessionGeneration": manifest["sessionGeneration"],
+        **dict(zip(("sessionId", "sessionGeneration"), session_of(manifest, vehicle_id))),
         "frame": frame, "simulationSeconds": round(simulation_seconds, 3),
         "sourceTimestamp": map_source_utc(manifest, simulation_seconds),
         "wallTimestamp": wall_utc.astimezone(timezone.utc).isoformat(timespec="microseconds")

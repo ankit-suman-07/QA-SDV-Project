@@ -1,0 +1,54 @@
+# Per-vehicle authorized sessions in the CARLA runner (2026-11-29)
+
+Ankit's decision for the initial C5 run: one shared integration manifest with
+distinct authorized generation-1 session IDs per vehicle, following the #73
+`sessions.json` schema; dropout is the controlled source pause; scenario
+providers on 8191–8193 for vehicle-001..003.
+
+Baseline: `main` at `b0ae363`. Branch `emmanuel/feature/v2-carla-per-vehicle-sessions`.
+
+## Change
+
+- `SESSIONS_FILE` takes the #73 schema (`{"vehicle-00N": {"sessionId",
+  "sessionGeneration": 1}}`, or wrapped under `"sessions"` like the synthetic
+  fixture). Validated before CARLA is contacted, with the rules of
+  `integration/v2/prepare.py` plus distinct IDs. Exclusive with `SESSION_ID`.
+- Each vehicle claims its own session in `session-state-vehicle-00N.json`; all
+  three are checked before any is written, so a used state directory refuses the
+  run. `RUNNER_STATE` selects a fresh, dedicated state directory.
+- Each manifest vehicle row carries `sessionId` and `sessionGeneration`.
+  The top-level session is written only when all vehicles share one.
+  Observations, ground truth and the summary use the vehicle's own session.
+- `check_scenario_run.py` gives the publisher each vehicle's view of the manifest
+  (its row session at the top level).
+
+## Consumers that need a matching change (Ankit's code, not changed here)
+
+- `integration/v2/prepare.py` `sessions_from_carla` reads the top-level session.
+- `scripts/v2_dev/observation_mapping.py` checks the event session against the
+  manifest top level.
+
+With per-vehicle sessions both fail on the missing top-level key instead of
+applying one session to all three vehicles.
+
+## Checks
+
+- Tests: `test_per_vehicle_sessions.py` (sessions file rules incl. the synthetic
+  fixture, manifest rows, observations, per-vehicle claims and refusal on used
+  state) and two runner tests in `test_fleet_runner_ownership.py` (invalid file
+  and `SESSIONS_FILE` + `SESSION_ID` both refused before CARLA). Failed before the
+  change. Full suite: 1090 passed, 2 skipped
+  (`python -m pytest -q -ra -m "not integration"`; needs `ditto/requirements-mqtt.txt`).
+- Live, Town10, parked, local test IDs `local-test-001..003` (not authorized
+  IDs), fresh `RUNNER_STATE`, `SCENARIO=dropout-vehicle-003.json`, 30 s:
+  - Manifest: no top-level session; rows carry `local-test-00N`, generation 1.
+  - Observations: every line carries its own vehicle's session.
+  - Counts: 299 / 299 / 249 observations; vehicle-003 dropped 50 frames
+    (frames 2577–2627, 5.1 s gap) while vehicle-001 and 002 continued.
+  - Publisher check: 299/299, 299/299, 249/249. Max wall lag 0.835 s.
+  - Cleanup 6/6, no errors.
+- Reuse: a second run with the same sessions on the used state directory exited 1
+  ("approved generation 1 does not exceed persisted generation 1; use a fresh
+  runner state directory").
+- First attempt failed in Docker (`apply layer error … parent snapshot does not
+  exist`) right after a Docker Desktop restart; the rebuilt image ran normally.

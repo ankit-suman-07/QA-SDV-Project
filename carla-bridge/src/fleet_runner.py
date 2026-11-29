@@ -41,10 +41,11 @@ from carla_observation import to_json_line
 from scenario_provider import serve
 from ground_truth import expected_distance, ground_truth_line
 from line_sink import LineSink
-from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints
+from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints, session_of
 from scenario_control import ScenarioControl
 from scenario_timeline import due, load_timeline, one_per_vehicle
-from session_state import claim_session, world_lock
+from session_state import claim_session, claim_vehicle_sessions, world_lock
+from sessions_file import load_sessions
 from vehicle_stream import VehicleStream, pace_delay
 
 FIXED_DELTA_SECONDS = 0.1
@@ -280,6 +281,10 @@ def main(connect=lambda host, port: carla.Client(host, port)):
     timeline = load_timeline(env("SCENARIO", "")) if env("SCENARIO", "") else []
     control_base = int(env("CONTROL_PORT_BASE", "8190")) if env("CONTROL", "0") == "1" else None
     approved_id, approved_generation = approved_session()
+    # Distinct authorized sessions per vehicle (#73 sessions.json), or one session.
+    sessions = load_sessions(env("SESSIONS_FILE", "")) if env("SESSIONS_FILE", "") else None
+    if sessions is not None and approved_id is not None:
+        raise SystemExit("set SESSIONS_FILE or SESSION_ID/SESSION_GENERATION, not both")
     state_path = env("SESSION_STATE", "/state/session-state.json")
 
     client = connect(env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000")))
@@ -290,13 +295,13 @@ def main(connect=lambda host, port: carla.Client(host, port)):
     ownership = world_lock(os.path.dirname(state_path) or ".", world.id)
     try:
         run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
-            timeline, control_base, state_path, approved_id, approved_generation)
+            timeline, control_base, state_path, approved_id, approved_generation, sessions)
     finally:
         ownership.release()
 
 
 def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
-        timeline, control_base, state_path, approved_id, approved_generation):
+        timeline, control_base, state_path, approved_id, approved_generation, sessions=None):
     map_name = world.get_map().name
     if not map_name.endswith(expect_map):
         raise SystemExit(f"loaded map {map_name} is not {expect_map}; load it in CARLA first")
@@ -340,12 +345,17 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
         utc_origin = datetime.now(timezone.utc)
         wall_origin = time.monotonic()
         uncertainty = round(wall_origin - before, 6)
-        session_id = approved_id or f"carla-{utc_origin:%Y%m%dT%H%M%S%fZ}"
-        generation = claim_session(state_path, session_id=session_id, utc_origin=utc_origin,
-                                   generation=approved_generation)
+        if sessions is not None:
+            claim_vehicle_sessions(os.path.dirname(state_path) or ".", sessions, utc_origin)
+            session_fields = {"sessions": sessions}
+        else:
+            session_id = approved_id or f"carla-{utc_origin:%Y%m%dT%H%M%S%fZ}"
+            generation = claim_session(state_path, session_id=session_id, utc_origin=utc_origin,
+                                       generation=approved_generation)
+            session_fields = {"session_id": session_id, "generation": generation}
 
         manifest = build_manifest(
-            session_id=session_id, generation=generation,
+            **session_fields,
             utc_origin=utc_origin, simulation_origin=simulation_origin,
             clock_uncertainty_seconds=uncertainty,
             brokers=brokers,
@@ -431,7 +441,9 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
             scenario_owned.extend(scenario_world.owned())
             for handle in list(files.values()) + [log, truth]:
                 handle.close()
-        summary.update({"sessionId": manifest["sessionId"], "sessionGeneration": generation,
+        summary.update({"sessions": {vid: dict(zip(("sessionId", "sessionGeneration"),
+                                                   session_of(manifest, vid)))
+                                     for vid in VEHICLE_IDS},
                         "counts": counts,
                         "maxWallLagSeconds": round(max_lag, 3)})
     finally:
