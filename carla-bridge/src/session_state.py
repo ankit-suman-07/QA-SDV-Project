@@ -16,7 +16,7 @@ def _iso(moment):
     return moment.astimezone(timezone.utc).isoformat(timespec="microseconds").replace("+00:00", "Z")
 
 
-def claim_session(path, *, session_id, utc_origin):
+def claim_session(path, *, session_id, utc_origin, generation=None):
     path = os.fspath(path)
     previous = None
     if os.path.exists(path):
@@ -44,3 +44,11 @@ def claim_session(path, *, session_id, utc_origin):
         os.fsync(handle.fileno())
     os.replace(temporary, path)
     return generation
+
+
+class RunnerBusy(RuntimeError):
+    """Another fleet runner already holds this CARLA world."""
+
+
+def runner_lock(state_dir, carla_host, carla_port):
+    raise NotImplementedError
