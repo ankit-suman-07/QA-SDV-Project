@@ -2,10 +2,11 @@
 
 This is an opt-in, repository-root launcher for a dedicated, authenticated
 acceptance environment. The default Velocitas application and Docker entry
-point remain V1. The receipt contract is **PROPOSED FOR REVIEW**. Start the
-launcher only after the affected owners record approval for the acceptance
-run. The launcher consumes a local session manifest from the session
-authority. It does not grant authority or implement rollover.
+point remain V1. Ankit approved the [C5 receipt contract](v2-interface-contracts.md#observation-persistence-receipts)
+and generation-1 scope of PR #68 within integration ownership. Record the
+affected-owner reviews before merge and the concrete session and run approval
+before starting live acceptance. The launcher consumes a manifest from the
+session authority and supports initial generation 1.
 
 ## Inputs
 
@@ -14,7 +15,10 @@ Use the approved TLS broker and an isolated Ditto instance with the
 policies already provisioned. Use separate MQTT client IDs and credentials
 for the ingress and each producer. Provision a fresh acceptance session
 only after confirming it has never published and the target feature is
-compatible with initial C5 provisioning. Preserve each outbox on restart.
+compatible with initial C5 provisioning. Use a new outbox for each fresh session and preserve it on restart.
+Legacy outboxes without durable event-ID membership fail closed. Preserve
+them and reconcile the previously used session before resuming publication.
+Do not recreate the outbox for an active session or reset its status counter.
 
 Set these environment variables in each role's terminal. Load passwords
 from the approved local secret source and keep them out of shell history
@@ -31,6 +35,12 @@ and evidence.
 | `SDV_V2_VEHICLE_ID`, `SDV_V2_OUTBOX` | Producer only. One authorized vehicle ID and a stable SQLite path on durable storage. Parent directory must exist. |
 
 ## Start
+
+Use the [#73 integration runtime](../integration/v2/README.md) for the
+TLS broker ACLs, role credentials, generated generation-1 manifest and
+create-only Ditto provisioning. The initial three-vehicle run targets
+180 seconds at 10 Hz per vehicle, subject to measured capacity and readback
+headroom.
 
 From the repository root in the team's Python environment, install the
 pinned ingress dependencies once:
@@ -88,5 +98,7 @@ signals. Use broker capture and Ditto readback for acceptance evidence.
 Ankit must provide the approval, externally authorized manifest, broker
 identity/ACL configuration, and isolated Ditto configuration. Emmanuel
 must provide the live actor-to-vehicle mapping, time anchors, and fault,
-dropout, and recovery scenarios. Live broker delivery, the three-vehicle
-joined run, status readback formats, and rollover are still unverified.
+dropout, and recovery scenarios. Joined live broker-to-Ditto delivery,
+status readback formats and three-vehicle E2E acceptance remain pending.
+The separate 30-minute endurance run remains required and depends on
+[backend rollover authorization and durable ingress cutover](v2-interface-contracts.md#authorized-session-rollover-and-backend-handoff).

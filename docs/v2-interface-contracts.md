@@ -287,7 +287,9 @@ an authorized successor is established. Never reset an active counter.
 
 #### Observation persistence receipts
 
-**Proposed topic and schema for review:** Ingress publishes on
+**Integration decision (Ankit Suman, 2026-11-29):** Adopt the receipt
+contract used by [PR #73](https://github.com/ankit-suman-07/QA-SDV-Project/pull/73).
+Affected-owner review is required before merge. Ingress publishes on
 **sdv/{vehicleId}/v2/health/receipt**, QoS 1, retain false. Use strict JSON,
 the same size limit, and exactly the fields below with the status envelope
 types and reference rules:
@@ -517,8 +519,19 @@ rollovers. The publisher requests rollover before exhaustion. Ankit owns
 the backend/control authorization boundary. Ingress independently verifies
 that authorization before accepting successor observations. Replay safety
 must survive both rollovers and restarts. All ledger limits remain
-provisional. C5 rollover implementation stays within the existing Task 3
-pull request, [PR #68](https://github.com/ankit-suman-07/QA-SDV-Project/pull/68).
+provisional. Ankit approved initial generation-1 support as the implementation
+scope of [PR #68](https://github.com/ankit-suman-07/QA-SDV-Project/pull/68).
+Initial live acceptance uses fresh, explicitly authorized sessions and new
+outboxes. The 30-minute multi-rollover requirement remains pending.
+
+Follow-up work for Task 3:
+
+- Ankit owns backend authorization of successor sessions and the decision
+  binding to the vehicle and current predecessor.
+- Bayan owns independent ingress verification, durable conditional cutover,
+  retired-generation rejection and producer coordination for the successor.
+- Ankit and Bayan coordinate the 30-minute endurance acceptance after both
+  follow-ups are available.
 
 At target rate, 30 minutes requires approximately 18,000 accepted
 observations per vehicle. With the current candidate encoding and full
@@ -535,9 +548,9 @@ The existing ingress checks the persisted session tuple and observation
 watermark. The Ditto writer already provides conditional writes and
 bounded HTTP 412 reconciliation. The fingerprint utility computes the
 original health digest independently of the projected state. These
-are reusable boundaries. Successor authorization, capacity reporting,
-durable replay metadata and the rollover sequence below are pending
-implementation.
+are reusable boundaries. The initial generation uses durable replay metadata.
+Successor authorization, capacity reporting and the rollover sequence below
+remain pending.
 
 1. The active authorized session receives observations. The publisher
    monitors remaining ledger capacity and requests successor authorization
