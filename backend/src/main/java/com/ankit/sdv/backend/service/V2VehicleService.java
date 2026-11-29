@@ -34,10 +34,11 @@ public class V2VehicleService {
         if (availability == null) return unavailable(vehicle);
 
         var state = s.state();
+        var telemetry = "UNAVAILABLE".equals(availability) ? state.telemetry().withoutSpeed() : state.telemetry();
         return new V2VehicleResponse(vehicle, thing, state.healthStatus(), availability, state.activeFaults(),
                 state.lidar(), state.sourceTimestamp(), state.lastEventId(), state.sessionId(),
                 state.sessionGeneration(), state.sequence(), state.frame(), state.recoveryState(),
-                state.recoveryStartedAt(), state.sourceSilent());
+                state.recoveryStartedAt(), state.sourceSilent(), telemetry);
     }
 
     V2VehicleResponse unavailable(String vehicle) {

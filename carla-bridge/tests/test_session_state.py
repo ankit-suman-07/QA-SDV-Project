@@ -161,3 +161,17 @@ def test_explicit_generation_must_exceed_the_persisted_one(tmp_path):
 def test_explicit_generation_must_be_a_positive_integer(tmp_path, bad):
     with pytest.raises(ValueError, match="generation"):
         claim_session(tmp_path / "s.json", session_id="a", utc_origin=T0, generation=bad)
+
+
+def test_failed_owner_metadata_write_removes_the_file_so_another_runner_can_own(tmp_path, monkeypatch):
+    import session_state
+
+    def broken_dump(*args, **kwargs):
+        raise OSError("disk full")
+
+    monkeypatch.setattr(session_state.json, "dump", broken_dump)
+    with pytest.raises(OSError):
+        world_lock(tmp_path, 4242)
+    monkeypatch.undo()
+    assert not (tmp_path / "world-4242.owner").exists()
+    world_lock(tmp_path, 4242).release()  # another runner acquires it afterwards

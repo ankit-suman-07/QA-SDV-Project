@@ -6,9 +6,14 @@ import os
 from queue import Empty, Full, Queue
 from threading import Event, Lock, Thread
 
-from ditto.mqtt_ingress import EventError, VEHICLES, decode_event
+from ditto.mqtt_ingress import (MAX_PAYLOAD_BYTES, EventError, V2_VEHICLES, VEHICLES,
+                                WatermarkError, decode_event, decode_v2_health, encode_json,
+                                is_v2_health_topic)
 
 LOG = logging.getLogger(__name__)
+_V1_HEALTH_FILTER = 'sdv/+/health'
+_V2_HEALTH_FILTER = 'sdv/+/v2/health'
+_V2_STATUS_FILTER = 'sdv/+/v2/status'
 
 
 @dataclass(frozen=True)
@@ -61,10 +66,37 @@ class Subscriber:
     A failing downstream is retried at retry_seconds without ACK or watermark
     advancement. Another vehicle continues independently. Queue overflow is a
     visible fatal stop, leaving work unacknowledged for broker replay on restart.
-    Never run two subscribers/writers for the same pair of individual twins.
+    Status dispatch is opt-in. Production use requires a shared durable
+    health/status store and the same authorized sessions.
+    Never run two subscribers/writers for the same individual twins.
     """
-    def __init__(self, ingress, config=None, *, client=None):
+
+    def __init__(self, ingress, config=None, *, client=None,
+                 status_store=None, require_shared_store=False, receipt_publisher=None):
+
+        if receipt_publisher is not None:
+            if not require_shared_store or not callable(receipt_publisher):
+                raise ValueError("receipt_publisher requires a callable and require_shared_store")
+
+        if require_shared_store:
+            if status_store is None:
+                raise ValueError(
+                    "require_shared_store requires status_store"
+                )
+
+            if not callable(getattr(status_store, "persist_health", None)):
+                raise ValueError(
+                    "require_shared_store requires persist_health"
+                )
+
+            if not callable(getattr(status_store, "persist_status", None)):
+                raise ValueError(
+                    "require_shared_store requires persist_status"
+                )
+
         self.ingress = ingress
+        self._status_store = status_store
+        self._receipt_publisher = receipt_publisher
         self.config = config or MqttConfig.from_env()
         self.client = client if client is not None else create_client(self.config)
         self._stopping = Event()
@@ -72,7 +104,14 @@ class Subscriber:
         self._generation = 0
         self._connected = False
         self._fatal = None
-        self._queues = {vehicle: Queue(self.config.queue_size) for vehicle in VEHICLES}
+        self._subscription_mids = {}
+        self._subscription_state = {}
+        self._v2_enabled = bool(
+            getattr(ingress, 'supports_v2', False)
+            or require_shared_store
+        )
+        vehicles = V2_VEHICLES if self._v2_enabled or status_store is not None else VEHICLES
+        self._queues = {vehicle: Queue(self.config.queue_size) for vehicle in vehicles}
         self.client.manual_ack_set(True)
         self.client.reconnect_delay_set(min_delay=1, max_delay=30)
         if self.config.username is not None:
@@ -105,21 +144,54 @@ class Subscriber:
         with self._session_lock:
             self._generation += 1
             self._connected = reason_code == 0
+            self._subscription_mids.clear()
+            self._subscription_state.clear()
         if reason_code != 0:
             LOG.warning('mqtt_connection_rejected')
             return
-        result, _mid = client.subscribe('sdv/+/health', qos=1)
-        if result != 0:
-            self._fail('SUBSCRIBE_FAILED')
+        topics = [_V1_HEALTH_FILTER]
+        if self._v2_enabled:
+            topics.append(_V2_HEALTH_FILTER)
+        if self._status_store is not None:
+            topics.append(_V2_STATUS_FILTER)
+        for topic in topics:
+            result, mid = client.subscribe(topic, qos=1)
+            if result != 0:
+                if topic == _V1_HEALTH_FILTER:
+                    self._fail('SUBSCRIBE_FAILED')
+                    return
+                with self._session_lock:
+                    self._subscription_state[topic] = 'denied'
+                LOG.warning('mqtt_subscription_failed topic=%s result=%s', topic, result)
+                continue
+            with self._session_lock:
+                self._subscription_mids[mid] = topic
+                self._subscription_state[topic] = 'pending'
 
     def on_subscribe(self, client, userdata, mid, reason_codes, properties):
-        if not reason_codes or any(code != 1 for code in reason_codes):
+        # Each MQTT 3.1.1 SUBSCRIBE above contains one filter. Paho v2 passes
+        # the packet ID and the ordered list of results for that packet.
+        granted = len(reason_codes or ()) == 1 and reason_codes[0] == 1
+        with self._session_lock:
+            topic = self._subscription_mids.pop(mid, None)
+            if topic is not None:
+                self._subscription_state[topic] = 'granted' if granted else 'denied'
+        if topic is None and (self._v2_enabled or self._status_store is not None):
+            LOG.warning('mqtt_unmatched_suback mid=%s', mid)
+        elif granted:
+            if topic is not None:
+                LOG.info('mqtt_subscription_granted topic=%s qos=1', topic)
+        elif topic in (_V2_HEALTH_FILTER, _V2_STATUS_FILTER):
+            LOG.warning('mqtt_subscription_denied topic=%s results=%s', topic, reason_codes)
+        else:
             self._fail('SUBSCRIBE_QOS_REJECTED')
 
     def on_disconnect(self, client, userdata, flags, reason_code, properties):
         with self._session_lock:
             self._connected = False
             self._generation += 1
+            self._subscription_mids.clear()
+            self._subscription_state.clear()
         if not self._stopping.is_set():
             LOG.warning('mqtt_disconnected reconnect_pending=true')
 
@@ -136,10 +208,40 @@ class Subscriber:
             return
         with self._session_lock:
             generation = self._generation
+            v2_denied = self._subscription_state.get(_V2_HEALTH_FILTER) == 'denied'
+            status_denied = self._subscription_state.get(_V2_STATUS_FILTER) == 'denied'
+        topic = message.topic
         try:
             if message.retain or message.qos != 1:
                 raise EventError('INVALID_MQTT_DELIVERY')
-            event = decode_event(message.topic, message.payload)
+            if isinstance(topic, str) and topic.endswith('/v2/status'):
+                if self._status_store is None or status_denied:
+                    raise EventError('V2_SUBSCRIPTION_UNAVAILABLE')
+                from ditto.c5_fingerprint import fingerprint_envelope
+
+                event = fingerprint_envelope(topic, message.payload).envelope
+                event_id = event['statusEventId']
+                persist = self._status_store.persist_status
+
+            else:
+                decoder = decode_event
+                persist = self.ingress.process
+
+                if is_v2_health_topic(topic):
+                    if not self._v2_enabled or v2_denied:
+                        raise EventError('V2_SUBSCRIPTION_UNAVAILABLE')
+
+                    decoder = decode_v2_health
+
+                    shared_health_persist = getattr(
+                        self._status_store, 'persist_health', None
+                    )
+                    if callable(shared_health_persist):
+                        persist = shared_health_persist
+
+                event = decoder(topic, message.payload)
+                event_id = event['eventId']
+
         except EventError as error:
             LOG.warning('event_rejected code=%s topic=%r vehicle=%r event=%r',
                         error.code, message.topic, error.vehicle_id, error.event_id)
@@ -147,34 +249,69 @@ class Subscriber:
             return
         # Enqueue only validated, size-limited input; never block the network loop.
         try:
-            self._queues[event['vehicleId']].put_nowait(
-                (message.topic, bytes(message.payload), message.mid, message.qos, generation, event))
+            vehicle = event['vehicleId']
+            self._queues[vehicle].put_nowait(
+                (topic, bytes(message.payload), message.mid, message.qos, generation,
+                 persist, vehicle, event_id))
         except Full:
             self._fail('QUEUE_FULL')
+
+    def _publish_health_receipt(self, persisted):
+        """Queue the proposed receipt through an explicitly injected publisher."""
+        event = persisted.envelope
+        receipt = {field: event[field] for field in (
+            'schemaVersion', 'vehicleId', 'sessionId', 'sessionGeneration',
+        )}
+        receipt['observationRef'] = {field: event[field] for field in (
+            'eventId', 'sequence', 'frame', 'sourceTimestamp',
+        )}
+        payload = encode_json(receipt)
+        if len(payload) > MAX_PAYLOAD_BYTES:
+            raise ValueError('HEALTH_RECEIPT_TOO_LARGE')
+        result = self._receipt_publisher(f"sdv/{event['vehicleId']}/v2/health/receipt",
+                                         payload, qos=1, retain=False)
+        if result.rc != 0:
+            raise RuntimeError('HEALTH_RECEIPT_PUBLISH_FAILED')
 
     def _worker(self, queue):
         while not self._stopping.is_set():
             try:
-                topic, payload, mid, qos, generation, event = queue.get(timeout=0.1)
+                topic, payload, mid, qos, generation, persist, vehicle, event_id = queue.get(timeout=0.1)
             except Empty:
                 continue
             try:
                 while not self._stopping.is_set():
                     try:
-                        self.ingress.process(topic, payload)
+                        persisted = persist(topic, payload)
                     except EventError as error:
                         LOG.warning('event_rejected code=%s topic=%r vehicle=%r event=%r',
-                                    error.code, topic, event['vehicleId'], event['eventId'])
+                                    error.code, topic, vehicle, event_id)
                     except Exception as error:
-                        # Do not log dependency exception text: URLs may contain credentials.
-                        LOG.error('persistence_pending code=%s topic=%r vehicle=%r event=%r',
-                                  getattr(error, 'code', type(error).__name__),
-                                  topic, event['vehicleId'], event['eventId'])
-                        self._stopping.wait(self.config.retry_seconds)
-                        continue
+                        # The C5 store raises this exact pre-write error only for confirmed capacity.
+                        if (type(error) is WatermarkError and error.args == ('C5_REPLAY_CAPACITY',)
+                                and (is_v2_health_topic(topic) or topic.endswith('/v2/status'))):
+                            LOG.warning('event_rejected code=%s topic=%r vehicle=%r event=%r',
+                                        'C5_REPLAY_CAPACITY', topic, vehicle, event_id)
+                        else:
+                            # Do not log dependency exception text: URLs may contain credentials.
+                            LOG.error('persistence_pending code=%s topic=%r vehicle=%r event=%r',
+                                      getattr(error, 'code', type(error).__name__),
+                                      topic, vehicle, event_id)
+                            self._stopping.wait(self.config.retry_seconds)
+                            continue
                     else:
                         LOG.info('event_persisted topic=%r vehicle=%r event=%r',
-                                 topic, event['vehicleId'], event['eventId'])
+                                 topic, vehicle, event_id)
+                        if self._receipt_publisher is not None and is_v2_health_topic(topic):
+                            try:
+                                self._publish_health_receipt(persisted)
+                            except Exception as error:
+                                # Local publish failure says nothing about durable health state.
+                                # Retry through the store so only the current exact event emits a receipt.
+                                LOG.error('receipt_pending code=%s topic=%r vehicle=%r event=%r',
+                                          type(error).__name__, topic, vehicle, event_id)
+                                self._stopping.wait(self.config.retry_seconds)
+                                continue
                     self._ack(mid, qos, generation)
                     break
             finally:

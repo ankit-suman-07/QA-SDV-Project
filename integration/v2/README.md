@@ -1,0 +1,144 @@
+# Isolated V2 integration runtime
+
+See the [owner handoff and session rules](../../docs/v2-integration-environment.md).
+These Linux shell examples assume Docker Compose with `!override` support,
+OpenSSL and Python. Use a unique project prefix and unused loopback ports.
+Keep the runtime outside Git and preserve it across process restarts.
+
+## Bring up the private boundaries
+
+From this checkout's root:
+
+```sh
+export V2_PROJECT=qa-sdv-c5-first-run
+export V2_RUNTIME="$HOME/.local/share/qa-sdv-c5-first-run"
+export V2_UID="$(id -u)" V2_GID="$(id -g)"
+export V2_MQTT_PORT=18884 V2_DITTO_PORT=18084
+sh integration/v2/setup-secrets.sh
+
+# Use a clean upstream Ditto 3.8.4 checkout, pinned to the revision below.
+export DITTO_SOURCE=/absolute/path/to/ditto-source
+git -C "$DITTO_SOURCE" rev-parse HEAD
+# Expected: 5dbb05e6294e5ac0103506102baff9eab755d180
+export DITTO_VERSION=3.8.4
+mqtt_stack() {
+  docker compose -p "$V2_PROJECT-mqtt" -f integration/v2/mqtt.compose.yaml "$@"
+}
+ditto_stack() {
+  docker compose -p "$V2_PROJECT-ditto" \
+    -f "$DITTO_SOURCE/deployment/docker/docker-compose.yml" \
+    -f integration/v2/ditto.override.yaml "$@"
+}
+mqtt_stack config --quiet
+ditto_stack config --quiet
+mqtt_stack up -d
+ditto_stack up -d
+```
+
+Check service readiness before provisioning. The override dedicates a Mongo
+volume and publishes only Ditto nginx on loopback. It replaces sample nginx
+credentials with locally generated ones. Loopback Ditto HTTP is for local use.
+Run clients on the integration host or use an approved secure tunnel for any
+cross-host access. The MQTT listener verifies TLS with the runtime server
+certificate as the local trust anchor. Never distribute the private key.
+
+```sh
+SDV_DITTO_PASSWORD="$(cat "$V2_RUNTIME/secrets/c5-ditto")" \
+  python integration/v2/prepare.py provision-ditto --port "$V2_DITTO_PORT"
+```
+
+Provisioning requires all six resources to be absent, creates with
+`If-None-Match: *` and checks readback. An interrupted run can leave a partial
+private deployment. Inspect and reconcile it or create a new isolated project.
+The three Things must begin without V2 features. C5 initializes V2 on its
+first accepted observation and writes later snapshots with properties ETags.
+The separate backend identity is read-only for the individual Things. Point
+backend `SDV_V1_DITTO_BASE_URL` at `http://127.0.0.1:$V2_DITTO_PORT`,
+set `SDV_V1_DITTO_USERNAME=c5-backend`, and load `SDV_V1_DITTO_PASSWORD`
+from the matching runtime secret file.
+For a live fleet materializer, separately provision a dedicated fleet writer
+and its fleet Thing, or exercise the derived fleet API using read-only Ditto
+access and keep materialization outside this initial check.
+
+## Launch the roles
+
+1. Emmanuel stages #72's runner on its dedicated CARLA host and state, with
+   `DURATION_SECONDS=0` and `CONTROL=1` when testing HTTP actions. Keep capture
+   running while preparing the downstream clients. Preserve the source
+   manifest and actor/sensor mappings. Use a fresh project/runner state
+   dedicated to this initial run. Do not reset previously used state. Wire
+   scenario URLs and result URLs to the published loopback ports 8191–8193
+   using `sdv.v2.actions.scenario-providers[vehicle-00N]` and
+   `sdv.v2.actions.results[vehicle-00N]`. On separate hosts, establish the
+   approved tunnel before pointing the backend at those endpoints.
+2. Ankit verifies the source manifest and records run approval. Generate the
+   common C5 input with the actual approval reference and retain it alongside
+   the source manifest. The [synthetic session fixture](../../tests/fixtures/v2/integration/synthetic-sessions.json)
+   is for local validation only.
+
+   ```sh
+   python integration/v2/prepare.py manifest "$CARLA_MANIFEST" \
+     "$V2_RUNTIME/sessions.json" --approval-reference "$RUN_APPROVAL"
+   ```
+
+3. Bayan sets the following in each #68 role terminal. Use the launcher
+   commands in [the C5 acceptance guide](../../docs/v2-c5-acceptance.md).
+
+   | Variable | Value |
+   |---|---|
+   | `PYTHONPATH` | `velocitas-app/app/src` relative to the #68 checkout |
+   | `SDV_V2_ACCEPTANCE`, `SDV_V2_APPROVAL_REFERENCE`, `SDV_V2_SESSIONS_FILE` | `1`, recorded reference, and `$V2_RUNTIME/sessions.json` |
+   | `SDV_MQTT_HOST`, `SDV_MQTT_PORT`, `SDV_MQTT_TLS_CA` | `127.0.0.1`, `$V2_MQTT_PORT`, `$V2_RUNTIME/mqtt/server.crt` |
+   | `SDV_MQTT_CLIENT_ID`, `SDV_MQTT_USERNAME`, `SDV_MQTT_PASSWORD` | Stable role ID, `c5-ingress` or `producer-vehicle-00N`, password loaded from the matching local file |
+   | `SDV_DITTO_BASE_URL`, `SDV_DITTO_USERNAME`, `SDV_DITTO_PASSWORD` | Ingress only. `http://127.0.0.1:$V2_DITTO_PORT`, `c5-ditto`, matching local password |
+   | `SDV_V2_MAX_OBSERVATIONS`, `SDV_V2_MAX_METADATA_BYTES` | Ingress only. Candidate settings `2400`, `307200` |
+   | `SDV_V2_VEHICLE_ID`, `SDV_V2_OUTBOX` | Producer only. Matching ID and `$V2_RUNTIME/outboxes/vehicle-00N.sqlite3` |
+
+4. Ankit maps an adapter copy of the CARLA manifest to three distinct real
+   KUKSA `broker`/`brokerPort` endpoints. Suggested local host ports are
+   55556, 55557, 55558 for vehicles 001, 002, 003 respectively. Keep the
+   original CARLA identity, time anchors and observations. After all producer
+   subscriptions are ready, start one adapter per vehicle at the live edge
+   of its JSONL stream to avoid replaying stale startup frames.
+
+   ```sh
+   vehicle=vehicle-001
+   export SDV_MQTT_PASSWORD="$(cat "$V2_RUNTIME/secrets/adapter-$vehicle")"
+   tail -n 0 -f "$CARLA_RUN/$vehicle.jsonl" |
+     python -m scripts.v2_dev.observation_publisher --vehicle "$vehicle" \
+       --manifest "$ADAPTER_MANIFEST" --state-dir "$V2_RUNTIME/publisher-state" \
+       --mqtt-host 127.0.0.1 --mqtt-port "$V2_MQTT_PORT" \
+       --mqtt-ca "$V2_RUNTIME/mqtt/server.crt" --mqtt-user "adapter-$vehicle"
+   ```
+
+   For authenticated KUKSA, also set the vehicle's `SDV_KUKSA_TOKEN` and use
+   `--kuksa-ca`. The adapter publishes only after confirmed KUKSA writes.
+   Do not run another adapter, Velocitas publisher or ingress for these
+   same identities. Load passwords without shell tracing or command-line
+   password flags. The broker ACL allows ingress the existing V1 read
+   subscription and grants no identity a V1 publish route.
+
+## Three-minute window
+
+Measure actual cadence, queue lag, ledger and full Thing bytes. Inject and
+clear a targeted obstruction, observe retained fault then two seconds of
+continuous valid recovery, and pause a source to exercise the independent
+status revision. Compare each source event, saved fingerprint, receipt, ACK
+timing, Ditto snapshots and backend readback. Include one controlled
+producer/ingress restart with unchanged retry bytes. Separate source truth
+from downstream observations and confirm isolation on both unaffected twins.
+Check the current #68/#71/#72 review findings before attempting acceptance.
+
+Stop the producers, adapter followers and CARLA runner you started. Use
+`mqtt_stack down` and `ditto_stack down` only with this project's prefix.
+Keep the named volume and runtime state. Evidence may contain sanitized
+commands, timestamps, image versions, IDs, statuses and measurements.
+Keep credentials, certificates' private keys and runtime outboxes local.
+
+For component verification before starting the application clients, run
+`python integration/v2/verify.py mqtt "$V2_RUNTIME" --port "$V2_MQTT_PORT"`
+with Paho 2.x and
+`python integration/v2/verify.py ditto "$V2_RUNTIME" --port "$V2_DITTO_PORT"`
+after provisioning. The Ditto probe uses a disposable feature and requires
+the three fresh Things. See the
+[recorded component results](../../evidence/v2/ankit/integration-environment/README.md).

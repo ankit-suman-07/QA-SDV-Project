@@ -136,3 +136,11 @@ failures; runner-level regressions for both.
     owner file was gone afterwards. It was also gone after every run above.
 - **Limit:** a run killed with SIGKILL (or a crashed Docker daemon) leaves the
   owner file; the next runner refuses and names the file to delete.
+
+## Third review: incomplete owner file (2026-11-29)
+
+If writing the owner metadata fails after the owner file is created, the file is
+now removed before the error propagates, so it cannot block later runners.
+`test_failed_owner_metadata_write_removes_the_file_so_another_runner_can_own`
+(metadata write forced to raise `OSError`) failed before the fix and passes after;
+another runner then acquires ownership. Full suite: 685 passed, 2 skipped.
