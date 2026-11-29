@@ -209,3 +209,4 @@ docker-compose.override.yml
 .demo-runtime/
 carla-bridge/runs/
 carla-bridge/state/
+carla-bridge/state.keep/
