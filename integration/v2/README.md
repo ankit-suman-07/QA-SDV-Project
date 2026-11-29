@@ -62,31 +62,48 @@ access and keep materialization outside this initial check.
 
 ## Launch the roles
 
-1. Emmanuel stages #72's runner on its dedicated CARLA host and state, with
-   `DURATION_SECONDS=0` and `CONTROL=1` when testing HTTP actions. Keep capture
-   running while preparing the downstream clients. Preserve the source
-   manifest and actor/sensor mappings. Use a fresh project/runner state
-   dedicated to this initial run. Do not reset previously used state. Wire
-   scenario URLs and result URLs to the published loopback ports 8191–8193
-   using `sdv.v2.actions.scenario-providers[vehicle-00N]` and
-   `sdv.v2.actions.results[vehicle-00N]`. On separate hosts, establish the
-   approved tunnel before pointing the backend at those endpoints.
-2. Ankit verifies the source manifest and records run approval. Generate the
-   common C5 input with the actual approval reference and retain it alongside
-   the source manifest. The [synthetic session fixture](../../tests/fixtures/v2/integration/synthetic-sessions.json)
-   is for local validation only.
+1. Ankit records the initial C5 run approval and assigns one distinct generation-1
+   session ID to each vehicle. Save the approved bare vehicle-keyed map as
+   `$V2_RUNTIME/sessions.json`, using the shape in the
+   [synthetic fixture](../../tests/fixtures/v2/integration/synthetic-sessions.json).
+   The intended run requires the merged per-vehicle CARLA runner and consumer
+   support. Transfer the approved sessions file and approval reference to Emmanuel
+   and Bayan over the team's private channel. Keep staged or synthetic identities
+   out of the live launch.
+
+2. Emmanuel starts the runner on the CARLA host with CARLA/client 0.9.15 and
+   Town10HD_Opt, a fresh dedicated `RUNNER_STATE`, synchronized UTC, and the
+   approved file as `SESSIONS_FILE`. Arrange one runner for that world. Use
+   `DURATION_SECONDS=0` and `CONTROL=1` for the live acceptance window. Leave
+   `SESSION_ID` and `SESSION_GENERATION` unset. Preserve run artifacts and
+   state. Send Ankit the emitted manifest and the location of the three JSONL
+   streams. For separate hosts, arrange the approved tunnel first.
+
+   ```sh
+   SESSIONS_FILE="$APPROVED_SESSIONS" RUNNER_STATE="$FRESH_RUNNER_STATE" \
+     CONTROL=1 DURATION_SECONDS=0 sh carla-bridge/run-fleet.sh "$CARLA_RUN"
+   ```
+
+   Ankit checks the emitted identity against the preapproved file before
+   starting downstream clients. Generate a separate comparison file with the
+   existing #73 command:
 
    ```sh
    python integration/v2/prepare.py manifest "$CARLA_MANIFEST" \
-     "$V2_RUNTIME/sessions.json" --approval-reference "$RUN_APPROVAL"
+     "$V2_RUNTIME/sessions.observed.json" --approval-reference "$RUN_APPROVAL"
+   python -c 'import json,sys; a,b=(json.load(open(p)) for p in sys.argv[1:]); sys.exit(a != b)' \
+     "$V2_RUNTIME/sessions.json" "$V2_RUNTIME/sessions.observed.json"
    ```
+
+   Stop and reconcile any mismatch with Emmanuel before publishing. The
+   launcher receives the approved file.
 
 3. Bayan sets the following in each #68 role terminal. Use the launcher
    commands in [the C5 acceptance guide](../../docs/v2-c5-acceptance.md).
 
    | Variable | Value |
    |---|---|
-   | `PYTHONPATH` | `velocitas-app/app/src` relative to the #68 checkout |
+   | `PYTHONPATH` | `velocitas-app/app/src` relative to the verified integration checkout |
    | `SDV_V2_ACCEPTANCE`, `SDV_V2_APPROVAL_REFERENCE`, `SDV_V2_SESSIONS_FILE` | `1`, recorded reference, and `$V2_RUNTIME/sessions.json` |
    | `SDV_MQTT_HOST`, `SDV_MQTT_PORT`, `SDV_MQTT_TLS_CA` | `127.0.0.1`, `$V2_MQTT_PORT`, `$V2_RUNTIME/mqtt/server.crt` |
    | `SDV_MQTT_CLIENT_ID`, `SDV_MQTT_USERNAME`, `SDV_MQTT_PASSWORD` | Stable role ID, `c5-ingress` or `producer-vehicle-00N`, password loaded from the matching local file |
@@ -117,6 +134,40 @@ access and keep materialization outside this initial check.
    same identities. Load passwords without shell tracing or command-line
    password flags. The broker ACL allows ingress the existing V1 read
    subscription and grants no identity a V1 publish route.
+
+## Endpoint and credential handoff
+
+| Vehicle | KUKSA endpoint on integration host | Backend POST and result base |
+|---|---|---|
+| vehicle-001 | `127.0.0.1:55556` | `http://127.0.0.1:8191` |
+| vehicle-002 | `127.0.0.1:55557` | `http://127.0.0.1:8192` |
+| vehicle-003 | `127.0.0.1:55558` | `http://127.0.0.1:8193` |
+
+Confirm these ports are available. Use the same scenario base for
+`sdv.v2.actions.scenario-providers[vehicle-00N]` and
+`sdv.v2.actions.results[vehicle-00N]`. Supply an external Spring configuration
+file through `SPRING_CONFIG_ADDITIONAL_LOCATION` and configure the V2 action
+journal and token through the backend's local configuration. On separate
+hosts, forward the three scenario ports over the approved tunnel, keeping the
+listeners on loopback. These are scenario endpoints. Managed restart uses
+its lifecycle executor.
+
+Ankit runs the existing `setup-secrets.sh` on the integration host after the
+runtime path and ports are agreed. Use loopback MQTT at `127.0.0.1:18884` with
+`$V2_RUNTIME/mqtt/server.crt` as the trust anchor, and Ditto at
+`127.0.0.1:18084`. Give Bayan the MQTT trust certificate, the three
+`producer-vehicle-00N` credentials, and the `c5-ingress` and `c5-ditto`
+credentials through the approved secret channel. Keep the adapter and backend
+credentials with Ankit. Where KUKSA requires authentication, confirm the
+per-vehicle tokens and trust anchor before launch. Emmanuel needs the sessions
+map, approval reference, output path, and port/tunnel agreement. Keep all
+private keys and credentials in the runtime outside Git.
+
+Bayan provisions a fresh outbox for each approved vehicle, starts ingress and
+the three producer roles with their own identities, and confirms subscriptions
+before Ankit starts the adapters. Preserve the outboxes across process
+restarts. Confirm fresh Ditto Things, available endpoints, recorded approval,
+both compatible revisions, and owner availability before starting the run.
 
 ## Three-minute window
 
