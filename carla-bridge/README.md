@@ -14,6 +14,10 @@ never here. Publication to KUKSA/MQTT is Ankit's
 | `src/vehicle_stream.py` | Per-vehicle sequencing, missing/stale frames, real-time pacing | no |
 | `src/session_state.py` | Persisted, increasing session generation; UTC origin never rolls back | no |
 | `src/line_sink.py` | Line-flushed JSONL so a publisher can follow a live run | no |
+| `src/scenario_control.py` | Per-vehicle inject/clear requests, idempotency, results, apply queue | no |
+| `src/scenario_provider.py` | Scenario provider HTTP endpoints (standard library) | no |
+| `src/scenario_timeline.py` | Scripted dropout/degradation/obstruction timelines | no |
+| `src/ground_truth.py` | Independent ground-truth records and expected distance | no |
 | `src/fleet_runner.py` | CARLA layer: spawn, LiDAR, synchronous 10 Hz loop, cleanup | yes |
 
 ## Run
@@ -34,6 +38,9 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 | `SPAWN_POINTS` | 1,2,3 | map spawn-point indices for vehicle-001..003 |
 | `SEED` | 7 | Traffic Manager seed |
 | `EXPECT_MAP` | Town10HD_Opt | refuses to run on another map |
+| `BROKER_ENDPOINTS` | unset (`kuksa-00N:55555`) | KUKSA `host:port` for vehicle-001,002,003, written into the manifest for the publisher, e.g. `127.0.0.1:55556,127.0.0.1:55557,127.0.0.1:55558` (acceptance runbook ports) |
+| `CONTROL` | 0 | 1 = serve the scenario provider on 127.0.0.1:8191–8193 |
+| `SCENARIO` | unset | timeline file in `carla-bridge/scenarios/` |
 | `SESSION_ID` + `SESSION_GENERATION` | unset | an externally approved session (e.g. generation 1 for the initial C5 integration); both or neither; the generation must exceed any persisted one |
 
 Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):
@@ -61,6 +68,57 @@ To publish a live run, follow each vehicle file (lines are flushed as written):
 tail -n +1 -f carla-bridge/runs/<run>/vehicle-001.jsonl | python -m scripts.v2_dev.observation_publisher \
     --vehicle vehicle-001 --manifest carla-bridge/runs/<run>/manifest.json --state-dir <state-dir>
 ```
+
+## Scenarios (V2 controlled scenarios)
+
+Design: [docs/superpowers/specs/2026-11-27-v2-carla-scenarios-design.md](../docs/superpowers/specs/2026-11-27-v2-carla-scenarios-design.md).
+
+| Scenario | Trigger | What CARLA does | Expected source behaviour |
+|---|---|---|---|
+| Obstruction | dashboard action or timeline | attaches `static.prop.streetbarrier` 3 m ahead of the sensor, moving with the car | front distance ≈ 2.39 m |
+| Dropout | timeline | frames for that vehicle are discarded | no observations (source silent) |
+| Degradation | timeline | a temporary 1 m-range LiDAR replaces the vehicle's input | `sensorAvailable=false`, distance null |
+
+Every applied change is one line in `ground-truth.jsonl` (vehicle, actor, sensor and
+prop IDs, trigger and action/trace IDs, first affected frame, simulation and mapped
+source time, wall time, expected source values). It is never derived from observations.
+
+**Live demo** (inject from the dashboard):
+
+```bash
+CONTROL=1 DRIVE=1 DURATION_SECONDS=0 sh carla-bridge/run-fleet.sh
+```
+
+Then start Ankit's backend with these properties (configuration only, no code change):
+
+```
+sdv.v2.actions.scenario-providers[vehicle-001]=http://127.0.0.1:8191
+sdv.v2.actions.scenario-providers[vehicle-002]=http://127.0.0.1:8192
+sdv.v2.actions.scenario-providers[vehicle-003]=http://127.0.0.1:8193
+sdv.v2.actions.results[vehicle-001]=http://127.0.0.1:8191
+sdv.v2.actions.results[vehicle-002]=http://127.0.0.1:8192
+sdv.v2.actions.results[vehicle-003]=http://127.0.0.1:8193
+```
+
+and one publisher per vehicle following its JSONL (see Run). Direct test without the backend:
+
+```bash
+curl -s -X POST http://127.0.0.1:8192/api/v1/scenarios/actions -H 'Content-Type: application/json' \
+  -d '{"vehicleId":"vehicle-002","action":"INJECT_SCENARIO","scenario":"LIDAR_OBSTRUCTION","actionId":"demo-1","traceId":"demo-1"}'
+curl -s http://127.0.0.1:8192/actions/demo-1
+```
+
+The provider replies only after the change is in the world (`active` reflects it),
+or 504 after 1.5 s. Clear reports the injection removed; recovery is only what the
+observations show afterwards. `RESTART_APP` is rejected (422).
+
+Recorded scenario runs for replay: [replay/](replay/README.md).
+Live verification: [evidence/v2/emmanuel/carla-scenarios](../evidence/v2/emmanuel/carla-scenarios/README.md).
+
+**Timelines:** `SCENARIO=dropout-vehicle-003.json sh carla-bridge/run-fleet.sh` with a
+JSON list of `{"atSeconds", "vehicleId", "action"}` in `carla-bridge/scenarios/`;
+actions `INJECT_OBSTRUCTION`, `CLEAR_OBSTRUCTION`, `DROPOUT_START`, `DROPOUT_END`,
+`DEGRADE_START`, `DEGRADE_END`.
 
 ## Behaviour
 

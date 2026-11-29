@@ -94,3 +94,43 @@ def test_records_clock_anchor_uncertainty():
 def test_rejects_invalid_clock_uncertainty(bad):
     with pytest.raises(ValueError, match="uncertainty"):
         manifest(clock_uncertainty_seconds=bad)
+
+
+from run_manifest import parse_broker_endpoints  # noqa: E402
+from scripts.v2_dev.observation_publisher import broker_for  # noqa: E402
+
+HOST_PORTS = [("127.0.0.1", 55556), ("127.0.0.1", 55557), ("127.0.0.1", 55558)]
+
+
+def test_default_brokers_are_the_compose_service_names():
+    assert [(r["broker"], r["brokerPort"]) for r in manifest()["vehicles"]] == [
+        ("kuksa-001", 55555), ("kuksa-002", 55555), ("kuksa-003", 55555)]
+
+
+def test_configured_brokers_reach_the_publisher_per_vehicle():
+    result = manifest(brokers=HOST_PORTS)
+    assert [broker_for(result, v) for v in ("vehicle-001", "vehicle-002", "vehicle-003")] == HOST_PORTS
+
+
+def test_parses_three_host_port_endpoints_in_vehicle_order():
+    assert parse_broker_endpoints("127.0.0.1:55556, 127.0.0.1:55557,127.0.0.1:55558") == HOST_PORTS
+
+
+@pytest.mark.parametrize("text", [
+    "127.0.0.1:55556,127.0.0.1:55557",
+    "127.0.0.1:55556,127.0.0.1:55557,127.0.0.1:55558,127.0.0.1:55559",
+    "127.0.0.1:55556,127.0.0.1:55556,127.0.0.1:55558",
+    "127.0.0.1:0,127.0.0.1:55557,127.0.0.1:55558",
+    "127.0.0.1:70000,127.0.0.1:55557,127.0.0.1:55558",
+    "127.0.0.1,127.0.0.1:55557,127.0.0.1:55558",
+    ":55556,127.0.0.1:55557,127.0.0.1:55558",
+    "127.0.0.1:x,127.0.0.1:55557,127.0.0.1:55558",
+])
+def test_rejects_wrong_count_duplicates_and_bad_ports(text):
+    with pytest.raises(ValueError):
+        parse_broker_endpoints(text)
+
+
+def test_build_rejects_duplicate_brokers():
+    with pytest.raises(ValueError, match="broker"):
+        manifest(brokers=[HOST_PORTS[0]] * 3)

@@ -1,0 +1,4 @@
+[
+  {"atSeconds": 5, "vehicleId": "vehicle-003", "action": "DROPOUT_START"},
+  {"atSeconds": 10, "vehicleId": "vehicle-003", "action": "DROPOUT_END"}
+]

@@ -1,0 +1,30 @@
+{
+  "cleanup": {
+    "owned": 6,
+    "scenarioActors": 0,
+    "errors": []
+  },
+  "sessionId": "carla-20261128T035445939000Z",
+  "sessionGeneration": 5,
+  "counts": {
+    "vehicle-001": {
+      "observations": 299,
+      "missing": 0,
+      "stale": 0,
+      "dropped": 0
+    },
+    "vehicle-002": {
+      "observations": 299,
+      "missing": 0,
+      "stale": 0,
+      "dropped": 0
+    },
+    "vehicle-003": {
+      "observations": 299,
+      "missing": 0,
+      "stale": 0,
+      "dropped": 0
+    }
+  },
+  "maxWallLagSeconds": 0.041
+}

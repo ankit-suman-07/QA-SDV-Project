@@ -5,7 +5,11 @@
 #   sh carla-bridge/run-fleet.sh [out-dir]
 #
 # Environment passed through: DURATION_SECONDS, SPAWN_POINTS, DRIVE, SEED,
-# EXPECT_MAP, CARLA_HOST, CARLA_PORT, SESSION_ID, SESSION_GENERATION.
+# EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO, BROKER_ENDPOINTS,
+# SESSION_ID, SESSION_GENERATION.
+#   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193
+#   SCENARIO=<name>    timeline file under carla-bridge/scenarios/
+#   DURATION_SECONDS=0 run until Ctrl-C
 
 set -eu
 
@@ -19,8 +23,8 @@ OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 docker build --platform linux/amd64 -q -t "${IMAGE}" "${BRIDGE}" >/dev/null
 
 # One runner per CARLA world: Docker refuses a second container with this name,
-# atomically, before the runner touches the world. (File locks are not shared
-# between containers on macOS bind mounts.)
+# atomically, for same-alias starts. The runner itself owns the world by its
+# episode ID (state/world-<episode>.owner), which covers every host alias.
 WORLD="${CARLA_HOST:-host.docker.internal}-${CARLA_PORT:-2000}"
 NAME="qa-sdv-carla-runner-$(printf '%s' "${WORLD}" | tr -c 'A-Za-z0-9.-' '_')"
 if docker container inspect "${NAME}" >/dev/null 2>&1; then
@@ -28,10 +32,24 @@ if docker container inspect "${NAME}" >/dev/null 2>&1; then
     exit 75
 fi
 
-docker run --rm --name "${NAME}" --platform linux/amd64 \
+PORTS=""
+if [ "${CONTROL:-0}" = "1" ]; then
+    PORTS="-p 127.0.0.1:8191:8191 -p 127.0.0.1:8192:8192 -p 127.0.0.1:8193:8193"
+fi
+SCENARIO_FILE=""
+if [ -n "${SCENARIO:-}" ]; then
+    SCENARIO_FILE="/scenarios/${SCENARIO}"
+fi
+
+# shellcheck disable=SC2086
+docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} \
     --add-host host.docker.internal:host-gateway \
     -v "${OUT}:/out" \
     -v "${STATE}:/state" \
+    -v "${BRIDGE}/scenarios:/scenarios:ro" \
+    -e CONTROL="${CONTROL:-0}" \
+    -e BROKER_ENDPOINTS="${BROKER_ENDPOINTS:-}" \
+    -e SCENARIO="${SCENARIO_FILE}" \
     -e CARLA_HOST="${CARLA_HOST:-host.docker.internal}" \
     -e CARLA_PORT="${CARLA_PORT:-2000}" \
     -e DURATION_SECONDS="${DURATION_SECONDS:-30}" \

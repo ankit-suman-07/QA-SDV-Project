@@ -10,13 +10,18 @@ Outputs in OUT_DIR:
   run-log.jsonl          per-frame reason codes and measured distances
   summary.json           counts, pacing lag and cleanup result
 
+  ground-truth.jsonl     one line per applied scenario change (independent of observations)
+
 Every line is flushed as written, so a publisher can follow a live run.
+CONTROL=1 serves the per-vehicle scenario provider (ports CONTROL_PORT_BASE+N);
+SCENARIO=<file> applies a timeline; DURATION_SECONDS=0 runs until SIGINT/SIGTERM.
 Session generation is claimed from SESSION_STATE before anything is written.
 
 Environment: CARLA_HOST (host.docker.internal), CARLA_PORT (2000),
 DURATION_SECONDS (30), OUT_DIR (/out), SPAWN_POINTS ("1,2,3"),
 EXPECT_MAP (Town10HD_Opt), DRIVE (0 = parked, 1 = autopilot), SEED (7),
 SESSION_STATE (/state/session-state.json),
+BROKER_ENDPOINTS (host:port x3 for vehicle-001..003; default kuksa-00N:55555),
 SESSION_ID + SESSION_GENERATION (an externally approved session; default: generated
 ID and the next persisted generation).
 """
@@ -33,8 +38,12 @@ from pathlib import Path
 import carla
 
 from carla_observation import to_json_line
+from scenario_provider import serve
+from ground_truth import expected_distance, ground_truth_line
 from line_sink import LineSink
-from run_manifest import VEHICLE_IDS, build_manifest
+from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints
+from scenario_control import ScenarioControl
+from scenario_timeline import due, load_timeline, one_per_vehicle
 from session_state import claim_session, world_lock
 from vehicle_stream import VehicleStream, pace_delay
 
@@ -50,6 +59,9 @@ LIDAR_ATTRIBUTES = {
     "sensor_tick": "0.0",
 }
 SENSOR_TIMEOUT_SECONDS = 2.0
+PROP_BLUEPRINT = "static.prop.streetbarrier"
+PROP_OFFSET_METERS = 3.0          # prop origin ahead of the sensor; near face ~2.4 m
+DEGRADED_RANGE_METERS = "1.0"     # temporary sensor whose scans are empty (INVALID_FRAME)
 WARMUP_TICKS = 10
 
 
@@ -112,12 +124,147 @@ def approved_session():
     return session_id, int(generation)
 
 
+class ScenarioWorld:
+    """Per-vehicle scenario effects in the CARLA world, applied between ticks.
+
+    Effects are independent per vehicle and per kind: an obstruction prop, a
+    dropout flag (frames discarded) and a degradation sensor (short range, empty
+    scans). Each apply returns (ok, ground-truth line).
+    """
+
+    def __init__(self, world, blueprints, manifest, vehicles, mounts):
+        self.world, self.blueprints, self.manifest = world, blueprints, manifest
+        self.vehicles = {vid: (actor, sensor) for vid, actor, sensor, _ in vehicles}
+        self.mounts = mounts
+        self.props, self.dropout, self.degraded = {}, set(), {}
+
+    def owned(self):
+        return list(self.props.values()) + [sensor for sensor, _ in self.degraded.values()]
+
+    def frames_for(self, vid, frames):
+        return self.degraded[vid][1] if vid in self.degraded else frames
+
+    def _line(self, vid, scenario, event, trigger, ids, frame, simulation_seconds, wall, expected,
+              prop=None):
+        actor, sensor = self.vehicles[vid]
+        active_sensor = self.degraded[vid][0] if vid in self.degraded else sensor
+        return ground_truth_line(
+            manifest=self.manifest, vehicle_id=vid, actor_id=actor.id, sensor_id=active_sensor.id,
+            prop_actor_id=prop.id if prop is not None else None, scenario=scenario, event=event,
+            trigger=trigger, action_id=ids[0], trace_id=ids[1], frame=frame,
+            simulation_seconds=simulation_seconds, wall_utc=wall, expected=expected)
+
+    def apply(self, vid, action, trigger, ids, frame, simulation_seconds):
+        wall = datetime.now(timezone.utc)
+        actor, sensor = self.vehicles[vid]
+        sensor_x = self.mounts[vid]["x"]
+        def line(scenario, event, expected, prop=None):
+            return self._line(vid, scenario, event, trigger, ids, frame, simulation_seconds, wall,
+                              expected, prop=prop)
+        try:
+            if action in ("INJECT_SCENARIO", "INJECT_OBSTRUCTION"):
+                if vid in self.props:
+                    return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": True})
+                prop = self.world.spawn_actor(
+                    self.blueprints.find(PROP_BLUEPRINT),
+                    carla.Transform(carla.Location(x=sensor_x + PROP_OFFSET_METERS, z=SENSOR_Z_METERS - 1.0)),
+                    attach_to=actor)
+                self.props[vid] = prop
+                box = prop.bounding_box
+                expected = expected_distance(sensor_x, sensor_x + PROP_OFFSET_METERS + box.location.x,
+                                             box.extent.x)
+                return True, line("LIDAR_OBSTRUCTION", "INJECTED",
+                                  {"distanceMeters": expected, "sensorAvailable": True}, prop=prop)
+            if action in ("CLEAR_SCENARIO", "CLEAR_OBSTRUCTION"):
+                prop = self.props.pop(vid, None)
+                if prop is None:
+                    return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
+                if not prop.destroy():
+                    self.props[vid] = prop
+                    return False, line("LIDAR_OBSTRUCTION", "CLEAR_FAILED", {}, prop=prop)
+                return True, line("LIDAR_OBSTRUCTION", "CLEARED", {"obstructionRemoved": True}, prop=prop)
+            if action == "DROPOUT_START":
+                self.dropout.add(vid)
+                return True, line("DROPOUT", "DROPOUT_STARTED", {"observations": "none"})
+            if action == "DROPOUT_END":
+                self.dropout.discard(vid)
+                return True, line("DROPOUT", "DROPOUT_ENDED", {"observations": "resume"})
+            if action == "DEGRADE_START":
+                if vid in self.degraded:
+                    return True, line("DEGRADATION", "NOOP", {"sensorAvailable": False})
+                blueprint = self.blueprints.find("sensor.lidar.ray_cast")
+                for key, value in {**LIDAR_ATTRIBUTES, "range": DEGRADED_RANGE_METERS}.items():
+                    blueprint.set_attribute(key, value)
+                temporary = self.world.spawn_actor(
+                    blueprint, carla.Transform(carla.Location(x=sensor_x, z=SENSOR_Z_METERS)),
+                    attach_to=actor)
+                frames = queue.Queue()
+                temporary.listen(frames.put)
+                self.degraded[vid] = (temporary, frames)
+                return True, line("DEGRADATION", "DEGRADE_STARTED",
+                                  {"sensorAvailable": False, "distanceMeters": None})
+            if action == "DEGRADE_END":
+                entry = self.degraded.get(vid)
+                if entry is None:
+                    return True, line("DEGRADATION", "NOOP", {"sensorAvailable": True})
+                ground = line("DEGRADATION", "DEGRADE_ENDED", {"sensorAvailable": True})
+                del self.degraded[vid]
+                entry[0].stop()
+                entry[0].destroy()
+                return True, ground
+        except RuntimeError as error:
+            return False, line(action, "FAILED", {"error": str(error)})
+        raise ValueError(f"unknown action {action}")
+
+
+def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds):
+    """Apply this tick's changes, tick, then confirm them.
+
+    Timeline steps go first; a vehicle a step touched takes no HTTP change this
+    tick. Only once world.tick() has completed and produced `next_frame`, the
+    frame the changes were applied for, are their effects written to the ground
+    truth and the HTTP actions reported SUCCEEDED. If the tick raises or lands on
+    another frame, nothing is recorded as confirmed and each action is FAILED;
+    a raised error propagates. Returns the frame the tick produced.
+    """
+    touched = {step.vehicle_id for step in steps}
+    applied = []  # (vehicle, control or None, change or None, ok, ground line)
+    for step in steps:
+        ok, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
+                                          (None, None), next_frame, next_seconds)
+        applied.append((step.vehicle_id, None, None, ok, ground))
+    for vid, control in controls.items():
+        if vid in touched:
+            continue
+        for change in control.drain():
+            ok, ground = scenario_world.apply(vid, change.action, "ACTION",
+                                              (change.action_id, change.trace_id),
+                                              next_frame, next_seconds)
+            applied.append((vid, control, change, ok, ground))
+    try:
+        wanted = world.tick()
+    except BaseException:
+        for vid, control, change, _, ground in applied:
+            if control is not None:
+                control.complete(change, False, json.loads(ground),
+                                 world_active=vid in scenario_world.props)
+        raise
+    verified = wanted == next_frame
+    for vid, control, change, ok, ground in applied:
+        if ok and verified:
+            truth.write(ground)
+        if control is not None:
+            control.complete(change, ok and verified, json.loads(ground),
+                             world_active=vid in scenario_world.props)
+    return wanted
+
+
 def _stop_on_sigterm(signum, frame):
-    raise SystemExit(f"stopped by signal {signum}")
+    raise KeyboardInterrupt
 
 
 def main(connect=lambda host, port: carla.Client(host, port)):
-    # docker stop sends SIGTERM: turn it into SystemExit so cleanup still runs.
+    # docker stop sends SIGTERM: stop the loop and run cleanup.
     signal.signal(signal.SIGTERM, _stop_on_sigterm)
     out = Path(env("OUT_DIR", "/out"))
     out.mkdir(parents=True, exist_ok=True)
@@ -127,25 +274,29 @@ def main(connect=lambda host, port: carla.Client(host, port)):
     drive = env("DRIVE", "0") == "1"
     seed = int(env("SEED", "7"))
     random.seed(seed)
-
+    # Everything a run is configured with is validated before CARLA is touched or a
+    # session is claimed. Unset BROKER_ENDPOINTS keeps the Compose names kuksa-00N:55555.
+    brokers = parse_broker_endpoints(env("BROKER_ENDPOINTS", "")) if env("BROKER_ENDPOINTS", "") else None
+    timeline = load_timeline(env("SCENARIO", "")) if env("SCENARIO", "") else []
+    control_base = int(env("CONTROL_PORT_BASE", "8190")) if env("CONTROL", "0") == "1" else None
     approved_id, approved_generation = approved_session()
     state_path = env("SESSION_STATE", "/state/session-state.json")
-    carla_host, carla_port = env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000"))
-    client = connect(carla_host, carla_port)
+
+    client = connect(env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000")))
     client.set_timeout(30.0)
     world = client.get_world()
     # One runner per CARLA world, keyed on the episode the server reports (any host
     # alias reaches the same key), held for the whole run, before anything changes.
     ownership = world_lock(os.path.dirname(state_path) or ".", world.id)
     try:
-        run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
-            state_path, approved_id, approved_generation)
+        run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
+            timeline, control_base, state_path, approved_id, approved_generation)
     finally:
         ownership.release()
 
 
-def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
-        state_path, approved_id, approved_generation):
+def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
+        timeline, control_base, state_path, approved_id, approved_generation):
     map_name = world.get_map().name
     if not map_name.endswith(expect_map):
         raise SystemExit(f"loaded map {map_name} is not {expect_map}; load it in CARLA first")
@@ -155,6 +306,7 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
 
     original = world.get_settings()
     owned, sensors, summary = [], [], {"cleanup": None}
+    servers, scenario_owned, mount_by_vehicle = [], [], {}
     traffic = None
     try:
         settings = world.get_settings()
@@ -174,6 +326,7 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
             owned.append(actor)
             sensor, frames, mount = attach_lidar(world, blueprints, actor)
             sensors.append(sensor)
+            mount_by_vehicle[vehicle_id] = mount
             vehicles.append((vehicle_id, actor, sensor, frames))
             if drive:
                 actor.set_autopilot(True, traffic.get_port())
@@ -195,6 +348,7 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
             session_id=session_id, generation=generation,
             utc_origin=utc_origin, simulation_origin=simulation_origin,
             clock_uncertainty_seconds=uncertainty,
+            brokers=brokers,
             actors=[(vid, actor.id, sensor.id) for vid, actor, sensor, _ in vehicles],
             run={
                 "map": map_name,
@@ -211,10 +365,18 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
             })
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
+        mounts = {vid: m for vid, m in mount_by_vehicle.items()}
+        scenario_world = ScenarioWorld(world, blueprints, manifest, vehicles, mounts)
+        controls = {}
+        if control_base is not None:
+            for number, vid in enumerate(VEHICLE_IDS, start=1):
+                controls[vid] = ScenarioControl(vid)
+                servers.append(serve(controls[vid], control_base + number))
         streams = {vid: VehicleStream(manifest, vid) for vid, _, _, _ in vehicles}
         files = {vid: LineSink(out / f"{vid}.jsonl") for vid, _, _, _ in vehicles}
         log = LineSink(out / "run-log.jsonl")
-        counts = {vid: {"observations": 0, "missing": 0, "stale": 0} for vid in streams}
+        truth = LineSink(out / "ground-truth.jsonl")
+        counts = {vid: {"observations": 0, "missing": 0, "stale": 0, "dropped": 0} for vid in streams}
         max_lag = 0.0
         try:
             elapsed_simulation = 0.0
@@ -223,12 +385,27 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
                 # so each source timestamp is at or before its processing time.
                 next_simulation = elapsed_simulation + FIXED_DELTA_SECONDS
                 time.sleep(pace_delay(next_simulation, time.monotonic() - wall_origin))
-                wanted = world.tick()
+                # Apply scenario changes before the tick; they take effect in the next
+                # frame, which is the frame recorded in ground truth.
+                next_frame = world.get_snapshot().frame + 1
+                next_seconds = simulation_origin + next_simulation
+                # At most one change per vehicle per tick: the rest wait a tick.
+                now, later = one_per_vehicle(due(timeline, next_simulation))
+                timeline[:0] = later
+                wanted = apply_and_tick(world, scenario_world, controls, now, truth,
+                                        next_frame, next_seconds)
                 elapsed_simulation = world.get_snapshot().timestamp.elapsed_seconds - simulation_origin
-                if elapsed_simulation > duration:
+                if duration > 0 and elapsed_simulation > duration:
                     break
                 for vid, actor, _, frames in vehicles:
                     data = frame_for(frames, wanted)
+                    if vid in scenario_world.degraded:
+                        data = frame_for(scenario_world.frames_for(vid, frames), wanted)
+                    if vid in scenario_world.dropout:
+                        log.write(json.dumps(streams[vid].on_missing(
+                            wanted, round(elapsed_simulation + simulation_origin, 3))) + "\n")
+                        counts[vid]["dropped"] += 1
+                        continue
                     if data is None:
                         entry = streams[vid].on_missing(wanted, round(elapsed_simulation + simulation_origin, 3))
                         counts[vid]["missing"] += 1
@@ -244,8 +421,15 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
                             counts[vid]["observations"] += 1
                     log.write(json.dumps(entry) + "\n")
                 max_lag = max(max_lag, time.monotonic() - wall_origin - elapsed_simulation)
+        except KeyboardInterrupt:
+            pass
         finally:
-            for handle in list(files.values()) + [log]:
+            for control in controls.values():
+                control.stop()
+            for server in servers:
+                server.shutdown()
+            scenario_owned.extend(scenario_world.owned())
+            for handle in list(files.values()) + [log, truth]:
                 handle.close()
         summary.update({"sessionId": manifest["sessionId"], "sessionGeneration": generation,
                         "counts": counts,
@@ -253,15 +437,17 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed,
     finally:
         # Each step runs even if the one before it fails: settings are always
         # restored, and the caller always releases ownership.
+        everything = scenario_owned + sensors + owned
         try:
-            for sensor in sensors:
+            for sensor in sensors + [a for a in scenario_owned if a.type_id.startswith("sensor.")]:
                 sensor.stop()
             destroyed = client.apply_batch_sync(
-                [carla.command.DestroyActor(a.id) for a in sensors + owned], True)
-            summary["cleanup"] = {"owned": len(sensors) + len(owned),
+                [carla.command.DestroyActor(a.id) for a in everything], True)
+            summary["cleanup"] = {"owned": len(everything), "scenarioActors": len(scenario_owned),
                                   "errors": [r.error for r in destroyed if r.error]}
         except Exception as error:
-            summary["cleanup"] = {"owned": len(sensors) + len(owned), "errors": [repr(error)]}
+            summary["cleanup"] = {"owned": len(everything), "scenarioActors": len(scenario_owned),
+                                  "errors": [repr(error)]}
             raise
         finally:
             try:
