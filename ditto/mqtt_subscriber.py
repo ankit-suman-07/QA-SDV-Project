@@ -7,7 +7,8 @@ from queue import Empty, Full, Queue
 from threading import Event, Lock, Thread
 
 from ditto.mqtt_ingress import (MAX_PAYLOAD_BYTES, EventError, V2_VEHICLES, VEHICLES,
-                                decode_event, decode_v2_health, encode_json, is_v2_health_topic)
+                                WatermarkError, decode_event, decode_v2_health, encode_json,
+                                is_v2_health_topic)
 
 LOG = logging.getLogger(__name__)
 _V1_HEALTH_FILTER = 'sdv/+/health'
@@ -286,12 +287,18 @@ class Subscriber:
                         LOG.warning('event_rejected code=%s topic=%r vehicle=%r event=%r',
                                     error.code, topic, vehicle, event_id)
                     except Exception as error:
-                        # Do not log dependency exception text: URLs may contain credentials.
-                        LOG.error('persistence_pending code=%s topic=%r vehicle=%r event=%r',
-                                  getattr(error, 'code', type(error).__name__),
-                                  topic, vehicle, event_id)
-                        self._stopping.wait(self.config.retry_seconds)
-                        continue
+                        # The C5 store raises this exact pre-write error only for confirmed capacity.
+                        if (type(error) is WatermarkError and error.args == ('C5_REPLAY_CAPACITY',)
+                                and (is_v2_health_topic(topic) or topic.endswith('/v2/status'))):
+                            LOG.warning('event_rejected code=%s topic=%r vehicle=%r event=%r',
+                                        'C5_REPLAY_CAPACITY', topic, vehicle, event_id)
+                        else:
+                            # Do not log dependency exception text: URLs may contain credentials.
+                            LOG.error('persistence_pending code=%s topic=%r vehicle=%r event=%r',
+                                      getattr(error, 'code', type(error).__name__),
+                                      topic, vehicle, event_id)
+                            self._stopping.wait(self.config.retry_seconds)
+                            continue
                     else:
                         LOG.info('event_persisted topic=%r vehicle=%r event=%r',
                                  topic, vehicle, event_id)

@@ -23,6 +23,7 @@ _SCHEMA = """CREATE TABLE producer (
     status_silent INTEGER NOT NULL DEFAULT 0,
     recovery_reset INTEGER NOT NULL DEFAULT 0
 )"""
+_EVENT_IDS_SCHEMA = "CREATE TABLE observation_ids (event_id TEXT NOT NULL PRIMARY KEY)"
 
 
 def _source_order(reference):
@@ -71,13 +72,29 @@ class V2Producer:
         self._db_uri = file.as_uri() + "?mode=rw"
         with closing(sqlite3.connect(self._db_uri, uri=True)) as db, db:
             if _provision:
+                db.execute("BEGIN IMMEDIATE")
                 db.execute(_SCHEMA)
+                db.execute(_EVENT_IDS_SCHEMA)
                 db.execute(
                     "INSERT INTO producer (singleton, vehicle, session, generation) VALUES (1, ?, ?, ?)",
                     self._identity,
                 )
             db.row_factory = sqlite3.Row
-            self._state(db)
+            state = self._state(db)
+            if db.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='observation_ids'",
+            ).fetchone() is None:
+                raise ValueError("outbox lacks durable event ID membership; reconcile the session")
+            if state["health"] is not None:
+                _, reference = self._health(state["health"])
+                if not self._has_observation_id(db, reference["eventId"]):
+                    raise ValueError("outbox lacks current event ID membership; reconcile the session")
+
+    @staticmethod
+    def _has_observation_id(db, event_id):
+        return db.execute(
+            "SELECT 1 FROM observation_ids WHERE event_id=?", (event_id,),
+        ).fetchone() is not None
 
     def _state(self, db):
         state = db.execute("SELECT * FROM producer WHERE singleton = 1").fetchone()
@@ -128,17 +145,19 @@ class V2Producer:
 
     def queue_health(self, wire):
         """Persist the exact wire payload built and validated by the health producer."""
-        event, reference = self._health(wire)
+        _, reference = self._health(wire)
         with self._transaction() as (db, state):
+            if wire == state["health"]:
+                return
+            if self._has_observation_id(db, reference["eventId"]):
+                raise ValueError("health event ID is already recorded in this session")
             if state["health"] is not None:
                 _, previous = self._health(state["health"])
-                if wire == state["health"]:
-                    return
-                if (event["eventId"] == previous["eventId"]
-                        or reference["sequence"] <= previous["sequence"]
+                if (reference["sequence"] <= previous["sequence"]
                         or reference["frame"] <= previous["frame"]
                         or _source_order(reference) <= _source_order(previous)):
                     raise ValueError("health observation does not advance the producer")
+            db.execute("INSERT INTO observation_ids (event_id) VALUES (?)", (reference["eventId"],))
             db.execute("UPDATE producer SET health=?, evaluation=NULL, receipt_matched=0, status_silent=0, recovery_reset=0", (wire,))
 
     def queue_observation(self, observation, *, evaluation_timestamp, received_at):
@@ -158,11 +177,12 @@ class V2Producer:
                 != self._identity or observation["schemaVersion"] != "2.0.0"):
             raise ValueError("observation does not match provisioned identity")
 
-        with self._transaction() as (_, state):
+        with self._transaction() as (db, state):
+            if self._has_observation_id(db, reference["eventId"]):
+                return False
             previous = self._health(state["health"])[0] if state["health"] is not None else None
             if previous is not None and (
-                reference["eventId"] == previous["eventId"]
-                or reference["sequence"] <= previous["sequence"]
+                reference["sequence"] <= previous["sequence"]
                 or reference["frame"] <= previous["frame"]
                 or _source_order(reference) <= _source_order(previous)
             ):
@@ -217,14 +237,33 @@ class V2Producer:
             if event["sourceSilent"]:
                 return False
             last = self._last_receipt
-            gap = last is not None and last[0] == event["eventId"] and now - last[1] > 0.5
+            # With no accepted receipt in this process the source is silent.
+            # UTC source age is checked independently at observation acceptance.
+            gap = last is None or last[0] != event["eventId"] or now - last[1] > 0.5
             pending_silence = state["evaluation"] and json.loads(state["evaluation"])["sourceSilent"]
-            if pending_silence or (not gap and _source_elapsed(
-                evaluation_timestamp, event["sourceTimestamp"],
-            ) <= Decimal("0.5")):
+            if pending_silence or not gap:
                 return False
         self.queue_reset(reference, evaluation_timestamp=evaluation_timestamp, source_silent=True)
         return True
+
+    def reject_observation(self, observation, *, evaluation_timestamp):
+        """Reset active recovery for invalid input on the authorized source topic."""
+        with self._transaction() as (db, state):
+            if state["health"] is None or state["recovery_reset"]:
+                return
+            if isinstance(observation, dict):
+                for key, expected in zip(("vehicleId", "sessionId", "sessionGeneration"), self._identity):
+                    if key in observation:
+                        value = observation[key]
+                        if type(value) is not type(expected) or value != expected:
+                            return
+                event_id = observation.get("eventId")
+                if type(event_id) is str and self._has_observation_id(db, event_id):
+                    return
+            event, reference = self._health(state["health"])
+            if event["recoveryState"] != "IN_PROGRESS":
+                return
+        self.queue_reset(reference, evaluation_timestamp=evaluation_timestamp, source_silent=False)
 
     def queue_reset(self, observation_ref, *, evaluation_timestamp, source_silent):
         """Coalesce an unissued reset for the current reference."""
@@ -240,9 +279,12 @@ class V2Producer:
             validator.set_pending_health(observation_ref, True)
             if reference != observation_ref:
                 raise ValueError("reset reference is no longer current")
+            pending = state["evaluation"]
+            pending_silence = pending is not None and json.loads(pending)["sourceSilent"]
             evaluation = json.dumps(dict(
                 evaluationTimestamp=evaluation_timestamp,
-                sourceSilent=source_silent or event["sourceSilent"] or bool(state["status_silent"]),
+                sourceSilent=(source_silent or pending_silence or event["sourceSilent"]
+                              or bool(state["status_silent"])),
             ), allow_nan=False).encode("utf-8")
             db.execute("UPDATE producer SET evaluation=?, recovery_reset=1", (evaluation,))
 

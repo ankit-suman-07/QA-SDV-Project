@@ -23,8 +23,8 @@ _ACK_TIMEOUT = 15
 _HEALTH_FIELDS = {"health", "faults", "recoveryState", "recoveryStartedAt", "sourceSilent"}
 
 
-def _companion(topic, payload):
-    event = validate(decode_json(payload, max_bytes=MAX_PAYLOAD_BYTES), topic)
+def _companion(topic, event):
+    validate(event, topic)
     if _HEALTH_FIELDS.intersection(event):
         raise ValueError("companion cannot supply health decisions")
     lidar = event["lidar"]
@@ -97,10 +97,11 @@ class ProducerMqtt:
     def on_message(self, client, userdata, message):
         with self._lock:
             if (not self.ready.is_set() or message.topic not in (self.observations, self.receipts)
-                    or message.qos != 1 or message.retain or len(message.payload) > MAX_PAYLOAD_BYTES):
+                    or message.qos != 1 or message.retain):
                 return
             try:
-                self._queue.put_nowait((self._generation, message.topic, bytes(message.payload), monotonic()))
+                wire = bytes(message.payload[:MAX_PAYLOAD_BYTES + 1])
+                self._queue.put_nowait((self._generation, message.topic, wire, monotonic()))
             except Full:
                 self.failed.set()
 
@@ -120,15 +121,18 @@ class ProducerMqtt:
                 break
             if received_generation != generation:
                 continue
+            if topic == self.receipts:
+                self.producer.receive_receipt(topic, wire, qos=1, retain=False)
+                continue
+            event = None
             try:
-                if topic == self.observations:
-                    event = _companion(topic, wire)
-                    if self.producer.queue_observation(event, evaluation_timestamp=utc, received_at=received):
-                        self._health_due, self._health_delay = now, 1
-                else:
-                    self.producer.receive_receipt(topic, wire, qos=1, retain=False)
+                event = decode_json(wire, max_bytes=MAX_PAYLOAD_BYTES)
+                _companion(topic, event)
+                if self.producer.queue_observation(event, evaluation_timestamp=utc, received_at=received):
+                    self._health_due, self._health_delay = now, 1
             except (ContractError, EventError, ValueError, RecursionError, OverflowError):
-                LOG.warning("Rejected invalid V2 input on configured subscription")
+                LOG.warning("Rejected invalid V2 observation on configured subscription")
+                self.producer.reject_observation(event, evaluation_timestamp=utc)
 
         self.producer.evaluate_silence(evaluation_timestamp=utc, now=now)
 

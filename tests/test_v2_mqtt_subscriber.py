@@ -1846,3 +1846,104 @@ def test_superseded_health_replay_cannot_regenerate_receipt(monkeypatch, caplog)
     assert latest() == current and current["eventId"] == new["eventId"]
     legacy_request.assert_not_called()
     status.assert_not_called()
+
+
+@pytest.mark.parametrize("confirmed_capacity", [True, False], ids=["capacity", "uncertain"])
+def test_status_capacity_rejection_and_uncertain_write_preserve_queue_order(confirmed_capacity, caplog):
+    from ditto.mqtt_ingress import WatermarkError
+    from ditto.v1_writer import DittoError
+    from test_c5_ditto_store import saved, send, store
+
+    http = DittoHTTP()
+    writer = store(http)
+    accepted = send(writer)
+    event = accepted.envelope
+    before = deepcopy(http.twins)
+    before_etag = http.etag(TARGET)
+    capacity_limited = store(http, max_metadata_bytes=1)
+    topic = f"sdv/{TARGET}/v2/status"
+    status = {
+        **{field: event[field] for field in (
+            "schemaVersion", "vehicleId", "sessionId", "sessionGeneration", "health", "faults",
+        )},
+        "statusEventId": "status-first",
+        "statusRevision": 1,
+        "evaluationTimestamp": event["sourceTimestamp"],
+        "observationRef": {field: event[field] for field in ("eventId", "sequence", "frame", "sourceTimestamp")},
+        "recoveryState": "NONE",
+        "recoveryStartedAt": None,
+        "sourceSilent": True,
+    }
+    first = json.dumps(status).encode()
+    later = json.dumps(dict(status, statusEventId="status-later", statusRevision=2)).encode()
+    next_attempt, release, finished = Event(), Event(), Event()
+    attempts, outcomes = [], []
+
+    def persist_status(delivery_topic, payload):
+        attempts.append(payload)
+        if len(attempts) == 2:
+            next_attempt.set()
+            assert release.wait(5), "test did not release persistence"
+        if payload == first and confirmed_capacity:
+            try:
+                return capacity_limited.persist_status(delivery_topic, payload)
+            except WatermarkError as error:
+                outcomes.append(error.args)
+                raise
+        if len(attempts) == 1:
+            outcomes.append(("C5_WRITE_UNRESOLVED",))
+            raise DittoError("C5_WRITE_UNRESOLVED")
+        return writer.persist_status(delivery_topic, payload)
+
+    client = Mock()
+    client.subscribe.side_effect = [(0, 11), (0, 12), (0, 13)]
+
+    def ack(mid, qos):
+        if mid == 95:
+            finished.set()
+        return 0
+
+    client.ack.side_effect = ack
+    health_request = Mock(side_effect=AssertionError("status reached the legacy health writer"))
+    ingress = Ingress(DittoWriter(DittoConfig("http://ditto.invalid", "fixture", "fixture"),
+                                  request=health_request))
+    subscriber = Subscriber(ingress, MqttConfig(retry_seconds=0.001), client=client,
+                            status_store=SimpleNamespace(persist_status=persist_status))
+    try:
+        client.on_connect(client, None, {}, 0, None)
+        for mid in (11, 12, 13):
+            client.on_subscribe(client, None, mid, [1], None)
+        for mid, wire in ((94, first), (95, later)):
+            client.on_message(client, None, SimpleNamespace(
+                topic=topic, payload=wire, mid=mid, qos=1, retain=False,
+            ))
+
+        assert next_attempt.wait(2), "worker did not reach the next persistence attempt"
+        assert http.twins == before and http.etag(TARGET) == before_etag
+        assert len(http.put_headers()) == 1
+        if confirmed_capacity:
+            assert outcomes == [("C5_REPLAY_CAPACITY",)]
+            assert attempts == [first, later], "worker retried the terminal capacity rejection"
+            client.ack.assert_called_once_with(94, 1)
+        else:
+            assert outcomes == [("C5_WRITE_UNRESOLVED",)]
+            assert attempts == [first, first]
+            client.ack.assert_not_called()
+        release.set()
+        assert finished.wait(2), "later eligible status did not complete"
+    finally:
+        release.set()
+        subscriber.stop()
+
+    assert attempts == ([first, later] if confirmed_capacity else [first, first, later])
+    assert [call.args for call in client.ack.call_args_list] == [(94, 1), (95, 1)]
+    assert len(http.put_headers()) == (2 if confirmed_capacity else 3)
+    ledger = saved(http)["_ingress"]
+    assert ledger["statusHighWatermark"] == 2
+    assert set(ledger["statusRecords"]) == ({"2"} if confirmed_capacity else {"1", "2"})
+    assert ledger["latest"]["fingerprint"] == accepted.sha256
+    assert all(http.twins[vehicle] == twin for vehicle, twin in before.items() if vehicle != TARGET)
+    rejections = [record.args for record in caplog.records if record.msg.startswith("event_rejected")]
+    assert rejections == ([("C5_REPLAY_CAPACITY", topic, TARGET, "status-first")] if confirmed_capacity else [])
+    client.publish.assert_not_called()
+    health_request.assert_not_called()
