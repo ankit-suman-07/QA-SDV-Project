@@ -18,7 +18,17 @@ mkdir -p "${OUT}" "${STATE}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 docker build --platform linux/amd64 -q -t "${IMAGE}" "${BRIDGE}" >/dev/null
 
-docker run --rm --platform linux/amd64 \
+# One runner per CARLA world: Docker refuses a second container with this name,
+# atomically, before the runner touches the world. (File locks are not shared
+# between containers on macOS bind mounts.)
+WORLD="${CARLA_HOST:-host.docker.internal}-${CARLA_PORT:-2000}"
+NAME="qa-sdv-carla-runner-$(printf '%s' "${WORLD}" | tr -c 'A-Za-z0-9.-' '_')"
+if docker container inspect "${NAME}" >/dev/null 2>&1; then
+    echo "another fleet runner (${NAME}) is using CARLA at ${WORLD}; stop it first" >&2
+    exit 75
+fi
+
+docker run --rm --name "${NAME}" --platform linux/amd64 \
     --add-host host.docker.internal:host-gateway \
     -v "${OUT}:/out" \
     -v "${STATE}:/state" \

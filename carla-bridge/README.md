@@ -42,9 +42,10 @@ Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):
 
 Session state lives in `carla-bridge/state/session-state.json` (git-ignored).
 Claims are made under an exclusive lock, so concurrent runs never share a
-generation. Only one runner may use a CARLA world at a time: a runner holds
-`state/runner-<host>-<port>.lock` for its whole run, taken before any world change,
-and also refuses a world that already has vehicles named `vehicle-001..003`.
+generation. Only one runner may use a CARLA world at a time. `run-fleet.sh` names the container
+`qa-sdv-carla-runner-<host>-<port>`, which Docker refuses to create twice; the runner
+also holds `state/runner-<host>-<port>.lock` (for runs outside Docker) and refuses a
+world that already has vehicles named `vehicle-001..003`, all before any world change.
 Each run claims the next generation there before writing anything, so a
 restarted run is generation 2, 3, … as V2-C2 requires. Do not delete it to
 "reset": consumers reject a generation they have already passed. If it is
