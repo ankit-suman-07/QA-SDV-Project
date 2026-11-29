@@ -5,7 +5,7 @@
 #   sh carla-bridge/run-fleet.sh [out-dir]
 #
 # Environment passed through: DURATION_SECONDS, SPAWN_POINTS, DRIVE, SEED,
-# EXPECT_MAP, CARLA_HOST, CARLA_PORT.
+# EXPECT_MAP, CARLA_HOST, CARLA_PORT, SESSION_ID, SESSION_GENERATION.
 
 set -eu
 
@@ -28,6 +28,8 @@ docker run --rm --platform linux/amd64 \
     -e SPAWN_POINTS="${SPAWN_POINTS:-1,2,3}" \
     -e DRIVE="${DRIVE:-0}" \
     -e SEED="${SEED:-7}" \
+    -e SESSION_ID="${SESSION_ID:-}" \
+    -e SESSION_GENERATION="${SESSION_GENERATION:-}" \
     -e EXPECT_MAP="${EXPECT_MAP:-Town10HD_Opt}" \
     "${IMAGE}"
 

@@ -34,12 +34,17 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 | `SPAWN_POINTS` | 1,2,3 | map spawn-point indices for vehicle-001..003 |
 | `SEED` | 7 | Traffic Manager seed |
 | `EXPECT_MAP` | Town10HD_Opt | refuses to run on another map |
+| `SESSION_ID` + `SESSION_GENERATION` | unset | an externally approved session (e.g. generation 1 for the initial C5 integration); both or neither; the generation must exceed any persisted one |
 
 Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):
 `manifest.json`, `vehicle-00N.jsonl` (publisher input), `run-log.jsonl`
 (per-frame reason codes) and `summary.json` (counts, lag, cleanup).
 
 Session state lives in `carla-bridge/state/session-state.json` (git-ignored).
+Claims are made under an exclusive lock, so concurrent runs never share a
+generation. Only one runner may use a CARLA world at a time: a runner holds
+`state/runner-<host>-<port>.lock` for its whole run, taken before any world change,
+and also refuses a world that already has vehicles named `vehicle-001..003`.
 Each run claims the next generation there before writing anything, so a
 restarted run is generation 2, 3, … as V2-C2 requires. Do not delete it to
 "reset": consumers reject a generation they have already passed. If it is

@@ -16,7 +16,9 @@ Session generation is claimed from SESSION_STATE before anything is written.
 Environment: CARLA_HOST (host.docker.internal), CARLA_PORT (2000),
 DURATION_SECONDS (30), OUT_DIR (/out), SPAWN_POINTS ("1,2,3"),
 EXPECT_MAP (Town10HD_Opt), DRIVE (0 = parked, 1 = autopilot), SEED (7),
-SESSION_STATE (/state/session-state.json).
+SESSION_STATE (/state/session-state.json),
+SESSION_ID + SESSION_GENERATION (an externally approved session; default: generated
+ID and the next persisted generation).
 """
 
 import json
@@ -32,7 +34,7 @@ import carla
 from carla_observation import to_json_line
 from line_sink import LineSink
 from run_manifest import VEHICLE_IDS, build_manifest
-from session_state import claim_session
+from session_state import claim_session, runner_lock
 from vehicle_stream import VehicleStream, pace_delay
 
 FIXED_DELTA_SECONDS = 0.1
@@ -91,6 +93,24 @@ def frame_for(frames, wanted):
             return data
 
 
+def existing_fleet_actors(actors):
+    """(id, role) of vehicles already carrying one of our vehicle IDs as role_name."""
+    return [(a.id, a.attributes.get("role_name")) for a in actors
+            if a.type_id.startswith("vehicle.") and a.attributes.get("role_name") in VEHICLE_IDS]
+
+
+def approved_session():
+    """SESSION_ID and SESSION_GENERATION together, or neither."""
+    session_id, generation = env("SESSION_ID", ""), env("SESSION_GENERATION", "")
+    if bool(session_id) != bool(generation):
+        raise SystemExit("set SESSION_ID and SESSION_GENERATION together")
+    if not session_id:
+        return None, None
+    if not generation.isdigit() or int(generation) < 1 or session_id != session_id.strip():
+        raise SystemExit("SESSION_GENERATION must be an integer >= 1 and SESSION_ID unpadded")
+    return session_id, int(generation)
+
+
 def main():
     out = Path(env("OUT_DIR", "/out"))
     out.mkdir(parents=True, exist_ok=True)
@@ -101,12 +121,20 @@ def main():
     seed = int(env("SEED", "7"))
     random.seed(seed)
 
-    client = carla.Client(env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000")))
+    approved_id, approved_generation = approved_session()
+    state_path = env("SESSION_STATE", "/state/session-state.json")
+    carla_host, carla_port = env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000"))
+    # One runner per CARLA world, held for the whole run, before anything changes.
+    world_lock = runner_lock(os.path.dirname(state_path) or ".", carla_host, carla_port)
+    client = carla.Client(carla_host, carla_port)
     client.set_timeout(30.0)
     world = client.get_world()
     map_name = world.get_map().name
     if not map_name.endswith(expect_map):
         raise SystemExit(f"loaded map {map_name} is not {expect_map}; load it in CARLA first")
+    foreign = existing_fleet_actors(world.get_actors())
+    if foreign:
+        raise SystemExit(f"CARLA world already has fleet vehicles {foreign}; stop that runner first")
 
     original = world.get_settings()
     owned, sensors, summary = [], [], {"cleanup": None}
@@ -142,9 +170,9 @@ def main():
         utc_origin = datetime.now(timezone.utc)
         wall_origin = time.monotonic()
         uncertainty = round(wall_origin - before, 6)
-        session_id = f"carla-{utc_origin:%Y%m%dT%H%M%S%fZ}"
-        generation = claim_session(env("SESSION_STATE", "/state/session-state.json"),
-                                   session_id=session_id, utc_origin=utc_origin)
+        session_id = approved_id or f"carla-{utc_origin:%Y%m%dT%H%M%S%fZ}"
+        generation = claim_session(state_path, session_id=session_id, utc_origin=utc_origin,
+                                   generation=approved_generation)
 
         manifest = build_manifest(
             session_id=session_id, generation=generation,
@@ -215,6 +243,7 @@ def main():
         if traffic is not None:
             traffic.set_synchronous_mode(False)
         world.apply_settings(original)
+        world_lock.close()
         (out / "summary.json").write_text(json.dumps(summary, indent=2) + "\n")
         print(json.dumps(summary))
 
