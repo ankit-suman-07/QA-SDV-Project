@@ -134,3 +134,11 @@ Stop the producers, adapter followers and CARLA runner you started. Use
 Keep the named volume and runtime state. Evidence may contain sanitized
 commands, timestamps, image versions, IDs, statuses and measurements.
 Keep credentials, certificates' private keys and runtime outboxes local.
+
+For component verification before starting the application clients, run
+`python integration/v2/verify.py mqtt "$V2_RUNTIME" --port "$V2_MQTT_PORT"`
+with Paho 2.x and
+`python integration/v2/verify.py ditto "$V2_RUNTIME" --port "$V2_DITTO_PORT"`
+after provisioning. The Ditto probe uses a disposable feature and requires
+the three fresh Things. See the
+[recorded component results](../../evidence/v2/ankit/integration-environment/README.md).
