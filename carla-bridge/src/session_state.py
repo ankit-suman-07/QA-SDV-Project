@@ -107,7 +107,12 @@ def world_lock(state_dir, world_id):
     except FileExistsError:
         raise RunnerBusy(f"another fleet runner owns CARLA world {world_id} ({path}); "
                          "stop it, or delete the file if that run is gone") from None
-    with os.fdopen(fd, "w") as handle:
-        json.dump({"pid": os.getpid(), "host": socket.gethostname(),
-                   "since": datetime.now(timezone.utc).isoformat()}, handle)
+    try:
+        with os.fdopen(fd, "w") as handle:
+            json.dump({"pid": os.getpid(), "host": socket.gethostname(),
+                       "since": datetime.now(timezone.utc).isoformat()}, handle)
+    except BaseException:
+        # An incomplete owner file would block every later runner: remove it.
+        os.unlink(path)
+        raise
     return WorldLock(path)
