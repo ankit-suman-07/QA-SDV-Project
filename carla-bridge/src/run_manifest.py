@@ -19,8 +19,12 @@ def _iso_ms(moment):
     return moment.isoformat(timespec="milliseconds").replace("+00:00", "Z")
 
 
+def parse_broker_endpoints(text):
+    raise NotImplementedError
+
+
 def build_manifest(*, session_id, generation, utc_origin, simulation_origin, actors, run,
-                   clock_uncertainty_seconds):
+                   clock_uncertainty_seconds, brokers=None):
     if type(generation) is not int or generation < 1:
         raise ValueError("session generation must be an integer >= 1")
     if (type(clock_uncertainty_seconds) not in (int, float)
