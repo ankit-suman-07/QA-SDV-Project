@@ -35,6 +35,11 @@ help SDK tests but must be labelled as such; no deployment acceptance inferred.
 
 ## OpenSOVD vehicle-specific fault read
 
+The feasibility findings below predate the later V2 integration binding.
+See the [selected CDA revision and project mappings](v2-opensovd-faults.md)
+and the [native component results](../evidence/v2/ankit/opensovd-integration/README.md).
+Joined CARLA acceptance remains pending.
+
 The repository has no pinned native gateway dependency. Its
 [mapper/readme](../opensovd/README.md) explicitly describes a read-only mock gateway
 and standalone custom adapters. That is not actual project-fault integration.

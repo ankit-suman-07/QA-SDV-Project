@@ -1,0 +1,11 @@
+# SPDX-License-Identifier: Apache-2.0
+# Adapted from the Bayan handoff's upstream simulated ECU build.
+FROM gradle:8.14.3-jdk21@sha256:21bd311ed01360c189b8870c6b6e988199ff10f72d445d02fb39d3cff9da91d7 AS build
+WORKDIR /build
+COPY . .
+RUN java -version && gradle --version && gradle --no-daemon shadowJar
+FROM eclipse-temurin:21-jre@sha256:d77e090ae1f6970c047b443c6f0a6c1358b0426d44432bb5a7753408cd43de0d
+WORKDIR /app
+COPY --from=build /build/build/libs/ecu-sim-all.jar /app/ecu-sim-all.jar
+COPY --from=binding LICENSE NOTICE /usr/share/doc/opensovd-ecu/
+ENTRYPOINT ["java", "-Djava.net.preferIPv4Stack=true", "-jar", "/app/ecu-sim-all.jar"]
