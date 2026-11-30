@@ -40,7 +40,8 @@ fail() { printf 'ERROR: %s\n' "$*" >&2; exit 1; }
 load_env() {
     [ -f "$ENV_FILE" ] || fail "$ENV_FILE not found. Copy .env.example to .env.local, fill it in, chmod 600."
     local mode
-    mode=$(stat -f %Lp "$ENV_FILE" 2>/dev/null || stat -c %a "$ENV_FILE")
+    # GNU stat first: on Linux "stat -f" means file-system status, not BSD format.
+    mode=$(stat -c %a "$ENV_FILE" 2>/dev/null || stat -f %Lp "$ENV_FILE")
     case "$mode" in 600|400) ;; *) fail "$ENV_FILE is readable by others (mode $mode). Run: chmod 600 $ENV_FILE" ;; esac
     local line key value n=0
     while IFS= read -r line || [ -n "$line" ]; do
@@ -140,7 +141,7 @@ if [ "$CHECK_ONLY" = 1 ]; then say "[ok] $ENV_FILE"; exit 0; fi
 mkdir -p "$RUN_DIR"
 cd "$ROOT"
 
-if ! docker info >/dev/null 2>&1; then
+if { [ "$WANT_V1" = 1 ] || [ "$WANT_CARLA" = 1 ]; } && ! docker info >/dev/null 2>&1; then
     say "[starting] Docker Desktop"
     open -a Docker
     wait_until 120 "Docker" docker info
