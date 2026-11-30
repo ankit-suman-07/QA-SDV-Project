@@ -152,11 +152,11 @@ if [ "$WANT_V1" = 1 ]; then
     /usr/libexec/java_home -v 21 >/dev/null 2>&1 || fail "Java 21 not found"
     export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 
-    ditto_stack up -d >/dev/null
+    ditto_stack up -d >/dev/null 2>&1
     wait_until 180 "Ditto (authenticated read)" ditto_ok
 
     ensure_edge_override
-    edge up -d --no-build mqtt kuksa-001 kuksa-002 provider-001 provider-002 >/dev/null
+    edge up -d --no-build mqtt kuksa-001 kuksa-002 provider-001 provider-002 >/dev/null 2>&1
     wait_until 60 "simulator vehicle-001" curl -sf --max-time 3 http://127.0.0.1:8091/health
     wait_until 60 "simulator vehicle-002" curl -sf --max-time 3 http://127.0.0.1:8092/health
 
@@ -164,7 +164,7 @@ if [ "$WANT_V1" = 1 ]; then
         SDV_MQTT_PORT=18883 SDV_MQTT_CLIENT_ID=qa-sdv-v1-twin-ingress \
         "$PYTHON" -B -m ditto.v1 run
     # Apps (re)connect to the brokers started above.
-    edge up -d --no-build app-001 app-002 >/dev/null && edge restart app-001 app-002 >/dev/null
+    edge up -d --no-build app-001 app-002 >/dev/null 2>&1 && edge restart app-001 app-002 >/dev/null 2>&1
     say "[ready] Velocitas apps"
 
     JAR="$ROOT/backend/target/backend-0.0.1-SNAPSHOT.jar"
