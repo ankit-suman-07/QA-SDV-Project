@@ -18,3 +18,24 @@ evidence boundary for each asset.
 | [v2-synthetic-unavailable.png](dashboard/v2-synthetic-unavailable.png) | Fleet unavailable state with synthetic inputs | [Run A](../evidence/v2/skill-evaluation/frontend-design/run-a-original/verification.md), corrected implementation `ca1cdb4` | V2 | Verified |
 | [v1-live-targeted-fault.png](demonstration/v1-live-targeted-fault.png) | Targeted vehicle-002 fault on merged main | [Original capture](../evidence/v1/merged-main-live-20261115T191503Z/trial-1-inject_scenario.png) | V1 | Verified |
 | [v1-live-targeted-clear.png](demonstration/v1-live-targeted-clear.png) | Recovery after clear on merged main | [Original capture](../evidence/v1/merged-main-live-20261115T191503Z/trial-1-clear_scenario.png) | V1 | Verified |
+| [mvp-observed-completion.png](performance/mvp-observed-completion.png) | Median and range of five fault and five clear timings to MQTT | [Raw timing CSV](../evidence/v1/mvp-timings-20261108T010116457743Z.csv) · [Boundary and revision limits](../evidence/v1/baseline.md#mvp-timing-results) | MVP | Verified |
+| [v1-observed-completion.png](performance/v1-observed-completion.png) | Median and range for live command completion by observation boundary | [Raw trial JSON](../evidence/v1/verification-20261115T024001Z/measurements.json) · [Prepared deployment at 2118300](../evidence/v1/verification-20261115T024001Z/README.md) | V1 | Verified |
+| [stage-evidence-comparison.png](performance/stage-evidence-comparison.png) | Compare fleet sizes, timing boundaries, and evidence gaps | [MVP baseline](../evidence/v1/baseline.md) · [V1 live trials](../evidence/v1/verification-20261115T024001Z/README.md) · [V2 measurement plan](../evidence/v2/ankit/measurements-comparison/README.md) | MVP–V2 | Illustrative |
+| [fleet-frontend-side-by-side.png](skills/fleet-frontend-side-by-side.png) | Original and customized Fleet designs with matched synthetic stale-state data | [Comparison and capture revisions](../docs/findings/v2-frontend-skill-comparison.md), Run A `ca1cdb4` and Run B `126999e` | V2 | Verified |
+| [workflow-evaluation.png](skills/workflow-evaluation.png) | Scores, checks and limits of the three paired skill studies | [Debugging study](../evidence/v2/task-1/skill-evaluation.md) · [Verification study](../evidence/v2/ankit/measurements-comparison/README.md#dated-verification-skill-comparison) · [Frontend study](../docs/findings/v2-frontend-skill-comparison.md) | V2 | Verified |
+| [testing-and-ci.png](verification/testing-and-ci.png) | Recorded regression, component and live verification boundaries | [Evidence summary](verification/README.md) | V1–V2 | Verified |
+| [verification/README.md](verification/README.md) | Test boundaries, revision provenance and CI records | [V1 merged-main evidence](../evidence/v1/merged-main-20261115/README.md) · [PR #77](https://github.com/ankit-suman-07/QA-SDV-Project/pull/77) · [V2 isolated runtime evidence](../evidence/v2/ankit/integration-environment/README.md) | V1–V2 | Verified |
+
+Verified applies to the cited observation boundary, including synthetic component
+checks where labeled. Timing charts use recorded samples and display seconds
+rounded to two decimals. The stages use different workloads and measurement
+boundaries. Keep the charts separate when interpreting latency.
+
+## Assets pending live verification
+
+- Joined V2 dashboard and demo captures with matched CARLA ground truth,
+  individual twins, fleet state, and correlated action outcomes.
+- V2 detection, propagation, and recovery charts with repeated trials,
+  observed update coverage, resource samples, and endurance results.
+- CARLA-backed Kanto restart and production uProtocol/OpenSOVD evidence slides.
+- Final release CI and any remaining owner skill evaluation visuals.
