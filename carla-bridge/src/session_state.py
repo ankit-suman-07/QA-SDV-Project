@@ -83,29 +83,33 @@ def ensure_fresh_state(state_dir):
 
 
 def claim_vehicle_sessions(state_dir, sessions, utc_origin):
-    """Claim each vehicle's authorized session in its own state file.
+    """Claim all three vehicles' authorized sessions in one atomic commit.
 
-    `sessions` is {vehicleId: {"sessionId", "sessionGeneration"}}. Every vehicle is
-    checked before any is claimed, so a used state directory refuses the run
-    without recording a partial claim. The runner holds world ownership, so no
-    other runner claims from this directory meanwhile.
+    `sessions` is {vehicleId: {"sessionId", "sessionGeneration"}}. The claims are
+    one record in `session-state-vehicles.json`, written to a temporary file,
+    fsynced and renamed into place under the state lock, so either all three are
+    committed or none is; a failed write removes its temporary file. An approved
+    generation-1 run needs a fresh directory, so any existing state is refused.
     """
-    paths = {vid: os.path.join(os.fspath(state_dir), f"session-state-{vid}.json")
-             for vid in sessions}
-    for vid, entry in sessions.items():
-        state = _read(paths[vid])
-        if state is None:
-            continue
-        previous, last_origin = state
-        if entry["sessionGeneration"] <= previous["sessionGeneration"]:
-            raise ValueError(f"{vid}: approved generation {entry['sessionGeneration']} does not "
-                             f"exceed persisted generation {previous['sessionGeneration']}; "
-                             "use a fresh runner state directory")
-        if entry["sessionId"] == previous.get("sessionId") or utc_origin <= last_origin:
-            raise ValueError(f"{vid}: session already used or UTC not later than the previous one")
-    for vid, entry in sessions.items():
-        claim_session(paths[vid], session_id=entry["sessionId"], utc_origin=utc_origin,
-                      generation=entry["sessionGeneration"])
+    state_dir = os.fspath(state_dir)
+    path = os.path.join(state_dir, "session-state-vehicles.json")
+    with open(f"{path}.lock", "a") as lock:
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        ensure_fresh_state(state_dir)
+        record = {vid: {"sessionGeneration": entry["sessionGeneration"],
+                        "sessionId": entry["sessionId"], "utcOrigin": _iso(utc_origin)}
+                  for vid, entry in sessions.items()}
+        temporary = f"{path}.tmp"
+        try:
+            with open(temporary, "w") as handle:
+                json.dump(record, handle)
+                handle.flush()
+                os.fsync(handle.fileno())
+            os.replace(temporary, path)
+        except BaseException:
+            if os.path.exists(temporary):
+                os.unlink(temporary)
+            raise
 
 
 class RunnerBusy(RuntimeError):

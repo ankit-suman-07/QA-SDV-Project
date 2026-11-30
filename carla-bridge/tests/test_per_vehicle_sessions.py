@@ -119,9 +119,9 @@ def test_observations_carry_their_vehicles_session():
 def test_each_vehicle_claims_its_own_generation_one_on_fresh_state(tmp_path):
     from session_state import claim_vehicle_sessions
     claim_vehicle_sessions(tmp_path, SESSIONS, T0)
+    state = json.loads((tmp_path / "session-state-vehicles.json").read_text())
     for vid, entry in SESSIONS.items():
-        state = json.loads((tmp_path / f"session-state-{vid}.json").read_text())
-        assert (state["sessionId"], state["sessionGeneration"]) == (entry["sessionId"], 1)
+        assert (state[vid]["sessionId"], state[vid]["sessionGeneration"]) == (entry["sessionId"], 1)
 
 
 def test_reusing_generation_one_on_used_state_is_refused_before_any_claim(tmp_path):
@@ -133,3 +133,21 @@ def test_reusing_generation_one_on_used_state_is_refused_before_any_claim(tmp_pa
     with pytest.raises(ValueError):
         claim_vehicle_sessions(tmp_path, fresh, T0)
     assert {p.name: p.read_text() for p in tmp_path.glob("session-state-*.json")} == before
+
+
+def test_a_write_failing_partway_commits_no_claim(tmp_path, monkeypatch):
+    import session_state
+    from session_state import claim_vehicle_sessions
+    real_dump, calls = session_state.json.dump, []
+
+    def dump_then_fail(obj, handle, **kwargs):
+        calls.append(1)
+        handle.write('{"vehicle-001": ')  # partial write, then the disk fails
+        raise OSError("disk full")
+
+    monkeypatch.setattr(session_state.json, "dump", dump_then_fail)
+    with pytest.raises(OSError):
+        claim_vehicle_sessions(tmp_path, SESSIONS, T0)
+    monkeypatch.setattr(session_state.json, "dump", real_dump)
+    assert sorted(p.name for p in tmp_path.iterdir() if not p.name.endswith(".lock")) == []
+    claim_vehicle_sessions(tmp_path, SESSIONS, T0)  # the run can still claim afterwards

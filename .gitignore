@@ -210,3 +210,4 @@ docker-compose.override.yml
 carla-bridge/runs/
 carla-bridge/state/
 carla-bridge/state.keep/
+carla-bridge/owners/

@@ -64,3 +64,28 @@ applying one session to all three vehicles.
   `test_replay_passes_the_original_per_vehicle_manifest`. A per-vehicle run replays
   end to end once #77's consumer is on main.
 - Full suite: 1093 passed, 2 skipped. Not re-run live.
+
+## Second review: ownership, freshness recheck, atomic claims (2026-11-29)
+
+- **Ownership independent of `RUNNER_STATE`:** owner files live in `OWNER_DIR`
+  (`carla-bridge/owners/`, mounted at `/owners`, fixed per host).
+  `test_ownership_does_not_depend_on_the_runner_state_directory`.
+- **Freshness rechecked after ownership:** the state directory is checked again
+  once the world is owned, before any CARLA change.
+  `test_freshness_is_rechecked_after_ownership_before_carla_changes` (state
+  appears while connecting; refused, world untouched, ownership released).
+- **Atomic claims:** the three claims are one record in
+  `session-state-vehicles.json`, written to a temporary file, fsynced and renamed
+  under the state lock; a failed write removes the temporary file.
+  `test_a_write_failing_partway_commits_no_claim` (partial write then `OSError`:
+  no state left, a later claim succeeds).
+- **Legacy summary fields:** a shared-session run's `summary.json` again carries
+  top-level `sessionId` and `sessionGeneration`, alongside `sessions`.
+  `test_summary_keeps_legacy_session_fields_for_a_shared_session`.
+- All six new or updated regressions failed before the change. Full suite: 1097
+  passed, 2 skipped.
+- **Live, Town10:** runner A (per-vehicle sessions, state `sA`) ran 20 s: 199
+  observations per vehicle, cleanup 6/6, one `session-state-vehicles.json`.
+  Runner B started 15 s later with a different state directory (`sB`) and the
+  other host alias: refused with `RunnerBusy`, exit 1, nothing written to `sB`.
+  `carla-bridge/owners/` was empty after both.

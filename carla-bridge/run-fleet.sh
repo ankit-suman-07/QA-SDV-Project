@@ -24,6 +24,8 @@ STATE="${RUNNER_STATE:-${BRIDGE}/state}"   # persisted session generation; git-i
 mkdir -p "${OUT}" "${STATE}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 STATE=$(CDPATH= cd -- "${STATE}" && pwd)
+OWNERS="${BRIDGE}/owners"   # world ownership; fixed per host, independent of RUNNER_STATE
+mkdir -p "${OWNERS}"
 SESSIONS_MOUNT=""
 SESSIONS_PATH=""
 if [ -n "${SESSIONS_FILE:-}" ]; then
@@ -57,6 +59,7 @@ docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} ${SESSIONS_MOUN
     --add-host host.docker.internal:host-gateway \
     -v "${OUT}:/out" \
     -v "${STATE}:/state" \
+    -v "${OWNERS}:/owners" \
     -v "${BRIDGE}/scenarios:/scenarios:ro" \
     -e CONTROL="${CONTROL:-0}" \
     -e BROKER_ENDPOINTS="${BROKER_ENDPOINTS:-}" \

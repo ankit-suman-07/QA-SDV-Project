@@ -50,15 +50,18 @@ Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):
 (per-frame reason codes) and `summary.json` (counts, lag, cleanup).
 
 Session state lives in `carla-bridge/state/session-state.json` (git-ignored).
-With `SESSIONS_FILE`, each vehicle claims its own session in
-`session-state-vehicle-00N.json`; all three are checked before any is written, so
-a used state directory refuses the run. Each manifest vehicle row carries its
+With `SESSIONS_FILE`, the three per-vehicle claims are one atomic commit to
+`session-state-vehicles.json` (temporary file, fsync, rename): all or none. A
+state directory holding any session state is refused before CARLA is contacted,
+and again after world ownership is taken, before any world change. World
+ownership lives in `carla-bridge/owners/` (fixed per host), not in `RUNNER_STATE`,
+so runners with different state directories still exclude each other. Each manifest vehicle row carries its
 `sessionId` and `sessionGeneration`; the top-level session is written only when
 all vehicles share one, so a consumer reading only the top level fails instead
 of applying one vehicle's session to all three.
 Claims are made under an exclusive lock, so concurrent runs never share a
 generation. Only one runner may use a CARLA world at a time. The runner creates
-`state/world-<episode>.owner` exclusively (O_EXCL), keyed on the episode ID the CARLA
+`owners/world-<episode>.owner` exclusively (O_EXCL), keyed on the episode ID the CARLA
 server reports, so two host names for one server compete for the same file. It is
 taken before any world change and released on every exit path, including startup
 and cleanup failures; `docker stop` (SIGTERM) also runs cleanup. A run killed with

@@ -260,6 +260,17 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     return wanted
 
 
+def session_summary(manifest):
+    """Per-vehicle sessions, plus the legacy top-level sessionId/sessionGeneration
+    when the run used one shared session (as earlier summaries did)."""
+    result = {"sessions": {vid: dict(zip(("sessionId", "sessionGeneration"),
+                                         session_of(manifest, vid))) for vid in VEHICLE_IDS}}
+    if "sessionId" in manifest:
+        result.update(sessionId=manifest["sessionId"],
+                      sessionGeneration=manifest["sessionGeneration"])
+    return result
+
+
 def _stop_on_sigterm(signum, frame):
     raise KeyboardInterrupt
 
@@ -294,8 +305,16 @@ def main(connect=lambda host, port: carla.Client(host, port)):
     world = client.get_world()
     # One runner per CARLA world, keyed on the episode the server reports (any host
     # alias reaches the same key), held for the whole run, before anything changes.
-    ownership = world_lock(os.path.dirname(state_path) or ".", world.id)
+    # Ownership lives in OWNER_DIR, fixed for the host, never in the selected
+    # RUNNER_STATE, so runners with different state directories still exclude
+    # each other.
+    owner_dir = env("OWNER_DIR", "/owners")
+    os.makedirs(owner_dir, exist_ok=True)
+    ownership = world_lock(owner_dir, world.id)
     try:
+        if sessions is not None:
+            # Recheck now that this runner owns the world, before CARLA changes.
+            ensure_fresh_state(os.path.dirname(state_path) or ".")
         run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
             timeline, control_base, state_path, approved_id, approved_generation, sessions)
     finally:
@@ -443,9 +462,7 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
             scenario_owned.extend(scenario_world.owned())
             for handle in list(files.values()) + [log, truth]:
                 handle.close()
-        summary.update({"sessions": {vid: dict(zip(("sessionId", "sessionGeneration"),
-                                                   session_of(manifest, vid)))
-                                     for vid in VEHICLE_IDS},
+        summary.update({**session_summary(manifest),
                         "counts": counts,
                         "maxWallLagSeconds": round(max_lag, 3)})
     finally:
