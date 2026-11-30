@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
+<title>V1 fleet read classes</title><desc>Class collaboration for API responses and fleet Thing materialization</desc>
+<rect width="1600" height="900" fill="white"/>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+<g font-family="Liberation Sans, sans-serif" fill="black">
+<text x="65" y="82" font-size="49" text-anchor="start" font-weight="bold">V1 fleet read classes</text>
+<text x="65" y="133" font-size="25" text-anchor="start" font-weight="normal">Class collaboration for API responses and fleet Thing materialization</text>
+<polyline points="295,341 295,492 590,492" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1305,341 1305,492 1010,492" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="590,525 295,525 295,650" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1440,341 1440,650" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<rect x="85" y="227" width="420" height="114" fill="white" stroke="black" stroke-width="3"/>
+<text x="295.0" y="275.0" font-size="26" text-anchor="middle" font-weight="bold">FleetController</text>
+<text x="295.0" y="309.0" font-size="26" text-anchor="middle" font-weight="normal">GET /api/v1/fleet</text>
+<rect x="1095" y="227" width="420" height="114" fill="white" stroke="black" stroke-width="3"/>
+<text x="1305.0" y="275.0" font-size="26" text-anchor="middle" font-weight="bold">FleetMaterializer</text>
+<text x="1305.0" y="309.0" font-size="26" text-anchor="middle" font-weight="normal">scheduled evaluation</text>
+<rect x="590" y="435" width="420" height="114" fill="white" stroke="black" stroke-width="3"/>
+<text x="800.0" y="483.0" font-size="26" text-anchor="middle" font-weight="bold">FleetService</text>
+<text x="800.0" y="517.0" font-size="26" text-anchor="middle" font-weight="normal">read and aggregate</text>
+<rect x="85" y="650" width="420" height="114" fill="white" stroke="black" stroke-width="3"/>
+<text x="295.0" y="698.0" font-size="26" text-anchor="middle" font-weight="bold">V1VehicleService</text>
+<text x="295.0" y="732.0" font-size="26" text-anchor="middle" font-weight="normal">read individual twin</text>
+<rect x="1095" y="650" width="420" height="114" fill="white" stroke="black" stroke-width="3"/>
+<text x="1305.0" y="698.0" font-size="26" text-anchor="middle" font-weight="bold">Ditto fleet Thing</text>
+<text x="1305.0" y="732.0" font-size="26" text-anchor="middle" font-weight="normal">summary properties</text>
+<line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
+<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Illustrative class view · Based on the implemented V1 path documented at f33e7cb.</text>
+<text x="65" y="869" font-size="23" text-anchor="start" font-weight="normal">Arrows show calls or writes. The fleet API reads individual twins through the service.</text>
+</g></svg>

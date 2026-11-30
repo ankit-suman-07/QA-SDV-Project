@@ -1,0 +1,54 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
+<title>Earlier architecture proposal</title><desc>Historical enhancement design for a multi-vehicle SDV platform</desc>
+<rect width="1600" height="900" fill="white"/>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+<g font-family="Liberation Sans, sans-serif" fill="black">
+<text x="65" y="82" font-size="49" text-anchor="start" font-weight="bold">Earlier architecture proposal</text>
+<text x="65" y="133" font-size="25" text-anchor="start" font-weight="normal">Historical enhancement design for a multi-vehicle SDV platform</text>
+<polyline points="395,272 445,272" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="775,272 825,272" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1155,272 1205,272" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1370,325 1370,450" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1205,502 1155,502" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="825,502 775,502" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1435,555 1435,580 675,580 675,555" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="445,502 395,502" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="230,555 230,660" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="610,555 610,590 300,590 300,660" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="395,688 445,688" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="445,727 395,727" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="230,750 230,778 990,778 990,750" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="990,660 990,625 1180,625 1180,380 990,380 990,325" fill="none" stroke="black" stroke-width="3" stroke-dasharray="11 8" marker-end="url(#tip)"/>
+<rect x="65" y="220" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="230.0" y="263.5" font-size="26" text-anchor="middle" font-weight="bold">Vehicle and sensor</text>
+<text x="230.0" y="297.5" font-size="26" text-anchor="middle" font-weight="normal">simulator</text>
+<rect x="445" y="220" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="610.0" y="263.5" font-size="26" text-anchor="middle" font-weight="bold">Eclipse KUKSA</text>
+<text x="610.0" y="297.5" font-size="26" text-anchor="middle" font-weight="normal">data broker</text>
+<rect x="825" y="220" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="990.0" y="263.5" font-size="26" text-anchor="middle" font-weight="bold">Velocitas app</text>
+<text x="990.0" y="297.5" font-size="26" text-anchor="middle" font-weight="normal">managed by Kanto</text>
+<rect x="1205" y="220" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="1370.0" y="263.5" font-size="26" text-anchor="middle" font-weight="bold">uProtocol-style</text>
+<text x="1370.0" y="297.5" font-size="26" text-anchor="middle" font-weight="normal">messaging</text>
+<rect x="65" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="230.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Fleet aggregator</text>
+<text x="230.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">and fleet twin</text>
+<rect x="445" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="610.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Individual</text>
+<text x="610.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">vehicle twins</text>
+<rect x="825" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="990.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">OpenSOVD-compatible</text>
+<text x="990.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">mapper</text>
+<rect x="1205" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="1370.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Telemetry and</text>
+<text x="1370.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">twin bridge</text>
+<rect x="65" y="660" width="330" height="90" fill="white" stroke="black" stroke-width="3"/>
+<text x="230.0" y="713.0" font-size="26" text-anchor="middle" font-weight="bold">Spring Boot API</text>
+<rect x="445" y="660" width="330" height="90" fill="white" stroke="black" stroke-width="3"/>
+<text x="610.0" y="713.0" font-size="26" text-anchor="middle" font-weight="bold">Fleet dashboard</text>
+<rect x="825" y="660" width="330" height="90" fill="white" stroke="black" stroke-width="3"/>
+<text x="990.0" y="713.0" font-size="26" text-anchor="middle" font-weight="bold">Diagnostic commands</text>
+<line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
+<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Historical proposal · docs/04-proposed-architecture.md · optional CANought path omitted</text>
+</g></svg>

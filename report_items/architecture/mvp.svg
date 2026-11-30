@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
+<title>MVP architecture</title><desc>Recorded single-vehicle demonstration path</desc>
+<rect width="1600" height="900" fill="white"/>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+<g font-family="Liberation Sans, sans-serif" fill="black">
+<text x="65" y="82" font-size="49" text-anchor="start" font-weight="bold">MVP architecture</text>
+<text x="65" y="133" font-size="25" text-anchor="start" font-weight="normal">Recorded single-vehicle demonstration path</text>
+<polyline points="395,352 445,352" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="775,352 825,352" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1155,352 1205,352" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="230,515 230,405" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1370,405 1370,515" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<rect x="65" y="300" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="230.0" y="343.5" font-size="26" text-anchor="middle" font-weight="bold">Python simulator</text>
+<text x="230.0" y="377.5" font-size="26" text-anchor="middle" font-weight="normal">vehicle-001</text>
+<rect x="445" y="300" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="610.0" y="343.5" font-size="26" text-anchor="middle" font-weight="bold">Eclipse KUKSA</text>
+<text x="610.0" y="377.5" font-size="26" text-anchor="middle" font-weight="normal">data broker</text>
+<rect x="825" y="300" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="990.0" y="343.5" font-size="26" text-anchor="middle" font-weight="bold">Velocitas</text>
+<text x="990.0" y="377.5" font-size="26" text-anchor="middle" font-weight="normal">health and braking</text>
+<rect x="1205" y="300" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="1370.0" y="343.5" font-size="26" text-anchor="middle" font-weight="bold">Mosquitto</text>
+<text x="1370.0" y="377.5" font-size="26" text-anchor="middle" font-weight="normal">autonomy status</text>
+<rect x="65" y="515" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="230.0" y="558.5" font-size="26" text-anchor="middle" font-weight="bold">Demo script</text>
+<text x="230.0" y="592.5" font-size="26" text-anchor="middle" font-weight="normal">inject and clear</text>
+<rect x="1205" y="515" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="1370.0" y="541.5" font-size="26" text-anchor="middle" font-weight="bold">Observed state</text>
+<text x="1370.0" y="575.5" font-size="26" text-anchor="middle" font-weight="normal">healthy → braking</text>
+<text x="1370.0" y="609.5" font-size="26" text-anchor="middle" font-weight="normal">→ healthy</text>
+<line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
+<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Verified boundary · Live single-vehicle rerun to MQTT · evidence/v1/baseline.md</text>
+<text x="65" y="869" font-size="23" text-anchor="start" font-weight="normal">Separate legacy twin and UI paths were outside this run.</text>
+</g></svg>

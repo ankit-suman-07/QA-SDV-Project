@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
+<title>V2 LiDAR recovery activity</title><desc>After a fault, the producer retains the fault during recovery</desc>
+<rect width="1600" height="900" fill="white"/>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+<g font-family="Liberation Sans, sans-serif" fill="black">
+<text x="65" y="82" font-size="49" text-anchor="start" font-weight="bold">V2 LiDAR recovery activity</text>
+<text x="65" y="133" font-size="25" text-anchor="start" font-weight="normal">After a fault, the producer retains the fault during recovery</text>
+<polyline points="800,294 800,375" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="510,420 260,420 260,570" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="800,469 800,570" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1090,420 1340,420 1340,570" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<rect x="510" y="200" width="580" height="94" fill="white" stroke="black" stroke-width="3"/>
+<text x="800.0" y="255.0" font-size="26" text-anchor="middle" font-weight="bold">Evaluate incoming observation</text>
+<rect x="510" y="375" width="580" height="94" fill="white" stroke="black" stroke-width="3"/>
+<text x="800.0" y="430.0" font-size="26" text-anchor="middle" font-weight="bold">Fresh, valid and above 10 m?</text>
+<rect x="65" y="570" width="390" height="120" fill="white" stroke="black" stroke-width="3"/>
+<text x="260.0" y="621.0" font-size="26" text-anchor="middle" font-weight="bold">Fault, invalid or gap</text>
+<text x="260.0" y="655.0" font-size="26" text-anchor="middle" font-weight="normal">Reset recovery window</text>
+<rect x="605" y="570" width="390" height="120" fill="white" stroke="black" stroke-width="3"/>
+<text x="800.0" y="621.0" font-size="26" text-anchor="middle" font-weight="bold">Under two seconds</text>
+<text x="800.0" y="655.0" font-size="26" text-anchor="middle" font-weight="normal">Retain fault; IN_PROGRESS</text>
+<rect x="1145" y="570" width="390" height="120" fill="white" stroke="black" stroke-width="3"/>
+<text x="1340.0" y="621.0" font-size="26" text-anchor="middle" font-weight="bold">Two continuous seconds</text>
+<text x="1340.0" y="655.0" font-size="26" text-anchor="middle" font-weight="normal">Clear fault; HEALTHY</text>
+<text x="275" y="530" font-size="22" text-anchor="start" font-weight="normal">No / continuity broken</text>
+<text x="815" y="530" font-size="22" text-anchor="start" font-weight="normal">Yes, window incomplete</text>
+<text x="1350" y="530" font-size="22" text-anchor="start" font-weight="normal">Complete</text>
+<line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
+<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Illustrative contract view · Duplicate, cached and late observations cannot advance recovery.</text>
+</g></svg>
