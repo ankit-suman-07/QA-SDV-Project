@@ -59,3 +59,46 @@ credentials and signing keys. Use the integration host as the trust boundary.
 CDA source pin is `c52b062c6e8d3dcfe4be05583f233ee5a2ec9d3f`. The pinned
 source and the MDD payloads retain their Apache-2.0 notices. The production
 binding awaits affected-owner review and joined CARLA acceptance.
+
+## Start the local service
+
+1. Verify the handoff ZIP with its sidecar, extract outside Git, and verify
+   the internal `SHA256SUMS.txt`. Obtain the official pinned CDA source
+   ZIP whose checksum is checked by `build.sh`.
+2. Build the two Linux/amd64 images and create a fresh external runtime.
+   Choose six consecutive free loopback ports. Keep the Spring port and
+   the adapter port outside that range.
+3. Start Spring with `SERVER_ADDRESS=127.0.0.1`. Start all three dedicated
+   Compose projects and wait for their CDA `/health/ready` endpoints to
+   return 204 before starting the project adapter. The first read can
+   encounter DoIP discovery and return a bounded provider error.
+
+```sh
+binding=integration/v2/opensovd
+sh "$binding/build.sh" "$UPSTREAM_CDA_ZIP"
+python "$binding/prepare_runtime.py" --handoff "$EXTRACTED_HANDOFF" \
+  --runtime "$SDV_SOVD_RUNTIME" --first-port 20100
+for vehicle in vehicle-001 vehicle-002 vehicle-003; do
+  docker compose -f "$binding/compose.yaml" \
+    --env-file "$SDV_SOVD_RUNTIME/$vehicle/compose.env" up -d --pull never
+done
+python "$binding/service.py" --runtime "$SDV_SOVD_RUNTIME" \
+  --spring-port "$SPRING_PORT" --port 20001 --deadline 2.0
+```
+
+Send a bearer from the matching private `<vehicleId>/read-token` file to the
+project adapter. Keep it out of command arguments and logs.
+
+```sh
+vehicle=vehicle-001
+printf 'header = "Authorization: Bearer %s"\n' \
+  "$(cat "$SDV_SOVD_RUNTIME/$vehicle/read-token")" |
+  curl --silent --show-error --max-time 3 --config - \
+    "http://127.0.0.1:20001/api/v2/opensovd/vehicles/$vehicle/faults"
+```
+
+Stop the adapter and use `down` with the same Compose file and each generated
+environment file to remove only the three owned diagnostic projects. The
+private runtime keeps the configuration for subsequent local runs. Use the
+[evidence runbook](../evidence/v2/ankit/opensovd-integration/README.md) for
+the isolated verification command and the joined acceptance steps.
