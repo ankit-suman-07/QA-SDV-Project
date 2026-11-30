@@ -1,0 +1,223 @@
+"""Road obstruction in ScenarioWorld: a fixed obstacle in the target's lane, approached,
+slowed for and stopped before; clear removes it and the car drives on. Fake CARLA."""
+
+import json
+import math
+import types
+
+import pytest
+
+import test_scenario_world as base  # installs the carla stub and fixtures
+import fleet_runner
+from approach import APPROACH_METERS, CRUISE_KMH
+
+
+class Loc:
+    def __init__(self, x=0.0, y=0.0, z=0.0):
+        self.x, self.y, self.z = x, y, z
+
+
+class Rot:
+    def __init__(self, pitch=0.0, yaw=0.0, roll=0.0):
+        self.pitch, self.yaw, self.roll = pitch, yaw, roll
+
+
+class Tf:
+    def __init__(self, location, rotation=None):
+        self.location, self.rotation = location, rotation or Rot()
+
+    def transform(self, local):  # local -> world for a yaw-only transform
+        h = math.radians(self.rotation.yaw)
+        return Loc(self.location.x + local.x * math.cos(h) - local.y * math.sin(h),
+                   self.location.y + local.x * math.sin(h) + local.y * math.cos(h))
+
+
+class Control:
+    def __init__(self, throttle=0.0, brake=0.0, steer=0.0):
+        self.throttle, self.brake = throttle, brake
+
+
+FAKE = types.SimpleNamespace(Location=Loc, Rotation=Rot, Transform=Tf, VehicleControl=Control)
+
+
+class Car:
+    def __init__(self, actor_id, x):
+        self.id, self.type_id, self.bounding_box = actor_id, "vehicle", None
+        self.tf, self.speed = Tf(Loc(x, 0.0)), 8.0
+        self.autopilot, self.controls, self.destroyed = True, [], False
+
+    def get_location(self):
+        return self.tf.location
+
+    def get_transform(self):
+        return self.tf
+
+    def get_velocity(self):
+        return Loc(self.speed, 0.0)
+
+    def set_autopilot(self, on, port=None):
+        self.autopilot = on
+
+    def apply_control(self, control):
+        self.controls.append(control)
+
+
+class Prop:
+    def __init__(self, actor_id, tf):
+        self.id, self.tf, self.destroyed, self.type_id = actor_id, tf, False, "static.prop"
+        self.bounding_box = types.SimpleNamespace(location=Loc(), extent=Loc(1.19, 1.44, 1.78))
+
+    def get_transform(self):
+        return self.tf
+
+    def destroy(self):
+        self.destroyed = True
+        return True
+
+
+class Waypoint:
+    bend_at = None  # metres from the car where the lane turns 90 degrees
+
+    def __init__(self, x, origin=None):
+        self.origin = x if origin is None else origin
+        bent = self.bend_at is not None and x - self.origin > self.bend_at
+        self.transform = Tf(Loc(x, 0.0), Rot(yaw=90.0 if bent else 0.0))
+
+    def next(self, d):
+        return [Waypoint(self.transform.location.x + d, self.origin)]
+
+
+class World:
+    def __init__(self, lane=True):
+        self.spawned, self.lane = [], lane
+
+    def get_map(self):
+        return types.SimpleNamespace(
+            get_waypoint=lambda loc: Waypoint(loc.x) if self.lane else None)
+
+    def spawn_actor(self, blueprint, tf, attach_to=None):
+        prop = Prop(200 + len(self.spawned), tf)
+        self.spawned.append((prop, attach_to))
+        return prop
+
+
+class Traffic:
+    def __init__(self):
+        self.speeds, self.paths = {}, {}
+
+    def get_port(self):
+        return 8000
+
+    def set_desired_speed(self, actor, kmh):
+        self.speeds[actor.id] = kmh
+
+    def set_path(self, actor, path):
+        self.paths[actor.id] = [round(p.x, 1) for p in path]
+
+
+@pytest.fixture
+def sw(monkeypatch):
+    monkeypatch.setattr(fleet_runner, "carla", FAKE)
+    cars = [(f"vehicle-00{n}", Car(n, 100.0 * n), types.SimpleNamespace(id=n + 3), None)
+            for n in (1, 2, 3)]
+    traffic = Traffic()
+    world = fleet_runner.ScenarioWorld(World(), base.Blueprints(), base.MANIFEST, cars,
+                                       {v: {"x": 2.4} for v, *_ in cars}, lambda: traffic)
+    world.tm = traffic
+    world.car = dict((v, a) for v, a, _, _ in cars)
+    return world
+
+
+def event(raw):
+    return json.loads(raw)
+
+
+def test_inject_places_a_fixed_obstacle_in_the_lane_ahead(sw):
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    truth = event(raw)
+    prop, parent = sw.world.spawned[0]
+    assert ok and truth["event"] == "INJECTED" and parent is None          # not attached
+    assert prop.tf.location.x == 200.0 + APPROACH_METERS
+    # sensor at 202.4, obstacle centre 230, near face 1.19 m closer
+    assert truth["expected"]["distanceMeters"] == pytest.approx(230 - 1.19 - 202.4)
+    assert sw.active("vehicle-002") and sw.car["vehicle-002"].autopilot
+    assert sw.tm.speeds[2] == CRUISE_KMH and sw.tm.paths[2] == [205.0, 210.0, 215.0, 220.0, 225.0]
+
+
+def test_the_runner_takes_over_slows_then_brakes_and_stops(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    car = sw.car["vehicle-002"]
+    assert sw.control("vehicle-002", 25.0, 2, 10.1) == [] and car.autopilot   # still cruising
+    lines = sw.control("vehicle-002", 12.0, 3, 10.2)                          # 8 m/s too fast
+    assert [event(l)["event"] for l in lines] == ["TAKEOVER"] and not car.autopilot
+    assert car.controls[-1].throttle == 0.0 and 0 < car.controls[-1].brake < 1
+    car.tf.location.x = 222.0
+    lines = sw.control("vehicle-002", 3.8, 4, 10.3)
+    assert [event(l)["event"] for l in lines] == ["BRAKING"] and car.controls[-1].brake == 1.0
+    car.speed = 0.0
+    stop = event(sw.control("vehicle-002", 3.6, 5, 10.4)[0])
+    assert stop["event"] == "STOPPED" and stop["expected"]["measuredMeters"] == 3.6
+    assert stop["expected"]["distanceMeters"] == pytest.approx(230 - 1.19 - 224.4)
+    assert sw.control("vehicle-002", 3.6, 6, 10.5) == []                      # reported once
+
+
+def test_injection_records_vehicle_and_obstacle_pose(sw):
+    raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)[1]
+    expected = event(raw)["expected"]
+    assert expected["vehicle"] == {"x": 200.0, "y": 0.0, "yaw": 0.0}
+    assert expected["obstacle"] == {"x": 230.0, "y": 0.0, "yaw": 0.0}
+
+
+def test_clear_removes_the_obstacle_and_the_car_drives_on(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    sw.control("vehicle-002", 3.0, 2, 10.1)
+    assert not sw.car["vehicle-002"].autopilot
+    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("c", "t"), 3, 10.2)
+    car = sw.car["vehicle-002"]
+    assert ok and event(raw)["event"] == "CLEARED" and sw.world.spawned[0][0].destroyed
+    assert not sw.active("vehicle-002") and car.autopilot and car.controls[-1].brake == 0.0
+    assert sw.tm.speeds[2] == CRUISE_KMH and sw.owned() == []
+    assert sw.control("vehicle-002", 3.0, 4, 10.3) == []                    # no longer steered
+
+
+def test_only_the_target_car_is_steered(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    assert sw.control("vehicle-001", 3.0, 2, 10.1) == []
+    assert sw.car["vehicle-001"].controls == [] and 1 not in sw.tm.speeds
+
+
+def test_repeat_inject_and_clear_without_obstacle_are_noops(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    assert event(sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)[1])["event"] == "NOOP"
+    assert event(sw.apply("vehicle-003", "CLEAR_SCENARIO", "ACTION", ("c", "t"), 2, 10.1)[1])["event"] == "NOOP"
+    assert len(sw.world.spawned) == 1
+
+
+def test_no_lane_ahead_fails_without_spawning(sw):
+    sw.world.lane = False
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    assert not ok and event(raw)["event"] == "FAILED" and sw.world.spawned == []
+
+
+def test_obstacle_goes_where_the_lane_stops_being_straight(sw, monkeypatch):
+    monkeypatch.setattr(Waypoint, "bend_at", 18.0)
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    assert ok and event(raw)["expected"]["placedAheadMeters"] == 18.0
+    assert sw.world.spawned[0][0].tf.location.x == 218.0
+    assert sw.tm.paths[2] == [205.0, 210.0, 215.0]
+
+
+def test_too_little_straight_lane_fails_without_spawning(sw, monkeypatch):
+    monkeypatch.setattr(Waypoint, "bend_at", 8.0)
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    assert not ok and event(raw)["event"] == "FAILED" and sw.world.spawned == []
+
+
+def test_injection_distance_uses_the_placed_location_not_the_unticked_actor(sw):
+    def spawn_at_origin(blueprint, tf, attach_to=None):  # CARLA before the next tick
+        prop = Prop(300, Tf(Loc(0.0, 0.0)))
+        sw.world.spawned.append((prop, attach_to))
+        return prop
+    sw.world.spawn_actor = spawn_at_origin
+    raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)[1]
+    assert event(raw)["expected"]["distanceMeters"] == pytest.approx(230 - 1.19 - 202.4)

@@ -150,3 +150,49 @@ front hit, so the ladder is now **30 → 20 → 8 → 3 m** (V1 starts at 35 m; 
 rung is now a real detection, and the C4 health sequence is unchanged). Live, Town10,
 inject only, 30 s: 30.003 → median 30.16 m, 20.003 → 20.07 m, 8.003 → 8.07 m,
 3.003 → 3.05 m (110 frames). At 30 m, 11 of 50 frames still read no front hit (50 m), so detection at the far rung is partial; 20, 8 and 3 m were detected on every frame after the move.
+
+## Road obstruction: approach, slow down and stop (2026-11-30)
+
+Supersedes the attached ladder above. Requested behaviour: the obstacle stands on the
+road some metres ahead and the car slows as it approaches, as V1 showed. Ankit's
+scenario requirements: an obstacle within the front LiDAR range, the actual measured
+distance published, only the selected vehicle affected, clear restores normal input,
+health decided by Velocitas (C4).
+
+- **Inject:** a `static.prop.trafficwarning` is placed on the target's own lane, on the
+  straight part ahead (up to 30 m, at least 12 m so the approach crosses WARNING), not
+  attached to the car. The car drives toward it (Traffic Manager path along the lane,
+  30 km/h). Ground truth `INJECTED` records the placement distance, obstacle and vehicle
+  pose, and the geometric sensor-to-face distance.
+- **Approach:** below 20 m measured, the runner drives the car itself (`approach.py`):
+  throttle/brake along a stopping curve (3 m/s²) to a stop at 4 m, inside V1's ≤ 5 m
+  braking band. It uses only the car's own LiDAR reading and speed; health is still
+  Velocitas's. Ground truth `TAKEOVER`, `BRAKING`, `STOPPED` with geometric and measured
+  distance and speed.
+- **Clear:** the obstacle is removed, brake released, autopilot resumes; `CLEARED`.
+- **Fleet spawn points** are now `1,88,105` (each ≥ 45 m of straight lane ahead, ≥ 142 m
+  apart). With `1,2,3` the obstacle landed around a corner and the moving car came into
+  vehicle-003's view (28.6 m reading). Earlier evidence used `1,2,3`.
+- **Tests:** `test_approach.py` (stopping curve, braking, straight-lane reach) and
+  `test_obstruction_road.py` (placement in lane and not attached, takeover/brake/stop,
+  clear and resume, only the target steered, no-ops, lane bend, too little straight lane,
+  placement distance before the next tick). Full suite: 1125 passed, 2 skipped.
+- **Live, Town10, synthetic per-vehicle sessions, cars parked until inject:**
+
+  | | Result |
+  |---|---|
+  | Placement | 30 m ahead; geometric 26.40 m to the near face |
+  | Takeover | measured 19.11 m at 8.63 m/s |
+  | Bands | WARNING 12 readings, CRITICAL 158 |
+  | Stop | geometric 4.00 m, measured 3.99 m, 0 m/s |
+  | Clear | readings back to 50 m; car resumes |
+  | Isolation | vehicle-001 and vehicle-003: no reading ≤ 5 m |
+  | Publisher (with #77) | 499/499 each |
+
+  Two runs gave the same takeover, braking and stop values.
+- **Earlier attempts, kept as found:** spawn point 2 put the obstacle around a bend
+  (negative geometric distance, vehicle-003 saw vehicle-002); spawn point 2 then had only
+  7 m of straight lane and the inject was refused (HTTP 500), which led to the new
+  spawn points. Braking from 3.8 m without a stopping curve stopped at 0.77 m.
+- **Not in scope / to confirm with Ankit:** the braking is new CARLA behaviour mirroring
+  V1's simulator; no warning/braking VSS signals are published from CARLA.

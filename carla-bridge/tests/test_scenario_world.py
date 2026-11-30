@@ -68,27 +68,7 @@ def scenario_world():
     return ScenarioWorld(World(), Blueprints(), MANIFEST, vehicles, mounts)
 
 
-def test_inject_spawns_prop_on_target_and_records_expected_distance():
-    sw = scenario_world()
-    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a-1", "t-1"), 501, 15.0)
-    truth = json.loads(raw)
-    assert ok and sw.world.spawned[0][1].id == 2
-    assert (truth["event"], truth["vehicleId"], truth["propActorId"], truth["actionId"],
-            truth["frame"], truth["expected"]) == (
-        "INJECTED", "vehicle-002", 101, "a-1", 501,
-        {"distanceMeters": 30.0, "sensorAvailable": True, "rung": 0})  # first ladder rung
-
-
-def test_clear_destroys_only_that_prop_and_second_clear_is_noop():
-    sw = scenario_world()
-    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.1)
-    sw.apply("vehicle-003", "INJECT_OBSTRUCTION", "TIMELINE", (None, None), 1, 10.1)
-    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.2)
-    assert ok and json.loads(raw)["event"] == "CLEAR_REQUESTED"
-    assert [json.loads(l)["event"] for _, l in sw.advance(3, 15.2)] == ["CLEARED", "RUNG"]
-    live = [(a.id, parent.id) for a, parent in sw.world.spawned if not a.destroyed]
-    assert len(live) == 1 and live[0][1] == 3 and sw.active("vehicle-003")  # only 003's prop left
-    assert json.loads(sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("c", "t"), 3, 10.3)[1])["event"] == "NOOP"
+# Obstruction inject/clear: see test_obstruction_road.py.
 
 
 def test_clear_obstruction_leaves_dropout_and_degradation_alone():

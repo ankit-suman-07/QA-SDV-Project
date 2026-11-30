@@ -68,7 +68,7 @@ docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} ${SESSIONS_MOUN
     -e CARLA_HOST="${CARLA_HOST:-host.docker.internal}" \
     -e CARLA_PORT="${CARLA_PORT:-2000}" \
     -e DURATION_SECONDS="${DURATION_SECONDS:-30}" \
-    -e SPAWN_POINTS="${SPAWN_POINTS:-1,2,3}" \
+    -e SPAWN_POINTS="${SPAWN_POINTS:-1,88,105}" \
     -e DRIVE="${DRIVE:-0}" \
     -e SEED="${SEED:-7}" \
     -e SESSION_ID="${SESSION_ID:-}" \

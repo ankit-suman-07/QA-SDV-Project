@@ -35,7 +35,7 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 |---|---|---|
 | `DURATION_SECONDS` | 30 | simulated seconds to record |
 | `DRIVE` | 0 | 1 = Traffic Manager autopilot, 0 = parked |
-| `SPAWN_POINTS` | 1,2,3 | map spawn-point indices for vehicle-001..003 |
+| `SPAWN_POINTS` | 1,88,105 | map spawn-point indices for vehicle-001..003; the defaults each have >= 45 m of straight lane ahead (room for the road obstruction) and are >= 142 m apart (no vehicle in another's LiDAR region). Runs before 2026-11-30 used 1,2,3 |
 | `SEED` | 7 | Traffic Manager seed |
 | `EXPECT_MAP` | Town10HD_Opt | refuses to run on another map |
 | `BROKER_ENDPOINTS` | unset (`kuksa-00N:55555`) | KUKSA `host:port` for vehicle-001,002,003, written into the manifest for the publisher, e.g. `127.0.0.1:55556,127.0.0.1:55557,127.0.0.1:55558` (acceptance runbook ports) |
