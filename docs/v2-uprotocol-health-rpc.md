@@ -55,10 +55,18 @@ Use the existing [isolated TLS MQTT setup](../integration/v2/README.md).
 When creating a fresh external runtime, set
 `SDV_ENABLE_NATIVE_DIAGNOSTICS=1` for `integration/v2/setup-secrets.sh`.
 This creates the six dedicated broker secrets alongside the existing
-principals. For an existing runtime, add the six users with Mosquitto's
-interactive password tool and reload the broker with the current ACL. Store
-each password in the matching mode-0600 file under `$V2_RUNTIME/secrets`.
-Keep the existing users and broker state.
+principals. For an existing runtime, run this for each of the six principals
+in the addressing table. Enter the password at the prompt and put the same
+value in the matching mode-0600 file under `$V2_RUNTIME/secrets`.
+
+```sh
+docker run --rm -it --network none --user "$(id -u):$(id -g)" \
+  -v "$V2_RUNTIME/mqtt:/runtime" --entrypoint mosquitto_passwd \
+  eclipse-mosquitto:2.0.23 /runtime/passwords diag-client-001
+```
+
+Reload the existing dedicated broker using the updated ACL and password
+file. Use the existing Compose project so its broker state is retained.
 
 Use the broker's exact self-signed leaf certificate, `$V2_RUNTIME/mqtt/server.crt`,
 as the trust store. The pinned transport enables certificate trust checking
