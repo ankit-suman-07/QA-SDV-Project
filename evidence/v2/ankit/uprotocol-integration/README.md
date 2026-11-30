@@ -32,9 +32,64 @@ starts once the native inputs and decisions listed in the handoff are available.
 
 ## Acceptance still pending
 
-Provide the approved archive and agree production addresses, protobuf field and
+At the original checkpoint, obtain the approved archive and agree production addresses, protobuf field and
 outcome mappings, and the authenticated backend and MQTT routes. Then verify a
 real successful selected-vehicle health RPC for all three identities, unknown
 and denied targets, correlation mismatch, and bounded deadlines with backend
 and listener failures. Repeat with authoritative V2 data and record the joined
 boundary. OpenSOVD remains separate.
+
+
+## November 30 handoff verification
+
+The branch resumed at `235a330545702c7016a7655c59b548c997d5c4d1`.
+Production Java and telemetry files are unchanged from the baseline above.
+
+The original `Bayan-Phase-V2-Native-Diagnostics-Handoff-2026-11-30.zip` and
+its sidecar remain in the supplied handoff directory. The ZIP SHA-256 is
+`6a809ab2be5e15fc7e877df86ec6969ad16819c2046b09eb9199bdfe3d91527d`.
+Checks performed on Fedora x86-64:
+
+```sh
+archive_dir="$HOME/Desktop/SDV/native-diagnostics-handoff"
+archive=Bayan-Phase-V2-Native-Diagnostics-Handoff-2026-11-30.zip
+(cd "$archive_dir" && sha256sum -c "$archive.sha256")
+handoff=$(mktemp -d /tmp/sdv-native-handoff.XXXXXX)
+unzip -q "$archive_dir/$archive" -d "$handoff"
+(cd "$handoff" && sha256sum -c SHA256SUMS.txt)
+```
+
+Both checksum commands exited 0. The internal manifest verified all 52
+entries. Its source manifest identifies the original fixture as
+`uprotocol-native-rpc-2026-11-17`. The supplied Rust source SHA-256 is
+`6df5895da0be938b0250f7be5b2a5eceaacae8037cfddbd1a3108fbdcecee085`.
+The original probe uses up-rust 0.9.0, up-transport-mqtt5 0.4.0, Tokio
+1.45.1, async-trait 0.1.89, protobuf 3.7.2 and Mosquitto 2.0.23.
+Its Dockerfile uses Rust 1.94.0-bookworm and the archived verification
+reported rustc 1.94.1 on Linux AArch64.
+
+The handoff README requests confirmation before broader distribution and
+supplies no standalone license for the Rust probe. The archived payload
+remains outside Git. The repository MIT license does not establish permission
+for the separately supplied source. Obtain Bayan's redistribution terms
+covering the probe and derivatives before pushing the adapted implementation.
+
+The four focused Spring tests above were rerun. The first invocation exited 1
+because the sandbox denied the HTTP substitute socket bind. The same command
+with local socket access exited 0 with four tests, zero failures, errors or
+skips. This verifies existing backend behavior against the HTTP substitute.
+
+Docker listed Mosquitto 2.0.23 locally and no Rust image. Neither cargo nor
+rustc was on PATH. The following registry inspection exited 1 with manifest
+verification failed:
+
+```sh
+timeout 20 docker manifest inspect rust:1.94.0-bookworm@sha256:6ae102bdbf528294bc79ad6e1fae682f6f7c2a6e6621506ba959f9685b308a55
+```
+
+A native component rerun remains pending a verified x86-64 builder and
+implementation. The archived healthy, fault and timeout measurements are
+historical. Per-target TLS ACLs, native envelope correlation, controlled
+backend cases and joined CARLA acceptance remain unverified. Affected-owner
+review is pending. The repository verification-before-completion skill
+guided this record of checks and limits.
