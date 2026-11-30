@@ -89,3 +89,24 @@ applying one session to all three vehicles.
   Runner B started 15 s later with a different state directory (`sB`) and the
   other host alias: refused with `RunnerBusy`, exit 1, nothing written to `sB`.
   `carla-bridge/owners/` was empty after both.
+
+## Third review: host-level ownership across checkouts (2026-11-30)
+
+World ownership was in `carla-bridge/owners/` inside the checkout, so two clones or
+worktrees on one machine each had their own directory. `run-fleet.sh` now uses one
+per-user directory outside every checkout: `~/Library/Application Support/qa-sdv-carla/owners`
+on macOS, `${XDG_STATE_HOME:-~/.local/state}/qa-sdv-carla/owners` elsewhere,
+`CARLA_OWNER_DIR` to override.
+
+- `test_owner_dir.py`: two copies of `run-fleet.sh` in different checkouts resolve the
+  same directory outside both; the override is honoured. Failed before the change.
+  Full suite: 1099 passed, 2 skipped.
+- Live, Town10, at `1d5b559`: checkout A (this repo) started a run and held
+  `world-15208796148622428407.owner`. Checkout B (a separate git worktree of the same
+  commit), using the other host alias `192.168.65.254` so the per-alias container-name
+  guard does not apply, was refused: `RunnerBusy: another fleet runner owns CARLA world
+  15208796148622428407`, exit 1. A finished (cleanup 6/6); the owner directory was empty
+  afterwards.
+- A first attempt used a worktree of the previous commit (still the in-checkout
+  directory): B then passed the owner check and was stopped only by the fleet-actor guard.
+  That confirmed the original finding; the repeat above is at the fixed commit.
