@@ -210,3 +210,6 @@ docker-compose.override.yml
 carla-bridge/runs/
 carla-bridge/state/
 carla-bridge/state.keep/
+
+# Local run scripts (pids, logs, CARLA state)
+.local-run/
