@@ -4,22 +4,20 @@ import argparse
 import base64
 import json
 import os
+import sys
 from pathlib import Path
 from urllib.error import HTTPError
 from urllib.request import (HTTPRedirectHandler, ProxyHandler, Request, build_opener)
 
-VEHICLES = tuple(f"vehicle-{i:03}" for i in range(1, 4))
+# Keep the documented direct-script invocation usable from any working directory.
+if __package__ in (None, "") and __name__ == "__main__":
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from scripts.v2_dev.contract import VEHICLES
+from scripts.v2_dev.observation_mapping import load_manifest, manifest_sessions
+
 WRITER = "c5-ditto"
 READER = "c5-backend"
-
-
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"Duplicate JSON key: {key}")
-        result[key] = value
-    return result
 
 
 def validate_sessions(sessions):
@@ -40,14 +38,12 @@ def validate_sessions(sessions):
 
 
 def sessions_from_carla(manifest):
-    if manifest.get("provenance") != "CARLA":
+    if not isinstance(manifest, dict) or manifest.get("provenance") != "CARLA":
         raise ValueError("Expected a live CARLA manifest")
-    rows = manifest["vehicles"]
-    sessions = {row["vehicleId"]: {key: manifest[key] for key in (
-        "sessionId", "sessionGeneration")} for row in rows}
-    if len(rows) != len(sessions):
-        raise ValueError("Duplicate vehicle in CARLA manifest")
-    return validate_sessions(sessions)
+    return validate_sessions({
+        vehicle: {"sessionId": session_id, "sessionGeneration": generation}
+        for vehicle, (generation, session_id) in manifest_sessions(manifest).items()
+    })
 
 
 class NoRedirect(HTTPRedirectHandler):
@@ -132,7 +128,7 @@ def main():
     if args.command == "manifest":
         if not args.approval_reference.strip():
             parser.error("Supply a recorded run approval")
-        source = json.loads(args.carla_manifest.read_text(), object_pairs_hook=unique_object)
+        source = load_manifest(args.carla_manifest)
         sessions = sessions_from_carla(source)
         with args.destination.open("x", encoding="utf-8") as output:
             json.dump(sessions, output, indent=2, ensure_ascii=False)
