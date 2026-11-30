@@ -14,18 +14,10 @@ if __package__ in (None, "") and __name__ == "__main__":
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from scripts.v2_dev.contract import VEHICLES
-from scripts.v2_dev.observation_mapping import manifest_sessions
+from scripts.v2_dev.observation_mapping import load_manifest, manifest_sessions
+
 WRITER = "c5-ditto"
 READER = "c5-backend"
-
-
-def unique_object(pairs):
-    result = {}
-    for key, value in pairs:
-        if key in result:
-            raise ValueError(f"Duplicate JSON key: {key}")
-        result[key] = value
-    return result
 
 
 def validate_sessions(sessions):
@@ -136,7 +128,7 @@ def main():
     if args.command == "manifest":
         if not args.approval_reference.strip():
             parser.error("Supply a recorded run approval")
-        source = json.loads(args.carla_manifest.read_text(), object_pairs_hook=unique_object)
+        source = load_manifest(args.carla_manifest)
         sessions = sessions_from_carla(source)
         with args.destination.open("x", encoding="utf-8") as output:
             json.dump(sessions, output, indent=2, ensure_ascii=False)

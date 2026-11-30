@@ -62,9 +62,9 @@ access and keep materialization outside this initial check.
 
 ## Launch the roles
 
-1. Ankit records the initial C5 run approval and assigns one distinct generation-1
-   session ID to each vehicle. Save the approved bare vehicle-keyed map as
-   `$V2_RUNTIME/sessions.json`, using the shape in the
+1. Before CARLA launch, Ankit records approval with Bayan and Emmanuel for one
+   distinct, unused generation-1 session ID per vehicle. Save the approved bare
+   vehicle-keyed map as `$V2_RUNTIME/sessions.json`, using the shape in the
    [synthetic fixture](../../tests/fixtures/v2/integration/synthetic-sessions.json).
    The intended run requires the merged per-vehicle CARLA runner and consumer
    support. Transfer the approved sessions file and approval reference to Emmanuel
@@ -84,9 +84,9 @@ access and keep materialization outside this initial check.
      CONTROL=1 DURATION_SECONDS=0 sh carla-bridge/run-fleet.sh "$CARLA_RUN"
    ```
 
-   Ankit checks the emitted identity against the preapproved file before
-   starting downstream clients. Generate a separate comparison file with the
-   existing #73 command:
+   Ankit verifies all three emitted session IDs and generations against the
+   approved file before starting publication. Generate a separate comparison
+   file with the existing #73 command:
 
    ```sh
    python integration/v2/prepare.py manifest "$CARLA_MANIFEST" \

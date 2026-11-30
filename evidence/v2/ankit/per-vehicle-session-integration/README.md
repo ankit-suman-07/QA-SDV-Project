@@ -22,3 +22,21 @@ manifest top level while retaining all three distinct rows. Once consumers
 support the per-vehicle format, pass the original manifest to the publisher
 when replaying that evidence. The consumer rejects conflicting top-level and
 row sessions.
+
+## PR #77 review follow-up
+
+The regression against `c22839a7` reproduced publisher acceptance of duplicate
+manifest keys. Both CLI entry points now reject duplicate `sessionId`,
+`vehicleId`, and `vehicles` keys and conflicting shared and row identities
+before creating a launcher manifest or publisher state. The runbooks require
+approval before CARLA launch and comparison of the emitted manifest before
+publication. Focused offline tests covered legacy shared sessions as well.
+
+Run from the repository root with Python 3.12:
+
+```sh
+python -m pytest -q -p no:cacheprovider tests/test_v2_integration_environment.py tests/test_v2_observation_mapping.py tests/test_v2_observation_publisher.py carla-bridge/tests/test_run_manifest.py
+git diff --check
+```
+
+48 tests and 39 subtests passed. Both commands exited 0.
