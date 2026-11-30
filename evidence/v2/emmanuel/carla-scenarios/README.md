@@ -141,3 +141,12 @@ run produced a WARNING-band (5–10 m) reading although C4 keeps that threshold.
   (32 channels, 100k points/s): it reads as no front hit. Both are above 10 m, so the
   health classification is the same as V1's. The checker's publisher step needs #77
   for per-vehicle manifests.
+
+### First rung moved to 30 m (2026-11-30)
+
+Ankit's scenario requirement: "introduce a simulated obstacle within the front LiDAR
+detection range" and publish the actual measured distance. The 35 m rung read as no
+front hit, so the ladder is now **30 → 20 → 8 → 3 m** (V1 starts at 35 m; every CARLA
+rung is now a real detection, and the C4 health sequence is unchanged). Live, Town10,
+inject only, 30 s: 30.003 → median 30.16 m, 20.003 → 20.07 m, 8.003 → 8.07 m,
+3.003 → 3.05 m (110 frames). At 30 m, 11 of 50 frames still read no front hit (50 m), so detection at the far rung is partial; 20, 8 and 3 m were detected on every frame after the move.

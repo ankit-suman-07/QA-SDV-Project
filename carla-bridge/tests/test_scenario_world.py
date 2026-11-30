@@ -76,7 +76,7 @@ def test_inject_spawns_prop_on_target_and_records_expected_distance():
     assert (truth["event"], truth["vehicleId"], truth["propActorId"], truth["actionId"],
             truth["frame"], truth["expected"]) == (
         "INJECTED", "vehicle-002", 101, "a-1", 501,
-        {"distanceMeters": 35.0, "sensorAvailable": True, "rung": 0})  # first ladder rung
+        {"distanceMeters": 30.0, "sensorAvailable": True, "rung": 0})  # first ladder rung
 
 
 def test_clear_destroys_only_that_prop_and_second_clear_is_noop():

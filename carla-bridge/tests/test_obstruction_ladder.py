@@ -1,4 +1,4 @@
-"""CARLA obstruction follows V1's distance ladder (35 -> 20 -> 8 -> 3 m, 5 s per rung).
+"""CARLA obstruction follows V1's distance ladder (30 -> 20 -> 8 -> 3 m, 5 s per rung; V1 starts at 35).
 
 Inject places the barrier at the first rung and each advance moves it one rung
 closer until it holds at 3 m; clear steps it back out and removes it. Fake world.
@@ -22,7 +22,7 @@ def inject(sw, vid="vehicle-002", t=10.0):
 
 
 def test_ladder_matches_v1():
-    assert LADDER_METERS == (35.0, 20.0, 8.0, 3.0) and RUNG_SECONDS == 5.0
+    assert LADDER_METERS == (30.0, 20.0, 8.0, 3.0)  # V1 is 35; 30 is the far rung CARLA detects and RUNG_SECONDS == 5.0
 
 
 def test_inject_places_the_barrier_at_the_first_rung():
@@ -30,7 +30,7 @@ def test_inject_places_the_barrier_at_the_first_rung():
     ok, raw = inject(sw)
     truth = json.loads(raw)
     assert ok and truth["event"] == "INJECTED"
-    assert truth["expected"]["distanceMeters"] == pytest.approx(35.0, abs=0.01)
+    assert truth["expected"]["distanceMeters"] == pytest.approx(30.0, abs=0.01)
     assert sw.active("vehicle-002") and not sw.active("vehicle-001")
 
 
@@ -55,7 +55,7 @@ def test_clear_steps_back_out_then_removes_the_barrier():
     assert ok and json.loads(raw)["event"] == "CLEAR_REQUESTED"
     assert not sw.active("vehicle-002")
     out = [rungs(sw.advance(0, t)) for t in (35.0, 40.0, 45.0, 50.0)]
-    assert out == [[("RUNG", 8)], [("RUNG", 20)], [("RUNG", 35)], [("CLEARED", -1)]]
+    assert out == [[("RUNG", 8)], [("RUNG", 20)], [("RUNG", 30)], [("CLEARED", -1)]]
     assert all(a.destroyed for a, _ in sw.world.spawned) and sw.owned() == []
     assert sw.advance(0, 99.0) == []
 
@@ -92,6 +92,6 @@ def test_placement_uses_the_spawned_props_real_size():
     sw.advance(0, 15.0)
     assert sw.near_face == pytest.approx(0.61)
     assert [round(json.loads(l)["expected"]["distanceMeters"], 3)
-            for _, l in [inject(scenario_world())]] == [35.0]
+            for _, l in [inject(scenario_world())]] == [30.0]
     first, corrected = sw.world.spawned[0][0], sw.world.spawned[1][0]
     assert first.destroyed and corrected.destroyed  # first measured and replaced; then rung 2

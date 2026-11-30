@@ -63,9 +63,10 @@ LIDAR_ATTRIBUTES = {
 SENSOR_TIMEOUT_SECONDS = 2.0
 PROP_BLUEPRINT = "static.prop.trafficwarning"  # 2.9 m wide: the LiDAR sees it from 35 m
 # Obstruction follows V1's ladder (vehicle-simulator/src/lidar_trajectory.py): the
-# barrier's near face steps 35 -> 20 -> 8 -> 3 m ahead of the LiDAR, one rung per V1
+# obstacle's near face steps 30 -> 20 -> 8 -> 3 m ahead of the LiDAR (V1's first rung
+# is 35 m; CARLA's LiDAR does not reliably detect the obstacle there), one rung per V1
 # publish interval, holds at 3 m, and steps back out on clear before removal.
-LADDER_METERS = (35.0, 20.0, 8.0, 3.0)
+LADDER_METERS = (30.0, 20.0, 8.0, 3.0)
 RUNG_SECONDS = 5.0
 PROP_NEAR_FACE_OFFSET = 1.19      # prop origin minus near face (trafficwarning, Town10);
                                   # corrected from the spawned prop's bounding box
