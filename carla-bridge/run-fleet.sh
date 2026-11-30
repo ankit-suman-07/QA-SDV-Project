@@ -8,6 +8,8 @@
 # EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO, BROKER_ENDPOINTS,
 # SESSION_ID, SESSION_GENERATION, SESSIONS_FILE, RUNNER_STATE.
 #   SESSIONS_FILE=<path> distinct authorized generation-1 sessions per vehicle (#73 sessions.json)
+#   CARLA_OWNER_DIR=<dir>  host-level world-ownership directory (default: per user, outside
+#                          every checkout; see README)
 #   RUNNER_STATE=<dir>   runner state directory (default carla-bridge/state); use a fresh
 #                        one for an approved generation-1 run
 #   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193
@@ -20,11 +22,24 @@ BRIDGE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 OUT=${1:-"${BRIDGE}/runs/$(date -u +%Y%m%dT%H%M%SZ)"}
 IMAGE="qa-sdv-carla-client:0.9.15"
 
+# World ownership is host-level: every checkout (clone or worktree) on this machine
+# uses the same directory, so two checkouts cannot drive one CARLA world.
+if [ -n "${CARLA_OWNER_DIR:-}" ]; then
+    OWNERS="${CARLA_OWNER_DIR}"
+elif [ "$(uname -s)" = "Darwin" ]; then
+    OWNERS="${HOME}/Library/Application Support/qa-sdv-carla/owners"
+else
+    OWNERS="${XDG_STATE_HOME:-${HOME}/.local/state}/qa-sdv-carla/owners"
+fi
+if [ -n "${PRINT_OWNER_DIR:-}" ]; then
+    printf '%s\n' "${OWNERS}"
+    exit 0
+fi
+
 STATE="${RUNNER_STATE:-${BRIDGE}/state}"   # persisted session generation; git-ignored
 mkdir -p "${OUT}" "${STATE}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 STATE=$(CDPATH= cd -- "${STATE}" && pwd)
-OWNERS="${BRIDGE}/owners"   # world ownership; fixed per host, independent of RUNNER_STATE
 mkdir -p "${OWNERS}"
 SESSIONS_MOUNT=""
 SESSIONS_PATH=""

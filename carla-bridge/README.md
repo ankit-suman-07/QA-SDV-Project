@@ -54,14 +54,17 @@ With `SESSIONS_FILE`, the three per-vehicle claims are one atomic commit to
 `session-state-vehicles.json` (temporary file, fsync, rename): all or none. A
 state directory holding any session state is refused before CARLA is contacted,
 and again after world ownership is taken, before any world change. World
-ownership lives in `carla-bridge/owners/` (fixed per host), not in `RUNNER_STATE`,
+ownership is host-level: `~/Library/Application Support/qa-sdv-carla/owners` on macOS,
+`${XDG_STATE_HOME:-~/.local/state}/qa-sdv-carla/owners` elsewhere (`CARLA_OWNER_DIR`
+overrides it). It is outside every checkout, so two clones or worktrees on one machine
+compete for the same owner file, and it is not in `RUNNER_STATE`,
 so runners with different state directories still exclude each other. Each manifest vehicle row carries its
 `sessionId` and `sessionGeneration`; the top-level session is written only when
 all vehicles share one, so a consumer reading only the top level fails instead
 of applying one vehicle's session to all three.
 Claims are made under an exclusive lock, so concurrent runs never share a
 generation. Only one runner may use a CARLA world at a time. The runner creates
-`owners/world-<episode>.owner` exclusively (O_EXCL), keyed on the episode ID the CARLA
+`world-<episode>.owner` in that directory exclusively (O_EXCL), keyed on the episode ID the CARLA
 server reports, so two host names for one server compete for the same file. It is
 taken before any world change and released on every exit path, including startup
 and cleanup failures; `docker stop` (SIGTERM) also runs cleanup. A run killed with
