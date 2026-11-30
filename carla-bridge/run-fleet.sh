@@ -8,6 +8,7 @@
 # EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO, BROKER_ENDPOINTS,
 # SESSION_ID, SESSION_GENERATION, SESSIONS_FILE, RUNNER_STATE.
 #   SESSIONS_FILE=<path> distinct authorized generation-1 sessions per vehicle (#73 sessions.json)
+#   SPECTATOR=vehicle-00N  CARLA's window camera follows that vehicle
 #   RUNNER_STATE=<dir>   runner state directory (default carla-bridge/state); use a fresh
 #                        one for an approved generation-1 run
 #   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193
@@ -73,6 +74,7 @@ docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} ${SESSIONS_MOUN
     -e SESSION_ID="${SESSION_ID:-}" \
     -e SESSION_GENERATION="${SESSION_GENERATION:-}" \
     -e SESSIONS_FILE="${SESSIONS_PATH}" \
+    -e SPECTATOR="${SPECTATOR:-}" \
     -e EXPECT_MAP="${EXPECT_MAP:-Town10HD_Opt}" \
     "${IMAGE}"
 

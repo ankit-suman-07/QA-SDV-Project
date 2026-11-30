@@ -46,6 +46,7 @@ from scenario_control import ScenarioControl
 from scenario_timeline import due, load_timeline, one_per_vehicle
 from session_state import claim_session, claim_vehicle_sessions, ensure_fresh_state, world_lock
 from sessions_file import load_sessions
+from spectator import chase_pose, parse_spectator
 from vehicle_stream import VehicleStream, pace_delay
 
 FIXED_DELTA_SECONDS = 0.1
@@ -260,6 +261,14 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     return wanted
 
 
+def follow(world, actor):
+    """Move CARLA's window camera behind `actor` (this runner's own client)."""
+    t = actor.get_transform()
+    x, y, z, pitch, yaw = chase_pose(t.location.x, t.location.y, t.location.z, t.rotation.yaw)
+    world.get_spectator().set_transform(
+        carla.Transform(carla.Location(x=x, y=y, z=z), carla.Rotation(pitch=pitch, yaw=yaw)))
+
+
 def session_summary(manifest):
     """Per-vehicle sessions, plus the legacy top-level sessionId/sessionGeneration
     when the run used one shared session (as earlier summaries did)."""
@@ -291,6 +300,7 @@ def main(connect=lambda host, port: carla.Client(host, port)):
     brokers = parse_broker_endpoints(env("BROKER_ENDPOINTS", "")) if env("BROKER_ENDPOINTS", "") else None
     timeline = load_timeline(env("SCENARIO", "")) if env("SCENARIO", "") else []
     control_base = int(env("CONTROL_PORT_BASE", "8190")) if env("CONTROL", "0") == "1" else None
+    spectator = parse_spectator(env("SPECTATOR", ""))
     approved_id, approved_generation = approved_session()
     # Distinct authorized sessions per vehicle (#73 sessions.json), or one session.
     sessions = load_sessions(env("SESSIONS_FILE", "")) if env("SESSIONS_FILE", "") else None
@@ -316,13 +326,15 @@ def main(connect=lambda host, port: carla.Client(host, port)):
             # Recheck now that this runner owns the world, before CARLA changes.
             ensure_fresh_state(os.path.dirname(state_path) or ".")
         run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
-            timeline, control_base, state_path, approved_id, approved_generation, sessions)
+            timeline, control_base, state_path, approved_id, approved_generation, sessions,
+            spectator)
     finally:
         ownership.release()
 
 
 def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
-        timeline, control_base, state_path, approved_id, approved_generation, sessions=None):
+        timeline, control_base, state_path, approved_id, approved_generation, sessions=None,
+        spectator=None):
     map_name = world.get_map().name
     if not map_name.endswith(expect_map):
         raise SystemExit(f"loaded map {map_name} is not {expect_map}; load it in CARLA first")
@@ -425,6 +437,8 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                 timeline[:0] = later
                 wanted = apply_and_tick(world, scenario_world, controls, now, truth,
                                         next_frame, next_seconds)
+                if spectator is not None:
+                    follow(world, next(a for v, a, _, _ in vehicles if v == spectator))
                 elapsed_simulation = world.get_snapshot().timestamp.elapsed_seconds - simulation_origin
                 if duration > 0 and elapsed_simulation > duration:
                     break
