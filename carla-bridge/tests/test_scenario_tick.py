@@ -26,6 +26,12 @@ class FakeScenarioWorld:
     def __init__(self):
         self.props = set()
 
+    def advance(self, frame, seconds):
+        return []
+
+    def active(self, vid):
+        return vid in self.props
+
     def apply(self, vid, action, trigger, ids, frame, seconds):
         if action == "INJECT_SCENARIO":
             self.props.add(vid)

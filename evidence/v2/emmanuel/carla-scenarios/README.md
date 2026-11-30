@@ -108,3 +108,36 @@ actions FAILED. Regressions in `test_scenario_tick.py`:
 change; `test_ground_truth_is_recorded_after_a_verified_tick` covers the normal
 path. Full suite: 757 passed, 2 skipped. This branch does not yet contain #71's
 `745863a`; it is merged in once #71 merges.
+
+## Obstruction ladder matching V1 (2026-11-30)
+
+The CARLA obstruction now follows V1's ladder (`vehicle-simulator/src/lidar_trajectory.py`):
+the obstacle's near face steps **35 → 20 → 8 → 3 m** ahead of the front LiDAR, one
+rung per V1 publish interval (5 s), holds at 3 m, and on clear steps back out
+(8 → 20 → 35 m) before removal. Previously it jumped straight to 2.39 m, so no CARLA
+run produced a WARNING-band (5–10 m) reading although C4 keeps that threshold.
+
+- Obstacle: `static.prop.trafficwarning` (2.9 m wide). The previous street barrier is
+  0.38 m wide across the beam and was missed at 20–35 m. Placement uses the spawned
+  prop's measured bounding box. Ground truth has one line per rung (`INJECTED`, `RUNG`,
+  `CLEAR_REQUESTED`, `CLEARED`) with the geometric expected distance.
+- HTTP: inject is `active: true` once the first rung is placed; clear is `active: false`
+  at once while the obstacle steps out.
+- Tests: `test_obstruction_ladder.py` (rung sequence, hold, step-out and removal,
+  re-inject while clearing, no-ops, per-vehicle independence, measured placement);
+  existing scenario tests updated. Full suite: 1112 passed, 2 skipped.
+- Live, Town10, parked, synthetic per-vehicle sessions, inject at +8 s, clear 25 s later:
+
+  | Rung | Expected | Measured (median) | C4 health |
+  |---|---|---|---|
+  | 1 | 35.003 m | 50 m (no front hit) | HEALTHY |
+  | 2 | 20.003 m | 20.07 m | HEALTHY |
+  | 3 | 8.003 m | 8.05 m | WARNING |
+  | 4 (hold, 101 frames) | 3.003 m | 3.05 m | CRITICAL |
+  | clear: 8, 20, 35 m | as above | 8.05, 20.07, 50 | WARNING → HEALTHY |
+
+  vehicle-001 and vehicle-003 stayed at 50 m; cleanup 6/6, no errors.
+- **Limit:** the 35 m rung is beyond reliable detection with this LiDAR configuration
+  (32 channels, 100k points/s): it reads as no front hit. Both are above 10 m, so the
+  health classification is the same as V1's. The checker's publisher step needs #77
+  for per-vehicle manifests.

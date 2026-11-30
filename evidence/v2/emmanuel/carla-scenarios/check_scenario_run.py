@@ -58,9 +58,24 @@ def main():
         entry = {"vehicle": t["vehicleId"], "event": t["event"], "frames": [t["frame"], end],
                  "observations": len(rows), "expected": t["expected"]}
         if t["event"] == "INJECTED":
+            # Ladder: each reading is compared with the rung in place at its frame.
+            placed = [(u["frame"], u["expected"]["distanceMeters"]) for u in truth
+                      if u["vehicleId"] == t["vehicleId"] and u["event"] in ("INJECTED", "RUNG")
+                      and "distanceMeters" in u["expected"]]
+            per_rung = {}
+            for o in rows:
+                exp = max((p for p in placed if p[0] <= o["frame"]), default=(0, None))[1]
+                if exp is None:
+                    continue
+                hit = abs(o["lidar"]["distanceMeters"] - exp) <= TOLERANCE
+                stats = per_rung.setdefault(round(exp, 3), [0, 0])
+                stats[0] += 1
+                stats[1] += hit
             d = [o["lidar"]["distanceMeters"] for o in rows]
-            exp = t["expected"]["distanceMeters"]
-            entry.update(min=min(d), max=max(d), withinTolerance=sum(abs(x - exp) <= TOLERANCE for x in d))
+            entry.update(min=min(d), max=max(d),
+                         withinTolerance=sum(v[1] for v in per_rung.values()),
+                         rungs={str(k): {"observations": v[0], "withinTolerance": v[1]}
+                                for k, v in per_rung.items()})
             after = [o["lidar"]["distanceMeters"] for o in obs[t["vehicleId"]] if end <= o["frame"] < end + 20]
             entry["first20AfterClear"] = [min(after), max(after)] if after else None
         elif t["event"] == "DEGRADE_STARTED":

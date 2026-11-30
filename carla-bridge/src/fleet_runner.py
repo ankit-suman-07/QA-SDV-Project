@@ -61,8 +61,14 @@ LIDAR_ATTRIBUTES = {
     "sensor_tick": "0.0",
 }
 SENSOR_TIMEOUT_SECONDS = 2.0
-PROP_BLUEPRINT = "static.prop.streetbarrier"
-PROP_OFFSET_METERS = 3.0          # prop origin ahead of the sensor; near face ~2.4 m
+PROP_BLUEPRINT = "static.prop.trafficwarning"  # 2.9 m wide: the LiDAR sees it from 35 m
+# Obstruction follows V1's ladder (vehicle-simulator/src/lidar_trajectory.py): the
+# barrier's near face steps 35 -> 20 -> 8 -> 3 m ahead of the LiDAR, one rung per V1
+# publish interval, holds at 3 m, and steps back out on clear before removal.
+LADDER_METERS = (35.0, 20.0, 8.0, 3.0)
+RUNG_SECONDS = 5.0
+PROP_NEAR_FACE_OFFSET = 1.19      # prop origin minus near face (trafficwarning, Town10);
+                                  # corrected from the spawned prop's bounding box
 DEGRADED_RANGE_METERS = "1.0"     # temporary sensor whose scans are empty (INVALID_FRAME)
 WARMUP_TICKS = 10
 
@@ -139,6 +145,69 @@ class ScenarioWorld:
         self.vehicles = {vid: (actor, sensor) for vid, actor, sensor, _ in vehicles}
         self.mounts = mounts
         self.props, self.dropout, self.degraded = {}, set(), {}
+        self.ladders = {}  # vid -> {"rung": index, "inward": bool, "next": simulation seconds}
+        self.near_face = PROP_NEAR_FACE_OFFSET
+
+    def active(self, vid):
+        """Whether an obstruction is in effect (heading in or holding), not clearing."""
+        return vid in self.ladders and self.ladders[vid]["inward"]
+
+    def _place(self, vid, rung):
+        """Put the barrier's near face LADDER_METERS[rung] ahead of the sensor."""
+        actor, _ = self.vehicles[vid]
+        sensor_x = self.mounts[vid]["x"]
+        old = self.props.pop(vid, None)
+        if old is not None and not old.destroy():
+            self.props[vid] = old
+            raise RuntimeError("could not remove the previous barrier")
+        target = LADDER_METERS[rung]
+        for _ in range(2):  # second spawn only if the measured near face is off by > 1 cm
+            x = sensor_x + target + self.near_face
+            prop = self.world.spawn_actor(
+                self.blueprints.find(PROP_BLUEPRINT),
+                carla.Transform(carla.Location(x=x, z=SENSOR_Z_METERS - 1.0)), attach_to=actor)
+            box = prop.bounding_box
+            measured = box.extent.x - box.location.x
+            if abs(measured - self.near_face) <= 0.01:
+                break
+            self.near_face = measured
+            prop.destroy()
+        self.props[vid] = prop
+        return prop, {"distanceMeters": expected_distance(sensor_x, x + box.location.x, box.extent.x),
+                      "sensorAvailable": True, "rung": rung}
+
+    def advance(self, frame, simulation_seconds):
+        """Move every due ladder one rung; returns [(ok, ground-truth line)]."""
+        results, wall = [], datetime.now(timezone.utc)
+        for vid in sorted(self.ladders):
+            ladder = self.ladders[vid]
+            if simulation_seconds < ladder["next"]:
+                continue
+            ladder["next"] += RUNG_SECONDS
+            def line(event, expected, prop=None):
+                return self._line(vid, "LIDAR_OBSTRUCTION", event, "LADDER", (None, None), frame,
+                                  simulation_seconds, wall, expected, prop=prop)
+            try:
+                if ladder["inward"]:
+                    if ladder["rung"] == len(LADDER_METERS) - 1:
+                        continue                                  # holding at the last rung
+                    ladder["rung"] += 1
+                elif ladder["rung"] == 0:
+                    prop = self.props.pop(vid)
+                    if not prop.destroy():
+                        self.props[vid] = prop
+                        results.append((False, line("CLEAR_FAILED", {}, prop)))
+                        continue
+                    del self.ladders[vid]
+                    results.append((True, line("CLEARED", {"obstructionRemoved": True}, prop)))
+                    continue
+                else:
+                    ladder["rung"] -= 1
+                prop, expected = self._place(vid, ladder["rung"])
+                results.append((True, line("RUNG", expected, prop)))
+            except RuntimeError as error:
+                results.append((False, line("FAILED", {"error": str(error)})))
+        return results
 
     def owned(self):
         return list(self.props.values()) + [sensor for sensor, _ in self.degraded.values()]
@@ -165,26 +234,28 @@ class ScenarioWorld:
                               expected, prop=prop)
         try:
             if action in ("INJECT_SCENARIO", "INJECT_OBSTRUCTION"):
-                if vid in self.props:
+                ladder = self.ladders.get(vid)
+                if ladder is not None and ladder["inward"]:
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": True})
-                prop = self.world.spawn_actor(
-                    self.blueprints.find(PROP_BLUEPRINT),
-                    carla.Transform(carla.Location(x=sensor_x + PROP_OFFSET_METERS, z=SENSOR_Z_METERS - 1.0)),
-                    attach_to=actor)
-                self.props[vid] = prop
-                box = prop.bounding_box
-                expected = expected_distance(sensor_x, sensor_x + PROP_OFFSET_METERS + box.location.x,
-                                             box.extent.x)
-                return True, line("LIDAR_OBSTRUCTION", "INJECTED",
-                                  {"distanceMeters": expected, "sensorAvailable": True}, prop=prop)
+                if ladder is not None:                            # clearing: turn back in
+                    ladder.update(inward=True, next=simulation_seconds + RUNG_SECONDS)
+                    rung = ladder["rung"]
+                    return True, line("LIDAR_OBSTRUCTION", "INJECTED",
+                                      {"distanceMeters": LADDER_METERS[rung],
+                                       "sensorAvailable": True, "rung": rung},
+                                      prop=self.props.get(vid))
+                prop, expected = self._place(vid, 0)
+                self.ladders[vid] = {"rung": 0, "inward": True,
+                                     "next": simulation_seconds + RUNG_SECONDS}
+                return True, line("LIDAR_OBSTRUCTION", "INJECTED", expected, prop=prop)
             if action in ("CLEAR_SCENARIO", "CLEAR_OBSTRUCTION"):
-                prop = self.props.pop(vid, None)
-                if prop is None:
+                ladder = self.ladders.get(vid)
+                if ladder is None or not ladder["inward"]:
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
-                if not prop.destroy():
-                    self.props[vid] = prop
-                    return False, line("LIDAR_OBSTRUCTION", "CLEAR_FAILED", {}, prop=prop)
-                return True, line("LIDAR_OBSTRUCTION", "CLEARED", {"obstructionRemoved": True}, prop=prop)
+                ladder.update(inward=False, next=simulation_seconds + RUNG_SECONDS)
+                return True, line("LIDAR_OBSTRUCTION", "CLEAR_REQUESTED",
+                                  {"obstructionRemoving": True, "rung": ladder["rung"]},
+                                  prop=self.props.get(vid))
             if action == "DROPOUT_START":
                 self.dropout.add(vid)
                 return True, line("DROPOUT", "DROPOUT_STARTED", {"observations": "none"})
@@ -231,6 +302,8 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     """
     touched = {step.vehicle_id for step in steps}
     applied = []  # (vehicle, control or None, change or None, ok, ground line)
+    for ok, ground in scenario_world.advance(next_frame, next_seconds):
+        applied.append((json.loads(ground)["vehicleId"], None, None, ok, ground))
     for step in steps:
         ok, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
                                           (None, None), next_frame, next_seconds)
@@ -249,7 +322,7 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
         for vid, control, change, _, ground in applied:
             if control is not None:
                 control.complete(change, False, json.loads(ground),
-                                 world_active=vid in scenario_world.props)
+                                 world_active=scenario_world.active(vid))
         raise
     verified = wanted == next_frame
     for vid, control, change, ok, ground in applied:
@@ -257,7 +330,7 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
             truth.write(ground)
         if control is not None:
             control.complete(change, ok and verified, json.loads(ground),
-                             world_active=vid in scenario_world.props)
+                             world_active=scenario_world.active(vid))
     return wanted
 
 
