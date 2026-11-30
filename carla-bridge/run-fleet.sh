@@ -9,6 +9,7 @@
 # SESSION_ID, SESSION_GENERATION, SESSIONS_FILE, RUNNER_STATE.
 #   SESSIONS_FILE=<path> distinct authorized generation-1 sessions per vehicle (#73 sessions.json)
 #   SPECTATOR=vehicle-00N  CARLA's window camera follows that vehicle
+#   SPECTATOR=auto         ...follows whichever vehicle last got an inject/clear
 #   RUNNER_STATE=<dir>   runner state directory (default carla-bridge/state); use a fresh
 #                        one for an approved generation-1 run
 #   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193

@@ -43,7 +43,7 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 | `SCENARIO` | unset | timeline file in `carla-bridge/scenarios/` |
 | `SESSION_ID` + `SESSION_GENERATION` | unset | an externally approved session (e.g. generation 1 for the initial C5 integration); both or neither; the generation must exceed any persisted one |
 | `SESSIONS_FILE` | unset | distinct authorized generation-1 sessions per vehicle in the #73 `sessions.json` schema (`{"vehicle-00N": {"sessionId", "sessionGeneration": 1}}`, optionally under `"sessions"`); validated before CARLA is touched; exclusive with `SESSION_ID` |
-| `SPECTATOR` | unset | `vehicle-00N`: CARLA's window camera follows that vehicle every tick, so the run and injected obstructions are visible. Uses the runner's own client; do not connect other clients to watch (a second client has hung CARLA under Wine) |
+| `SPECTATOR` | unset | `vehicle-00N`: CARLA's window camera follows that vehicle every tick; `auto`: it follows whichever vehicle last received an inject or clear (vehicle-001 until then), so selecting a vehicle on the dashboard and injecting shows that vehicle, so the run and injected obstructions are visible. Uses the runner's own client; do not connect other clients to watch (a second client has hung CARLA under Wine) |
 | `RUNNER_STATE` | `carla-bridge/state` | runner state directory; use a fresh, dedicated one for an approved generation-1 run |
 
 Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):

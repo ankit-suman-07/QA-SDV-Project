@@ -48,7 +48,7 @@ from session_state import claim_session, claim_vehicle_sessions, ensure_fresh_st
 from sessions_file import load_sessions
 from approach import (APPROACH_METERS, CRUISE_KMH, MIN_APPROACH_METERS, gap_to_face,
                       speed_command, straight_ahead)
-from spectator import chase_pose, parse_spectator
+from spectator import camera_target, chase_pose, parse_spectator
 from vehicle_stream import VehicleStream, pace_delay
 
 FIXED_DELTA_SECONDS = 0.1
@@ -143,7 +143,8 @@ class ScenarioWorld:
         self.vehicles = {vid: (actor, sensor) for vid, actor, sensor, _ in vehicles}
         self.mounts = mounts
         self.props, self.dropout, self.degraded = {}, set(), {}
-        self.obstacles = {}  # vid -> {"braking": bool, "stopped": bool}
+        self.obstacles = {}  # vid -> {"manual": bool, "braking": bool, "stopped": bool}
+        self.last_target = None  # last vehicle an inject/clear named (SPECTATOR=auto)
 
     def active(self, vid):
         return vid in self.obstacles
@@ -217,6 +218,7 @@ class ScenarioWorld:
             simulation_seconds=simulation_seconds, wall_utc=wall, expected=expected)
 
     def apply(self, vid, action, trigger, ids, frame, simulation_seconds):
+        self.last_target = vid
         wall = datetime.now(timezone.utc)
         actor, sensor = self.vehicles[vid]
         sensor_x = self.mounts[vid]["x"]
@@ -542,8 +544,9 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                         truth.write(ground)
                 wanted = apply_and_tick(world, scenario_world, controls, now, truth,
                                         next_frame, next_seconds)
-                if spectator is not None:
-                    follow(world, next(a for v, a, _, _ in vehicles if v == spectator))
+                watched = camera_target(spectator, scenario_world.last_target)
+                if watched is not None:
+                    follow(world, next(a for v, a, _, _ in vehicles if v == watched))
                 elapsed_simulation = world.get_snapshot().timestamp.elapsed_seconds - simulation_origin
                 if duration > 0 and elapsed_simulation > duration:
                     break

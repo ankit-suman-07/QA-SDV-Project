@@ -33,3 +33,12 @@ def test_parse_spectator_accepts_unset_or_a_fleet_vehicle(value, expected):
 def test_parse_spectator_rejects_other_names(value):
     with pytest.raises(ValueError):
         parse_spectator(value)
+
+
+def test_auto_follows_whichever_vehicle_was_last_targeted():
+    from spectator import AUTO, camera_target
+    assert parse_spectator("auto") == AUTO
+    assert camera_target(AUTO, None) == "vehicle-001"           # before any action
+    assert camera_target(AUTO, "vehicle-003") == "vehicle-003"
+    assert camera_target("vehicle-002", "vehicle-003") == "vehicle-002"  # fixed stays fixed
+    assert camera_target(None, "vehicle-003") is None            # no spectator requested

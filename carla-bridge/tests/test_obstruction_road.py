@@ -221,3 +221,11 @@ def test_injection_distance_uses_the_placed_location_not_the_unticked_actor(sw):
     sw.world.spawn_actor = spawn_at_origin
     raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)[1]
     assert event(raw)["expected"]["distanceMeters"] == pytest.approx(230 - 1.19 - 202.4)
+
+
+def test_the_last_targeted_vehicle_is_remembered(sw):
+    assert sw.last_target is None
+    sw.apply("vehicle-003", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    assert sw.last_target == "vehicle-003"
+    sw.apply("vehicle-001", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)  # even a no-op
+    assert sw.last_target == "vehicle-001"
