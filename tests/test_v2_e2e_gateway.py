@@ -2,6 +2,7 @@
 
 import json
 import threading
+import urllib.error
 import urllib.request
 from functools import partial
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -19,7 +20,7 @@ def test_only_v2_diagnostics_paths_get_the_token():
 
 
 @pytest.fixture
-def servers(tmp_path):
+def servers(tmp_path, monkeypatch):
     seen = []
 
     class Backend(BaseHTTPRequestHandler):
@@ -38,10 +39,11 @@ def servers(tmp_path):
 
     backend = ThreadingHTTPServer(("127.0.0.1", 0), Backend)
     (tmp_path / "index.html").write_text("<html>dash</html>")
-    Gateway.backend = f"http://127.0.0.1:{backend.server_port}"
-    Gateway.token = "s3cret-token"
-    Gateway.log_message = lambda *a: None
+    monkeypatch.setattr(Gateway, "backend", f"http://127.0.0.1:{backend.server_port}")
+    monkeypatch.setattr(Gateway, "token", "s3cret-token")
+    monkeypatch.setattr(Gateway, "log_message", lambda *a: None)
     gateway = ThreadingHTTPServer(("127.0.0.1", 0), partial(Gateway, directory=str(tmp_path)))
+    monkeypatch.setattr(Gateway, "port", gateway.server_port)
     for server in (backend, gateway):
         threading.Thread(target=server.serve_forever, daemon=True).start()
     yield f"http://127.0.0.1:{gateway.server_port}", seen
@@ -57,3 +59,24 @@ def test_gateway_serves_files_and_proxies_with_token_only_for_diagnostics(server
     urllib.request.urlopen(post).read()
     assert seen == [("GET", "/api/v2/fleet", None),
                     ("POST", "/api/v2/diagnostics/actions", "Bearer s3cret-token")]
+
+
+def _status(request):
+    try:
+        return urllib.request.urlopen(request).status
+    except urllib.error.HTTPError as error:
+        return error.code
+
+
+def test_cross_origin_and_rebinding_requests_are_refused_without_reaching_the_backend(servers):
+    base, seen = servers
+    action = base + "/api/v2/diagnostics/actions"
+    json_headers = {"Content-Type": "application/json"}
+    evil = urllib.request.Request(action, data=b"{}", method="POST",
+                                  headers={**json_headers, "Origin": "http://evil.example"})
+    rebound = urllib.request.Request(action, data=b"{}", method="POST",
+                                     headers={**json_headers, "Host": "evil.example:3000"})
+    form = urllib.request.Request(action, data=b"a=1", method="POST",
+                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
+    assert [_status(r) for r in (evil, rebound, form)] == [403, 403, 415]
+    assert seen == []

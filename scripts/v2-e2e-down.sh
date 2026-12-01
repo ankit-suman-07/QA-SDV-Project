@@ -1,6 +1,9 @@
 #!/usr/bin/env bash
 # DEMO BRANCH ONLY: stop what scripts/v2-e2e-up.sh started.
-#   --keep-carla  leave the CARLA server running   --quiet  less output
+#   --keep-carla   leave CARLA running   --close-carla  close CARLA even if it was open
+#                  before v2-e2e-up.sh   --quiet  less output
+# CARLA is closed only if v2-e2e-up.sh opened it (or --close-carla), and only the
+# runner container v2-e2e-up.sh started is stopped.
 # Only processes started by v2-e2e-up.sh are stopped, and only if the PID still runs the
 # command it was started with. Containers are those of the qa-sdv-v2-e2e projects.
 set -uo pipefail
@@ -8,9 +11,9 @@ set -uo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 RUN_DIR="$ROOT/.local-run/v2"
 DITTO_SOURCE="${DITTO_SOURCE:-$HOME/Library/Application Support/qa-sdv-v1/runtime/ditto-source}"
-KEEP_CARLA=0 QUIET=0
+KEEP_CARLA=0 CLOSE_CARLA=0 QUIET=0
 for arg in "$@"; do
-    case "$arg" in --keep-carla) KEEP_CARLA=1 ;; --quiet) QUIET=1 ;; esac
+    case "$arg" in --keep-carla) KEEP_CARLA=1 ;; --close-carla) CLOSE_CARLA=1 ;; --quiet) QUIET=1 ;; esac
 done
 say() { [ "$QUIET" = 1 ] || printf '%s\n' "$*"; }
 
@@ -33,8 +36,11 @@ stop_role() {  # pid file: "pid marker"; stop only if the pid's command contains
 [ -d "$RUN_DIR" ] || { say "nothing started here"; exit 0; }
 # Stop sources first, then consumers.
 for f in "$RUN_DIR"/adapter-*.pid; do [ -e "$f" ] && stop_role "$f"; done
-docker ps --format '{{.Names}}' | grep '^qa-sdv-carla-runner-' | xargs -r docker stop -t 20 >/dev/null 2>&1 &&
-    say "[stopped] CARLA fleet run (actors cleaned up)"
+if [ -f "$RUN_DIR/runner-container" ]; then
+    docker stop -t 20 "$(cat "$RUN_DIR/runner-container")" >/dev/null 2>&1 &&
+        say "[stopped] CARLA fleet run (actors cleaned up)"
+    rm -f "$RUN_DIR/runner-container"
+fi
 [ -e "$RUN_DIR/carla-fleet.pid" ] && stop_role "$RUN_DIR/carla-fleet.pid"
 for f in "$RUN_DIR"/producer-*.pid "$RUN_DIR/ingress.pid" "$RUN_DIR/backend.pid" "$RUN_DIR/dashboard.pid"; do
     [ -e "$f" ] && stop_role "$f"
@@ -53,7 +59,12 @@ if docker info >/dev/null 2>&1; then
 fi
 
 if [ "$KEEP_CARLA" = 0 ] && pgrep -f CarlaUE4 >/dev/null; then
-    pkill -f CarlaUE4; pkill -f wineserver
-    say "[stopped] CARLA"
+    if [ -f "$RUN_DIR/carla-started-by-demo" ] || [ "$CLOSE_CARLA" = 1 ]; then
+        pkill -f CarlaUE4   # CARLA's own processes only; other Wine apps are left alone
+        rm -f "$RUN_DIR/carla-started-by-demo"
+        say "[stopped] CARLA"
+    else
+        say "[left running] CARLA was open before the demo (use --close-carla to close it)"
+    fi
 fi
 exit 0

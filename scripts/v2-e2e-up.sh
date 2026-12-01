@@ -162,13 +162,17 @@ start_bg dashboard "v2_e2e_gateway.py" "$PY" scripts/v2_e2e_gateway.py "$RUN_DIR
 wait_until 20 "dashboard" curl -sf http://127.0.0.1:3000/
 
 # --- CARLA fleet (Emmanuel) and adapters: data flows only from here, on a quiet machine ---
-if ! nc -z -w2 127.0.0.1 2000 >/dev/null 2>&1; then say "[starting] CARLA"; open "$CARLA_APP"; fi
+if ! nc -z -w2 127.0.0.1 2000 >/dev/null 2>&1; then
+    say "[starting] CARLA"; open "$CARLA_APP"
+    touch "$RUN_DIR/carla-started-by-demo"   # only then may v2-e2e-down.sh close it
+fi
 wait_until 360 "CARLA port 2000" nc -z 127.0.0.1 2000
 wait_until 300 "CARLA world (map loaded)" carla_world_ok
 OUT="$V2_RUNTIME/carla-run"; STATE="$V2_RUNTIME/carla-state"; mkdir -p "$STATE"
 start_bg carla-fleet "run-fleet.sh" env SESSIONS_FILE="$V2_RUNTIME/sessions.json" \
     BROKER_ENDPOINTS=127.0.0.1:55556,127.0.0.1:55557,127.0.0.1:55558 RUNNER_STATE="$STATE" \
     CONTROL=1 SPECTATOR=auto DRIVE=1 DURATION_SECONDS=0 sh carla-bridge/run-fleet.sh "$OUT"
+echo "qa-sdv-carla-runner-host.docker.internal-2000" > "$RUN_DIR/runner-container"
 wait_until 240 "CARLA fleet and scenario provider (8191-8193)" nc -z 127.0.0.1 8191
 wait_until 30 "CARLA observations" test -s "$OUT/vehicle-001.jsonl"
 

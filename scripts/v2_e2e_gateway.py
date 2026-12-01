@@ -24,8 +24,24 @@ def needs_token(path):
 class Gateway(http.server.SimpleHTTPRequestHandler):
     backend = "http://127.0.0.1:8082"
     token = ""
+    port = 3000
+
+    def _same_origin(self):
+        """Refuse other sites' pages and DNS rebinding: Host must be this loopback
+        gateway, and a browser-sent Origin must match it."""
+        allowed = {f"localhost:{self.port}", f"127.0.0.1:{self.port}"}
+        if self.headers.get("Host") not in allowed:
+            return False
+        origin = self.headers.get("Origin")
+        return origin is None or origin in {"http://" + a for a in allowed}
 
     def _proxy(self, method):
+        if not self._same_origin():
+            self.send_error(403, "cross-origin request refused")
+            return
+        if method == "POST" and not (self.headers.get("Content-Type") or "").startswith("application/json"):
+            self.send_error(415, "application/json required")
+            return
         length = int(self.headers.get("Content-Length") or 0)
         if length > MAX_BODY:
             self.send_error(413)
@@ -76,6 +92,7 @@ def main():
     parser.add_argument("--backend", default="http://127.0.0.1:8082")
     args = parser.parse_args()
     Gateway.backend = args.backend.rstrip("/")
+    Gateway.port = args.port
     with open(args.token_file) as handle:
         Gateway.token = handle.read().strip()
     handler = partial(Gateway, directory=args.static_dir)

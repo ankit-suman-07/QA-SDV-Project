@@ -13,7 +13,8 @@ adapters → 3 KUKSA 0.7.0 brokers → TLS MQTT (#73 broker, ACL, generated cred
 Bayan's C5 producers → C5 ingress → isolated V2 Ditto (#73) → backend V2 API with V2
 actions routed to the CARLA providers (8191–8193) → dashboard (V2 view) through a
 loopback gateway that adds the action token. `scripts/v2-e2e-down.sh` stops only what it
-started (PID command lines checked) and, unless `--keep-carla`, closes CARLA.
+started (PID command lines checked; only the runner container it started) and closes
+CARLA only if the demo opened it (`--close-carla` forces it, `--keep-carla` keeps it).
 
 ## Live result (Town10, macOS, synthetic per-vehicle generation-1 session IDs)
 
@@ -32,7 +33,7 @@ started (PID command lines checked) and, unless `--keep-carla`, closes CARLA.
 
 | Owner | Change | Why |
 |---|---|---|
-| Bayan | `ditto/mqtt_subscriber.py` `run()`: Paho threaded loop (`loop_start`) instead of `loop_forever` on the caller thread; test `test_run_uses_paho_threaded_loop_so_worker_writes_are_queued` (failed before). | Workers ack and publish receipts from their own threads. With `loop_forever`, Paho writes those packets directly and concurrently with the network loop, corrupting TLS records ("bad record mac"); the broker drops the ingress and persistence stops. Reproduced in every run before the fix. |
+| Bayan | `ditto/mqtt_subscriber.py` `run()`: Paho threaded loop (`loop_start`) instead of `loop_forever` on the caller thread; test `test_run_uses_paho_threaded_loop_so_worker_writes_are_queued` (failed before). The existing run test no longer asserts `loop_forever(retry_first_connection=True)`: in Paho 2.1.0 `loop_start` runs that same call on its thread, but no test pins it now. | Workers ack and publish receipts from their own threads. With `loop_forever`, Paho writes those packets directly and concurrently with the network loop, corrupting TLS records ("bad record mac"); the broker drops the ingress and persistence stops. Reproduced in every run before the fix. |
 | Bayan | Not changed, reported: when a per-vehicle queue fills, `on_message` blocks the network thread while the worker needs it; demo sets `SDV_MQTT_QUEUE_SIZE=6000`. | Ingress froze under dashboard/backend load with the default 100. |
 | Bayan/Ankit | Not changed, reported: status floods during CARLA stalls exhaust the fixed 512 status records (`C5_REPLAY_CAPACITY`). | Producers report source silence whenever CARLA briefly falls behind. |
 | Ankit | Not changed, reported: `V2VehicleService` hard-codes stale/unavailable at 5 s/30 s and ignores `sdv.v1.ditto.stale-after`. | Under load CARLA can lag about 5 s, so the dashboard flickers STALE although data flows. |
@@ -48,6 +49,18 @@ started (PID command lines checked) and, unless `--keep-carla`, closes CARLA.
   anchor, so autopilot/Traffic Manager start-up does not delay source time.
 - `ScenarioWorld`: a sensor fault (`DEGRADE_START`) stops the car; recovery lets it drive
   on (test `test_a_sensor_fault_stops_the_car_and_recovery_lets_it_drive_on`).
+
+
+## Tested revision and commands
+
+- Live runs at the working tree that became `0ca8bd0` (branch `emmanuel/integration/v2-e2e-demo`),
+  macOS, Docker Desktop, CARLA 0.9.15 (Wine), Town10HD_Opt.
+- `bash scripts/v2-e2e-up.sh` → exit 0, about 65–78 s; dashboard driven in the in-app
+  browser at http://localhost:3000; `bash scripts/v2-e2e-down.sh` → exit 0, nothing left running.
+- Availability watch: `curl http://127.0.0.1:8082/api/v2/fleet` every 15 s for 2 min.
+- Earlier failing runs (ingress queue freeze, TLS corruption, start-up order, V2 actions
+  disabled, missing token) are described above; their logs were per-session under
+  `.local-run/v2/` and are not retained.
 
 ## Limits
 
