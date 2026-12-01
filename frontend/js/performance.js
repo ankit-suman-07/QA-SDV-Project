@@ -1,118 +1,269 @@
-import { createPerformanceApi } from "./performance-api.js";
-import {
-  formatLatencyCard,
-  formatLatencyTable,
-  formatThroughputCard,
-  formatThroughputTable,
-  formatSuccessRate,
-} from "./units.js";
+import { CONFIG } from './config.js';
+import { coverage, coverageBoundaries, createPerformanceApi } from './performance-api.js';
+import { formatLatencyCard, formatLatencyTable, formatSuccessRate, formatThroughputCard, formatThroughputTable } from './units.js';
+import { V2_VEHICLES } from './v2-fleet-model.js';
 
-const el = {
-  source: document.getElementById("perf-source"),
-  avgLatency: document.getElementById("summary-avg-latency"),
-  p95Latency: document.getElementById("summary-p95-latency"),
-  throughput: document.getElementById("summary-throughput"),
-  successRate: document.getElementById("summary-success-rate"),
-  latencyChart: document.getElementById("latency-chart"),
-  throughputChart: document.getElementById("throughput-chart"),
-  tableBody: document.getElementById("experiment-table-body"),
-  backendCount: document.getElementById("backend-test-count"),
-  backendNote: document.getElementById("backend-test-note"),
-  pythonCount: document.getElementById("python-test-count"),
-  pythonNote: document.getElementById("python-test-note"),
-  emptyState: document.getElementById("perf-empty-state"),
-  content: document.getElementById("perf-content"),
-};
+const el = id => document.getElementById(id);
+const unknown = 'Unknown';
+const pending = 'Pending';
+const text = (id, value) => { el(id).textContent = value ?? unknown; };
+const fmt = (value, formatter) => Number.isFinite(value) ? formatter(value) : unknown;
+const seconds = value => fmt(value, value => `${(value / 1000).toFixed(3)} s`);
+const percent = value => fmt(value, value => `${Number(value.toFixed(2))}%`);
+const bytes = value => fmt(value, value => value >= 1024 ** 3
+  ? `${(value / 1024 ** 3).toFixed(2)} GiB`
+  : value >= 1024 ** 2 ? `${(value / 1024 ** 2).toFixed(2)} MiB` : `${value.toLocaleString()} B`);
+const sampleCount = distribution => Number.isSafeInteger(distribution?.n) && distribution.n > 0 ? distribution.n : null;
+const median = distribution => sampleCount(distribution) && Number.isFinite(distribution.median) ? distribution.median : null;
+const summaryUrl = CONFIG.V2_MEASUREMENT_SUMMARY_URL;
+const api = createPerformanceApi(summaryUrl);
+const stageSelect = el('stage-select');
+const runSelect = el('run-select');
+const coverageSelect = el('coverage-select');
+if (typeof CONFIG.V2_API_BASE_URL === 'string' || summaryUrl) stageSelect.value = 'v2';
+coverageSelect.replaceChildren(...coverageBoundaries.map(([key, label]) => new Option(label, key)));
+coverageSelect.value = 'health';
 
-function renderBarChart(svg, entries, key, color, unitLabel) {
-  const width = 460,
-    height = 200,
-    padding = { top: 10, right: 10, bottom: 28, left: 40 };
-  const innerW = width - padding.left - padding.right;
-  const innerH = height - padding.top - padding.bottom;
-  const maxVal = Math.max(...entries.map((e) => e[key])) * 1.15;
-  const barWidth = innerW / entries.length - 16;
-
-  let bars = "";
-  let labels = "";
-  entries.forEach((e, i) => {
-    const barHeight = (e[key] / maxVal) * innerH;
-    const x = padding.left + i * (innerW / entries.length) + 8;
-    const y = padding.top + innerH - barHeight;
-    bars += `<rect x="${x}" y="${y}" width="${barWidth}" height="${barHeight}" fill="${color}" rx="3">
-      <title>${e.intervalSeconds}s: ${e[key].toFixed(2)} ${unitLabel}</title>
-    </rect>`;
-    labels += `<text x="${x + barWidth / 2}" y="${height - 8}" text-anchor="middle" font-size="11" fill="var(--color-text-muted)">${e.intervalSeconds}s</text>`;
-  });
-
-  const axis = `<line x1="${padding.left}" y1="${padding.top + innerH}" x2="${width - padding.right}" y2="${padding.top + innerH}" stroke="var(--color-border)" />`;
-
-  svg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  svg.innerHTML = axis + bars + labels;
+const timingRows = [
+  ['groundTruthToFaultSourceMs', 'Fault detection (ground truth to fault source)'],
+  ['groundTruthClearToRecoveredSourceMs', 'Recovery (ground-truth clear to recovered source)'],
+  ['healthyWindowToRecoveredSourceMs', 'Observed healthy window'],
+  ...coverageBoundaries.map(([key, label]) => [`sourceTo${key[0].toUpperCase()}${key.slice(1)}Ms`, `Source to ${label}`]),
+];
+const cardFields = [
+  ['summary-avg-latency', 'Average latency', 'blue'],
+  ['summary-p95-latency', 'P95 latency', 'blue'],
+  ['summary-throughput', 'Throughput', 'sage'],
+  ['summary-success-rate', 'Success rate', 'sage'],
+  ['summary-detection', 'Detection median', 'orange'],
+  ['summary-recovery', 'Recovery median', 'orange'],
+  ['summary-coverage', 'Update coverage', 'lavender'],
+  ['summary-timeouts', 'Trial timeouts', 'rose'],
+];
+for (const [id, title, tone] of cardFields) {
+  const card = document.createElement('div');
+  const label = document.createElement('dt');
+  const value = document.createElement('dd');
+  card.className = `fleet-tone--${tone}`;
+  label.textContent = title;
+  value.id = id;
+  value.textContent = unknown;
+  card.append(label, value);
+  el('performance-metrics').append(card);
 }
 
-(async function init() {
-  const api = createPerformanceApi();
-  const data = await api.getResults();
+function table(id, rows, labels) {
+  el(id).replaceChildren(...rows.map(([heading, ...values]) => {
+    const row = document.createElement('tr');
+    row.setAttribute('role', 'row');
+    const header = document.createElement('th');
+    header.scope = 'row';
+    header.setAttribute('role', 'rowheader');
+    header.textContent = heading;
+    row.append(header);
+    for (const [index, value] of values.entries()) {
+      const cell = row.insertCell();
+      cell.setAttribute('role', 'cell');
+      cell.dataset.label = labels[index];
+      cell.textContent = value ?? unknown;
+    }
+    return row;
+  }));
+}
 
-  if (!data || !data.experiments || data.experiments.length === 0) {
-    el.emptyState.hidden = false;
-    el.content.hidden = true;
-    return;
+function bars(id, values, format) {
+  const max = Math.max(1, ...values.map(([, value]) => Number.isFinite(value) ? value : 0));
+  el(id).replaceChildren(...values.map(([label, value]) => {
+    const row = document.createElement('div');
+    const caption = document.createElement('span');
+    const result = document.createElement('strong');
+    const track = document.createElement('span');
+    caption.textContent = label;
+    result.textContent = format(value);
+    if (Number.isFinite(value) && value >= 0) {
+      track.className = 'performance-bar';
+      const fill = document.createElement('span');
+      fill.style.width = `${100 * value / max}%`;
+      track.append(fill);
+    }
+    track.setAttribute('aria-hidden', 'true');
+    row.append(caption, track, result);
+    return row;
+  }));
+}
+
+let legacy, history, summary;
+let loading = true;
+let summaryError = false;
+const repoEvidence = el('evidence-link').href.split('/docs/findings/')[0];
+const stageEvidence = el('evidence-link').href;
+const measurementProcedure = 'evidence/v2/ankit/measurements-comparison/README.md';
+const settledValue = result => result.status === 'fulfilled' ? result.value : null;
+
+function legacyRows() {
+  return Array.isArray(legacy?.experiments) ? [...legacy.experiments]
+    .filter(run => Number.isFinite(run?.intervalSeconds) && run.intervalSeconds > 0)
+    .sort((a, b) => b.intervalSeconds - a.intervalSeconds) : [];
+}
+
+function selectRuns() {
+  const stage = stageSelect.value;
+  const options = stage === 'v2' ? summary?.trials.map(trial => [trial.id, trial.id]) ?? []
+    : stage === 'v1' ? legacyRows().map(run => [String(run.intervalSeconds), `${run.intervalSeconds} s publication interval`]) : [];
+  runSelect.replaceChildren(...(options.length ? options.map(([id, title]) => new Option(title, id))
+    : [new Option(stage === 'mvp' ? 'Historical campaign' : loading ? 'Loading…' : 'Pending', '')]));
+  runSelect.disabled = !options.length;
+  if (stage === 'v1' && options.length) runSelect.value = options.at(-1)[0];
+}
+
+function renderCoverage(trial, v2Stage) {
+  const boundary = coverageSelect.value;
+  const capture = trial?.stages[boundary];
+  coverageSelect.disabled = !v2Stage;
+  el('coverage-chart').replaceChildren(...V2_VEHICLES.map(vehicleId => {
+    const row = document.createElement('div');
+    const label = document.createElement('dt');
+    const graph = document.createElement('dd');
+    const value = document.createElement('dd');
+    const ratio = coverage(capture, vehicleId);
+    const counts = capture?.byVehicle?.[vehicleId];
+    label.textContent = vehicleId;
+    value.textContent = ratio === null ? (v2Stage && !trial ? pending : unknown)
+      : `${percent(ratio)} · ${counts.matchingUnique}/${counts.eligibleSourceUnique}`;
+    if (ratio !== null) {
+      const meter = document.createElement('meter');
+      meter.max = 100;
+      meter.value = ratio;
+      meter.setAttribute('aria-hidden', 'true');
+      graph.append(meter);
+    }
+    row.append(label, graph, value);
+    return row;
+  }));
+}
+
+function renderComparison() {
+  const v2Timings = summary?.trialMedianDistributionsMilliseconds;
+  const mvp = history?.mvp;
+  const v1 = history?.v1;
+  bars('stage-chart', [
+    ['MVP inject', mvp?.injectMs], ['MVP clear', mvp?.clearMs],
+    ['V1 inject', v1?.injectMs], ['V1 clear', v1?.clearMs],
+  ], seconds);
+  table('comparison-rows', [
+    ['MVP', 'Historical · command to MQTT', seconds(mvp?.injectMs), seconds(mvp?.clearMs)],
+    ['V1', 'Historical · command to MQTT', seconds(v1?.injectMs), seconds(v1?.clearMs)],
+    ['V1', 'Historical · command to Ditto observation', seconds(v1?.twinInjectMs), seconds(v1?.twinClearMs)],
+    ['V2', summary?.scope === 'SYNTHETIC_CHECK' ? 'Synthetic · ground truth to source'
+      : summary ? 'Live CARLA capture · ground truth to source' : 'Joined CARLA measurement pending',
+    summary ? seconds(median(v2Timings?.groundTruthToFaultSourceMs)) : pending,
+    summary ? seconds(median(v2Timings?.groundTruthClearToRecoveredSourceMs)) : pending],
+  ], ['Measurement boundary', 'Inject or detection', 'Clear or recovery']);
+}
+
+function renderLegacy() {
+  const experiments = legacyRows();
+  text('legacy-status', experiments.length ? `Historical · ${legacy.source ?? 'publication-interval experiment fixture'}`
+    : 'Historical experiment records unavailable.');
+  bars('legacy-latency-chart', experiments.map(run => [`${run.intervalSeconds} s`, run.averageLatencyMs]), formatLegacyLatency);
+  bars('legacy-throughput-chart', experiments.map(run => [`${run.intervalSeconds} s`, run.throughputMessagesPerSecond]), formatLegacyThroughput);
+  table('experiment-table-body', experiments.map(run => [
+    `${run.intervalSeconds} s`, run.messageCount, fmt(run.averageLatencyMs, formatLatencyTable),
+    fmt(run.p95LatencyMs, formatLatencyTable), fmt(run.throughputMessagesPerSecond, formatThroughputTable),
+    fmt(run.successRatePercent, formatSuccessRate),
+  ]), ['Messages', 'Average', 'P95', 'Throughput', 'Success']);
+  for (const key of ['backend', 'python']) {
+    const test = legacy?.testSummary?.[key];
+    const known = Number.isSafeInteger(test?.passed) && Number.isSafeInteger(test?.total);
+    text(`${key}-test-count`, known ? `${test.passed}/${test.total}` : unknown);
+    text(`${key}-test-note`, known ? test.verified === true ? 'Verified in source run' : 'Unverified in source fixture' : '');
   }
+}
 
-  el.source.textContent = `Source: ${data.source}`;
+const formatLegacyLatency = value => fmt(value, formatLatencyCard);
+const formatLegacyThroughput = value => fmt(value, formatThroughputCard);
 
-  const sorted = data.experiments
-    .slice()
-    .sort((a, b) => b.intervalSeconds - a.intervalSeconds);
-  const latest = sorted[sorted.length - 1];
+function render() {
+  const stage = stageSelect.value;
+  const v2 = stage === 'v2';
+  const experiment = stage === 'v1' ? legacyRows().find(run => String(run.intervalSeconds) === runSelect.value) : null;
+  const trial = v2 ? summary?.trials.find(trial => trial.id === runSelect.value) : null;
+  const campaign = history?.[stage];
+  const timings = trial?.timingsMilliseconds;
+  const hasEvidence = v2 ? Boolean(trial) : Boolean(campaign || experiment);
+  const boundary = coverageSelect.value;
+  const match = coverage(trial?.stages[boundary]);
 
-  el.avgLatency.textContent = formatLatencyCard(latest.averageLatencyMs);
-  el.p95Latency.textContent = formatLatencyCard(latest.p95LatencyMs);
-  el.throughput.textContent = formatThroughputCard(
-    latest.throughputMessagesPerSecond,
-  );
-  el.successRate.textContent = formatSuccessRate(latest.successRatePercent);
+  text('measurement-provenance', loading ? 'Loading evidence' : v2
+    ? summary?.scope === 'SYNTHETIC_CHECK' ? 'Synthetic verification'
+      : summary ? 'Live CARLA capture · recorded' : 'V2 measurements pending'
+    : hasEvidence ? 'Historical evidence' : 'Historical evidence unavailable');
+  text('measurement-status', loading ? 'Loading measurement sources…' : v2
+    ? summaryError ? 'Configured V2 measurement summary unavailable or invalid.'
+      : trial ? 'V2 acceptance collector output.' : 'Joined V2 measurements pending.'
+    : hasEvidence ? 'Recorded runs with distinct measurement boundaries.' : 'Historical source unavailable.');
+  text('perf-source', v2 ? (trial ? 'V2 acceptance measurement collector' : pending)
+    : experiment ? legacy.source : campaign?.evidence);
+  text('measurement-sha', v2 ? summary?.implementationSha : null);
+  text('clock-uncertainty', v2 ? fmt(summary?.clockUncertaintyMs, value => `${value} ms`) : null);
+  const evidencePath = v2 ? measurementProcedure : experiment ? 'experiments/results/experiment-summary.csv'
+    : campaign ? (stage === 'mvp' ? 'evidence/v1/mvp-timings-20261108T010116457743Z.csv'
+      : 'evidence/v1/verification-20261115T024001Z/statistics.json') : null;
+  el('evidence-link').href = evidencePath ? `${repoEvidence}/${evidencePath}` : stageEvidence;
 
-  renderBarChart(
-    el.latencyChart,
-    sorted,
-    "averageLatencyMs",
-    "var(--color-blue)",
-    "ms",
-  );
-  renderBarChart(
-    el.throughputChart,
-    sorted,
-    "throughputMessagesPerSecond",
-    "var(--color-teal)",
-    "msg/s",
-  );
+  text('summary-avg-latency', formatLegacyLatency(experiment?.averageLatencyMs));
+  text('summary-p95-latency', formatLegacyLatency(experiment?.p95LatencyMs));
+  text('summary-throughput', formatLegacyThroughput(experiment?.throughputMessagesPerSecond));
+  text('summary-success-rate', fmt(experiment?.successRatePercent, formatSuccessRate));
+  text('summary-detection', v2 && !trial ? pending : seconds(median(timings?.groundTruthToFaultSourceMs)));
+  text('summary-recovery', v2 && !trial ? pending : seconds(median(timings?.groundTruthClearToRecoveredSourceMs)));
+  text('summary-coverage', v2 && !trial ? pending : percent(match));
+  text('summary-timeouts', v2 ? (summary ? summary.trials.filter(run => run.status === 'TIMED_OUT').length : pending) : unknown);
+  renderCoverage(trial, v2);
 
-  el.tableBody.innerHTML = "";
-  sorted.forEach((e) => {
-    const tr = document.createElement("tr");
-    tr.innerHTML = `
-      <td>${e.intervalSeconds}s</td>
-      <td>${e.messageCount}</td>
-      <td>${formatLatencyTable(e.averageLatencyMs)}</td>
-      <td>${formatLatencyTable(e.p95LatencyMs)}</td>
-      <td>${formatThroughputTable(e.throughputMessagesPerSecond)}</td>
-      <td>${formatSuccessRate(e.successRatePercent)}</td>
-    `;
-    el.tableBody.appendChild(tr);
-  });
+  text('run-status', trial ? [
+    `${trial.id} · ${trial.status}`, trial.reason, `${trial.clockConflicts.length} clock conflicts excluded`,
+  ].filter(Boolean).join(' · ') : experiment ? `Historical pipeline experiment · ${experiment.intervalSeconds} s publication interval`
+    : v2 ? 'No V2 trial selected.' : 'Historical command-to-observation campaign.');
+  const details = v2 ? timingRows.map(([key, title]) => [
+    title, trial ? seconds(median(timings?.[key])) : pending, trial ? timings?.[key]?.n : null,
+  ]) : experiment ? [
+    ['Average latency', formatLegacyLatency(experiment.averageLatencyMs), experiment.messageCount],
+    ['P95 latency', formatLegacyLatency(experiment.p95LatencyMs), experiment.messageCount],
+    ['Throughput', formatLegacyThroughput(experiment.throughputMessagesPerSecond), experiment.messageCount],
+    ['Success rate', fmt(experiment.successRatePercent, formatSuccessRate), experiment.messageCount],
+  ] : [
+    ['Command to observed MQTT fault (median)', seconds(campaign?.injectMs), campaign?.sampleCount],
+    ['Command to observed MQTT recovery (median)', seconds(campaign?.clearMs), campaign?.sampleCount],
+  ];
+  table('run-rows', details, ['Result', 'Samples']);
+  const observed = trial ? Object.entries(trial.resources).map(([target, usage]) => [
+    target, percent(median(usage?.cpuPercent)), bytes(median(usage?.memoryBytes)), sampleCount(usage?.cpuPercent),
+  ]) : [];
+  const resource = stage === 'v1' ? campaign?.resource : null;
+  if (resource) observed.push([
+    'V1 Ditto connectivity container (historical)', percent(resource.cpuPercentMedian),
+    `${resource.memoryMiBMin}–${resource.memoryMiBMax} MiB observed range`, resource.sampleCount,
+  ]);
+  table('resource-rows', observed.length ? observed : [
+    ['No resource samples', v2 && !trial ? pending : unknown, v2 && !trial ? pending : unknown, unknown],
+  ], ['CPU median', 'Memory', 'Samples']);
+}
 
-  const { backend, python } = data.testSummary;
-  el.backendCount.textContent = `${backend.passed}/${backend.total}`;
-  el.pythonCount.textContent = `${python.passed}/${python.total}`;
-  if (!backend.verified) {
-    el.backendNote.textContent =
-      "Not run in this environment \u2014 confirm via mvn test";
-  }
-  if (python.verified) {
-    el.pythonNote.textContent = "Verified this run";
-    el.pythonNote.classList.add("test-summary__note--green");
-  }
-})();
+stageSelect.addEventListener('change', () => { selectRuns(); render(); });
+runSelect.addEventListener('change', render);
+coverageSelect.addEventListener('change', render);
+selectRuns();
+render();
+const [legacyResult, historyResult, summaryResult] = await Promise.allSettled([
+  api.getResults(), api.getHistorical(), api.getMeasurementSummary(),
+]);
+legacy = settledValue(legacyResult);
+history = settledValue(historyResult);
+summary = settledValue(summaryResult);
+summaryError = summaryResult.status === 'rejected';
+loading = false;
+selectRuns();
+renderComparison();
+renderLegacy();
+render();

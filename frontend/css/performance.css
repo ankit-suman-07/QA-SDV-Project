@@ -1,0 +1,84 @@
+.performance-page :is(.performance-controls, .performance-filter) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.performance-page .performance-filter { min-width: 0; }
+.performance-page .performance-controls label { font-weight: 650; }
+.performance-page .performance-controls select { min-width: 7rem; max-width: 100%; }
+.performance-page #measurement-status { flex-basis: 100%; margin: 0; }
+
+.performance-page .performance-metrics {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+.performance-page .performance-metrics > div {
+  padding: 9px 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+.performance-page .performance-metrics dt { font-weight: 650; }
+.performance-page .performance-metrics dd {
+  margin: 3px 0 0;
+  color: var(--fleet-ink);
+  font-size: clamp(1.13rem, 2vw, 1.6rem);
+  font-weight: 750;
+  font-variant-numeric: tabular-nums;
+}
+
+.performance-page .performance-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr);
+  grid-template-areas: "compare coverage" "details resources" "evidence tests";
+  gap: 9px;
+}
+.performance-page .performance-comparison { grid-area: compare; }
+.performance-page .performance-coverage { grid-area: coverage; }
+.performance-page .performance-details { grid-area: details; }
+.performance-page .performance-resources { grid-area: resources; }
+.performance-page .performance-evidence { grid-area: evidence; }
+.performance-page .performance-tests { grid-area: tests; }
+
+.performance-page .performance-chart {
+  display: grid;
+  gap: 5px;
+  margin: 8px 0;
+}
+.performance-page .performance-chart > div {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(44px, 1fr) minmax(max-content, 0.65fr);
+  gap: 6px;
+  align-items: center;
+  padding: 5px 0;
+  border-bottom: 1px solid var(--fleet-line);
+  overflow-wrap: anywhere;
+}
+.performance-page .performance-chart :is(dd, dt) { margin: 0; }
+.performance-page .performance-chart meter { width: 100%; accent-color: #42694d; }
+.performance-page .performance-bar {
+  display: block;
+  height: 0.62rem;
+  background: #e3e8ef;
+  border-radius: 6px;
+  overflow: hidden;
+}
+.performance-page .performance-bar span { display: block; height: 100%; background: #71977f; }
+.performance-page .performance-chart strong { text-align: end; font-variant-numeric: tabular-nums; }
+.performance-page .performance-legacy-charts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+.performance-page .fleet-fields > div + div { border-top: 1px solid var(--fleet-line); }
+
+@media (max-width: 900px) {
+  .performance-page .performance-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "compare" "coverage" "details" "resources" "evidence" "tests";
+  }
+  .performance-page .performance-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .performance-page .performance-legacy-charts { grid-template-columns: minmax(0, 1fr); }
+}
