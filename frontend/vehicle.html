@@ -8,6 +8,7 @@
   <link rel="stylesheet" href="css/layout.css" />
   <link rel="stylesheet" href="css/components.css" />
   <link rel="stylesheet" href="css/fleet.css" />
+  <link rel="stylesheet" href="css/vehicles.css" />
 </head>
 <body class="fleet-page vehicles-page">
   <div class="app-shell">
@@ -65,6 +66,16 @@
         <dl id="vehicle-metrics"></dl>
       </section>
       <div class="vehicle-details">
+        <section class="fleet-panel fleet-recovery" aria-labelledby="health-title">
+          <h2 id="health-title">Health and recovery</h2>
+          <dl class="fleet-fields">
+            <div><dt>Active faults</dt><dd id="active-faults">Unknown</dd></div>
+            <div><dt>Recovery</dt><dd id="recovery-state">Unknown</dd></div>
+            <div><dt>Recovery start (UTC)</dt><dd id="recovery-start">Unknown</dd></div>
+            <div><dt>Source silent</dt><dd id="source-silent">Unknown</dd></div>
+            <div><dt>Front LiDAR validity</dt><dd id="sensor-validity">Unknown</dd></div>
+          </dl>
+        </section>
         <section class="fleet-panel fleet-observation" aria-labelledby="observation-title">
           <h2 id="observation-title">Observation details</h2>
           <dl class="fleet-fields">
@@ -75,16 +86,6 @@
             <div><dt>Generation</dt><dd id="generation">Unknown</dd></div>
             <div><dt>Sequence</dt><dd id="sequence">Unknown</dd></div>
             <div><dt>Frame</dt><dd id="frame">Unknown</dd></div>
-          </dl>
-        </section>
-        <section class="fleet-panel fleet-recovery" aria-labelledby="health-title">
-          <h2 id="health-title">Health and recovery</h2>
-          <dl class="fleet-fields">
-            <div><dt>Active faults</dt><dd id="active-faults">Unknown</dd></div>
-            <div><dt>Recovery</dt><dd id="recovery-state">Unknown</dd></div>
-            <div><dt>Recovery start (UTC)</dt><dd id="recovery-start">Unknown</dd></div>
-            <div><dt>Source silent</dt><dd id="source-silent">Unknown</dd></div>
-            <div><dt>Front LiDAR validity</dt><dd id="sensor-validity">Unknown</dd></div>
           </dl>
         </section>
       </div>

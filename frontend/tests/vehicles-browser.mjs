@@ -14,6 +14,7 @@ const two = { ...examples.availableSynthetic, lidar: recovery.lidar, healthStatu
   recoveryStartedAt: recovery.recoveryStartedAt, sourceSilent: recovery.sourceSilent };
 const three = { vehicleId: 'vehicle-003', thingId: 'sdv:vehicle-003', availability: 'UNAVAILABLE' };
 const origin = 'http://localhost:19086';
+const testTime = new Date('2026-01-01T00:00:01.200Z');
 const browser = await chromium.launch({
   executablePath: process.env.CHROME_PATH ?? '/usr/bin/google-chrome',
   args: ['--no-sandbox'],
@@ -21,6 +22,7 @@ const browser = await chromium.launch({
 try {
   const page = await browser.newPage({ viewport: { width: 1440, height: 900 } });
   page.setDefaultTimeout(5000);
+  await page.clock.setFixedTime(testTime);
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
   await page.addInitScript(() => {
@@ -29,6 +31,7 @@ try {
   });
   let hold, release, delivered;
   let disconnected = false;
+  let mismatched = false;
   await page.route(`${origin}/**`, async route => {
     const path = new URL(route.request().url()).pathname;
     if (path === '/api/v2/fleet') return route.fulfill({
@@ -48,9 +51,9 @@ try {
       return route.fulfill({ json: two });
     }
     if (path === '/api/v2/vehicles/vehicle-003/state')
-      return route.fulfill(disconnected ? { status: 503, json: {} } : { json: three });
+      return route.fulfill(disconnected ? { status: 503, json: {} } : { json: mismatched ? one : three });
     if (path === '/api/vehicles/vehicle-001/state')
-      return route.fulfill({ json: { ...legacy.state, sourceTimestamp: new Date().toISOString() } });
+      return route.fulfill({ json: { ...legacy.state, sourceTimestamp: testTime.toISOString() } });
     if (path === '/api/vehicles/vehicle-001/health') return route.fulfill({ json: legacy.health });
     if (path.startsWith('/api/')) return route.fulfill({ status: 404, json: {} });
     const type = { html: 'text/html', js: 'text/javascript', css: 'text/css' }[path.split('.').at(-1)];
@@ -84,7 +87,17 @@ try {
   await see('vehicle-status', 'Unavailable');
   release();
   await late;
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
   assert.equal(await page.locator('#metric-speed').textContent(), 'Unknown');
+  assert.equal(await page.locator('#thing-id').textContent(), three.thingId);
+  mismatched = true;
+  await page.click('#refresh');
+  await see('vehicle-status', 'Disconnected');
+  assert.equal(await page.locator('#thing-id').textContent(), three.thingId);
+  mismatched = false;
+  await page.click('#refresh');
+  await see('vehicle-status', 'Unavailable');
+  await capture('desktop-unavailable');
   disconnected = true;
   await page.click('#refresh');
   await see('vehicle-status', 'Disconnected');
@@ -99,6 +112,7 @@ try {
   await see('sensor-validity', 'Valid');
   await see('last-event', two.lastEventId);
   await see('source-timestamp', two.sourceTimestamp);
+  await see('source-age', '1s ago');
   assert.equal(await page.locator('[aria-current=page]').textContent(), 'Vehicles');
   assert.equal(await page.locator('#vehicle-select').evaluate(node => node === document.activeElement), true);
   await capture('desktop-recovering');
