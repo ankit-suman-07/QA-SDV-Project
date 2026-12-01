@@ -68,7 +68,8 @@ generation. Only one runner may use a CARLA world at a time. The runner creates
 server reports, so two host names for one server compete for the same file. It is
 taken before any world change and released on every exit path, including startup
 and cleanup failures; `docker stop` (SIGTERM) also runs cleanup. A run killed with
-SIGKILL leaves the file behind, and the next runner's error names it. The runner
+SIGKILL leaves the file behind, and the next runner's error names it; if no runner
+is active, delete that `world-<episode>.owner` from the host-level directory above. The runner
 also refuses a world that already has vehicles named `vehicle-001..003`, and
 `run-fleet.sh` keeps its per-host container name as a second, same-alias guard.
 Each run claims the next generation there before writing anything, so a

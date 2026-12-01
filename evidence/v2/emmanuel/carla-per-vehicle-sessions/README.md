@@ -31,6 +31,12 @@ Baseline: `main` at `b0ae363`. Branch `emmanuel/feature/v2-carla-per-vehicle-ses
 With per-vehicle sessions both fail on the missing top-level key instead of
 applying one session to all three vehicles.
 
+**Resolved 2026-11-30 by #77** (`20c238a` on `main`): `prepare.py` and
+`observation_mapping.py` read each vehicle's session from its row. Replaying the live
+per-vehicle run through #77's consumer with the original manifest accepted
+299/299/249 with each vehicle's own session, and `prepare.py manifest` produced the
+correct per-vehicle `sessions.json` (see "Review fixes" below).
+
 ## Checks
 
 - Tests: `test_per_vehicle_sessions.py` (sessions file rules incl. the synthetic
