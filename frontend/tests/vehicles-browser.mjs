@@ -127,6 +127,7 @@ try {
   await page.goto(origin + '/vehicle.html?legacy');
   assert.deepEqual(await page.locator('#vehicle-select option').allTextContents(), ['vehicle-001']);
   await see('metric-temperature', '89 °C');
+  await page.waitForSelector('#telemetry-chart circle');
   await see('vehicle-health', 'Healthy');
   await see('metric-speed', 'Unknown');
   assert.deepEqual(errors, []);

@@ -92,6 +92,7 @@ select.disabled = ids.length === 1;
 element('vehicle-metrics').innerHTML = metrics.map(metricMarkup).join('');
 element('fixture-controls').hidden = !mock;
 element('vehicle-roster').hidden = !v2;
+element('legacy-trend').hidden = v2;
 
 const rows = new Map();
 if (v2) for (const id of ids) {
@@ -110,6 +111,34 @@ if (v2) for (const id of ids) {
   rows.set(id, row);
 }
 
+const trend = new Map();
+const trendWindowMs = 30_000;
+
+function renderLegacyTrend(vehicle, ageMs, lastKnown) {
+  const time = Date.parse(vehicle?.sourceTimestamp);
+  const value = vehicle?.telemetry?.coolantTemperatureCelsius;
+  const cutoff = Date.now() - trendWindowMs;
+  if (!lastKnown && ageMs !== null && ageMs >= 0 && Number.isFinite(value)) trend.set(time, value);
+  for (const time of trend.keys()) if (time < cutoff) trend.delete(time);
+  const samples = [...trend].sort(([a], [b]) => a - b);
+  const keys = samples.map(([, value]) => value);
+  const low = Math.min(0, ...keys);
+  const high = Math.max(150, ...keys);
+  const points = samples.map(([time, value]) => [
+    Math.round(8 + 544 * (time - cutoff) / trendWindowMs),
+    Math.round(112 - 104 * (value - low) / (high - low)),
+  ]);
+  // Coordinates derive only from finite source timestamps and temperatures.
+  element('telemetry-chart').innerHTML = points.length ? `
+    <line x1="8" y1="112" x2="552" y2="112" stroke="var(--fleet-line)" />
+    <polyline points="${points.map(point => point.join(',')).join(' ')}"
+      fill="none" stroke="#42694d" stroke-width="2" />
+    ${points.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#42694d" />`).join('')}
+  ` : '';
+  text('trend-status', points.length ? `${points.length} · observed in the last 30 seconds`
+    : 'Waiting for a fresh temperature sample.');
+}
+
 function render({ selectedId, vehicle, vehicleLoading, vehicleError, fleet, fleetError }) {
   const freshness = getFreshness(vehicle?.sourceTimestamp, CONFIG.STALE_AFTER_MS);
   const availability = vehicle?.availability;
@@ -122,6 +151,7 @@ function render({ selectedId, vehicle, vehicleLoading, vehicleError, fleet, flee
           : availability === 'AVAILABLE' ? 'Available · latest backend observation'
             : vehicle?.sourceTimestamp ? 'Connected · source observation received' : 'Source freshness unknown');
   element('preview-label').hidden = !(mock || CONFIG.FLEET_PREVIEW || vehicle?.mock === true || fleet?.mock === true);
+  if (!v2) renderLegacyTrend(vehicle, freshness.ageMs, lastKnown);
   text('thing-id', vehicle?.thingId);
   renderHealth(element('vehicle-health'), vehicle?.healthStatus, lastKnown);
   renderAvailability(element('vehicle-availability'), vehicleError ? null : availability);
@@ -184,7 +214,10 @@ function refresh() {
 
 select.addEventListener('change', () => choose(select.value));
 element('refresh').addEventListener('click', refresh);
-element('fixture-select').addEventListener('change', () => choose(select.value));
+element('fixture-select').addEventListener('change', () => {
+  trend.clear();
+  choose(select.value);
+});
 element('disconnect-toggle').addEventListener('change', () => choose(select.value));
 document.addEventListener('visibilitychange', refresh);
 choose(ids.includes(initial) ? initial : ids[0]);
