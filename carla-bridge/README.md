@@ -35,7 +35,7 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 |---|---|---|
 | `DURATION_SECONDS` | 30 | simulated seconds to record |
 | `DRIVE` | 0 | 1 = Traffic Manager autopilot, 0 = parked |
-| `SPAWN_POINTS` | 1,2,3 | map spawn-point indices for vehicle-001..003 |
+| `SPAWN_POINTS` | 1,88,105 | map spawn-point indices for vehicle-001..003; the defaults each have >= 45 m of straight lane ahead (room for the road obstruction) and are >= 142 m apart (no vehicle in another's LiDAR region). Runs before 2026-11-30 used 1,2,3 |
 | `SEED` | 7 | Traffic Manager seed |
 | `EXPECT_MAP` | Town10HD_Opt | refuses to run on another map |
 | `BROKER_ENDPOINTS` | unset (`kuksa-00N:55555`) | KUKSA `host:port` for vehicle-001,002,003, written into the manifest for the publisher, e.g. `127.0.0.1:55556,127.0.0.1:55557,127.0.0.1:55558` (acceptance runbook ports) |
@@ -43,6 +43,7 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 | `SCENARIO` | unset | timeline file in `carla-bridge/scenarios/` |
 | `SESSION_ID` + `SESSION_GENERATION` | unset | an externally approved session (e.g. generation 1 for the initial C5 integration); both or neither; the generation must exceed any persisted one |
 | `SESSIONS_FILE` | unset | distinct authorized generation-1 sessions per vehicle in the #73 `sessions.json` schema (`{"vehicle-00N": {"sessionId", "sessionGeneration": 1}}`, optionally under `"sessions"`); validated before CARLA is touched; exclusive with `SESSION_ID` |
+| `SPECTATOR` | unset | `vehicle-00N`: CARLA's window camera follows that vehicle every tick; `auto`: it follows whichever vehicle last received an inject or clear (vehicle-001 until then), so selecting a vehicle on the dashboard and injecting shows that vehicle, so the run and injected obstructions are visible. Uses the runner's own client; do not connect other clients to watch (a second client has hung CARLA under Wine) |
 | `RUNNER_STATE` | `carla-bridge/state` | runner state directory; use a fresh, dedicated one for an approved generation-1 run |
 
 Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):

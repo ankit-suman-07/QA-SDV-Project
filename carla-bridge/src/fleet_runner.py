@@ -18,7 +18,7 @@ SCENARIO=<file> applies a timeline; DURATION_SECONDS=0 runs until SIGINT/SIGTERM
 Session generation is claimed from SESSION_STATE before anything is written.
 
 Environment: CARLA_HOST (host.docker.internal), CARLA_PORT (2000),
-DURATION_SECONDS (30), OUT_DIR (/out), SPAWN_POINTS ("1,2,3"),
+DURATION_SECONDS (30), OUT_DIR (/out), SPAWN_POINTS ("1,88,105"),
 EXPECT_MAP (Town10HD_Opt), DRIVE (0 = parked, 1 = autopilot), SEED (7),
 SESSION_STATE (/state/session-state.json),
 BROKER_ENDPOINTS (host:port x3 for vehicle-001..003; default kuksa-00N:55555),
@@ -39,13 +39,16 @@ import carla
 
 from carla_observation import to_json_line
 from scenario_provider import serve
-from ground_truth import expected_distance, ground_truth_line
+from ground_truth import ground_truth_line
 from line_sink import LineSink
 from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints, session_of
 from scenario_control import ScenarioControl
 from scenario_timeline import due, load_timeline, one_per_vehicle
 from session_state import claim_session, claim_vehicle_sessions, ensure_fresh_state, world_lock
 from sessions_file import load_sessions
+from approach import (APPROACH_METERS, CRUISE_KMH, MIN_APPROACH_METERS, gap_to_face,
+                      speed_command, straight_ahead)
+from spectator import camera_target, chase_pose, parse_spectator
 from vehicle_stream import VehicleStream, pace_delay
 
 FIXED_DELTA_SECONDS = 0.1
@@ -60,8 +63,9 @@ LIDAR_ATTRIBUTES = {
     "sensor_tick": "0.0",
 }
 SENSOR_TIMEOUT_SECONDS = 2.0
-PROP_BLUEPRINT = "static.prop.streetbarrier"
-PROP_OFFSET_METERS = 3.0          # prop origin ahead of the sensor; near face ~2.4 m
+PROP_BLUEPRINT = "static.prop.trafficwarning"  # 2.9 m wide: detected from 30 m
+# Obstruction: a fixed obstacle placed in the target car's lane APPROACH_METERS ahead;
+# the car drives toward it and slows/stops from its own LiDAR reading (approach.py).
 DEGRADED_RANGE_METERS = "1.0"     # temporary sensor whose scans are empty (INVALID_FRAME)
 WARMUP_TICKS = 10
 
@@ -133,11 +137,69 @@ class ScenarioWorld:
     scans). Each apply returns (ok, ground-truth line).
     """
 
-    def __init__(self, world, blueprints, manifest, vehicles, mounts):
+    def __init__(self, world, blueprints, manifest, vehicles, mounts, traffic=None):
         self.world, self.blueprints, self.manifest = world, blueprints, manifest
+        self.traffic = traffic  # callable returning the synchronous Traffic Manager
         self.vehicles = {vid: (actor, sensor) for vid, actor, sensor, _ in vehicles}
         self.mounts = mounts
         self.props, self.dropout, self.degraded = {}, set(), {}
+        self.obstacles = {}  # vid -> {"manual": bool, "braking": bool, "stopped": bool}
+        self.last_target = None  # last vehicle an inject/clear named (SPECTATOR=auto)
+
+    def active(self, vid):
+        return vid in self.obstacles
+
+    def advance(self, frame, simulation_seconds):
+        return []  # road obstruction changes come from control(), not a schedule
+
+    def _gap(self, vid, placed=None):
+        """Geometric ground truth: sensor to the obstacle's near face along the heading.
+
+        `placed` is the spawn location: a just-spawned actor reports the origin until
+        the next tick in synchronous mode."""
+        actor, _ = self.vehicles[vid]
+        prop = self.props[vid]
+        t = actor.get_transform()
+        sensor = t.transform(carla.Location(x=self.mounts[vid]["x"]))
+        p = placed if placed is not None else prop.get_transform().location
+        return gap_to_face((sensor.x, sensor.y), t.rotation.yaw, (p.x, p.y),
+                           prop.bounding_box.extent.x)
+
+    def control(self, vid, distance, frame, simulation_seconds):
+        """Slow and stop an obstructed car from its own measured distance and speed.
+
+        Far away the autopilot keeps driving; within SLOW_FROM_METERS the runner takes
+        over throttle and brake along a stopping curve. Returns ground-truth lines for
+        the TAKEOVER, BRAKING and STOPPED transitions."""
+        state = self.obstacles.get(vid)
+        if state is None:
+            return []
+        actor, _ = self.vehicles[vid]
+        v = actor.get_velocity()
+        speed = (v.x * v.x + v.y * v.y) ** 0.5
+        command = speed_command(distance, speed)
+        if command is None or command[0] == "cruise":
+            return []
+        wall, lines = datetime.now(timezone.utc), []
+        def line(event):
+            return self._line(vid, "LIDAR_OBSTRUCTION", event, "VEHICLE", (None, None), frame,
+                              simulation_seconds, wall,
+                              {"distanceMeters": self._gap(vid), "measuredMeters": distance,
+                               "speedMetersPerSecond": round(speed, 2)},
+                              prop=self.props[vid])
+        _, throttle, brake = command
+        if not state["manual"]:
+            actor.set_autopilot(False)
+            state["manual"] = True
+            lines.append(line("TAKEOVER"))
+        actor.apply_control(carla.VehicleControl(throttle=throttle, brake=brake))
+        if brake == 1.0 and not state["braking"]:
+            state["braking"] = True
+            lines.append(line("BRAKING"))
+        if state["braking"] and not state["stopped"] and speed < 0.1:
+            state["stopped"] = True
+            lines.append(line("STOPPED"))
+        return lines
 
     def owned(self):
         return list(self.props.values()) + [sensor for sensor, _ in self.degraded.values()]
@@ -156,6 +218,7 @@ class ScenarioWorld:
             simulation_seconds=simulation_seconds, wall_utc=wall, expected=expected)
 
     def apply(self, vid, action, trigger, ids, frame, simulation_seconds):
+        self.last_target = vid
         wall = datetime.now(timezone.utc)
         actor, sensor = self.vehicles[vid]
         sensor_x = self.mounts[vid]["x"]
@@ -164,26 +227,57 @@ class ScenarioWorld:
                               expected, prop=prop)
         try:
             if action in ("INJECT_SCENARIO", "INJECT_OBSTRUCTION"):
-                if vid in self.props:
+                if vid in self.obstacles:
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": True})
+                lane = self.world.get_map().get_waypoint(actor.get_location())
+                # Place the obstacle on the straight part of the lane ahead (up to
+                # APPROACH_METERS): the runner brakes without steering near the end.
+                headings = [lane.transform.rotation.yaw] if lane is not None else []
+                for step in range(1, int(APPROACH_METERS) + 1):
+                    nxt = lane.next(float(step)) if lane is not None else []
+                    if not nxt:
+                        break
+                    headings.append(nxt[0].transform.rotation.yaw)
+                reach = straight_ahead(headings) if headings else 0.0
+                if reach < MIN_APPROACH_METERS:
+                    return False, line("LIDAR_OBSTRUCTION", "FAILED",
+                                       {"error": f"only {reach} m of straight lane ahead"})
+                spot = lane.next(reach)[0].transform
                 prop = self.world.spawn_actor(
                     self.blueprints.find(PROP_BLUEPRINT),
-                    carla.Transform(carla.Location(x=sensor_x + PROP_OFFSET_METERS, z=SENSOR_Z_METERS - 1.0)),
-                    attach_to=actor)
+                    carla.Transform(spot.location, carla.Rotation(yaw=spot.rotation.yaw)))
                 self.props[vid] = prop
-                box = prop.bounding_box
-                expected = expected_distance(sensor_x, sensor_x + PROP_OFFSET_METERS + box.location.x,
-                                             box.extent.x)
+                self.obstacles[vid] = {"manual": False, "braking": False, "stopped": False}
+                traffic = self.traffic()
+                actor.set_autopilot(True, traffic.get_port())
+                path = [w[0].transform.location for d in (5.0, 10.0, 15.0, 20.0, 25.0)
+                        if d < reach and (w := lane.next(d))]
+                if hasattr(traffic, "set_path"):
+                    traffic.set_path(actor, path)
+                traffic.set_desired_speed(actor, CRUISE_KMH)
+                loc, car = spot.location, actor.get_transform()
                 return True, line("LIDAR_OBSTRUCTION", "INJECTED",
-                                  {"distanceMeters": expected, "sensorAvailable": True}, prop=prop)
+                                  {"distanceMeters": self._gap(vid, spot.location),
+                                   "sensorAvailable": True, "placedAheadMeters": reach,
+                                   "obstacle": {"x": round(loc.x, 2), "y": round(loc.y, 2),
+                                                "yaw": round(spot.rotation.yaw, 1)},
+                                   "vehicle": {"x": round(car.location.x, 2),
+                                               "y": round(car.location.y, 2),
+                                               "yaw": round(car.rotation.yaw, 1)}},
+                                  prop=prop)
             if action in ("CLEAR_SCENARIO", "CLEAR_OBSTRUCTION"):
-                prop = self.props.pop(vid, None)
-                if prop is None:
+                prop = self.props.get(vid)
+                if vid not in self.obstacles or prop is None:
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
                 if not prop.destroy():
-                    self.props[vid] = prop
                     return False, line("LIDAR_OBSTRUCTION", "CLEAR_FAILED", {}, prop=prop)
-                return True, line("LIDAR_OBSTRUCTION", "CLEARED", {"obstructionRemoved": True}, prop=prop)
+                del self.props[vid], self.obstacles[vid]
+                traffic = self.traffic()
+                actor.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0))
+                actor.set_autopilot(True, traffic.get_port())
+                traffic.set_desired_speed(actor, CRUISE_KMH)
+                return True, line("LIDAR_OBSTRUCTION", "CLEARED", {"obstructionRemoved": True},
+                                  prop=prop)
             if action == "DROPOUT_START":
                 self.dropout.add(vid)
                 return True, line("DROPOUT", "DROPOUT_STARTED", {"observations": "none"})
@@ -230,6 +324,8 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     """
     touched = {step.vehicle_id for step in steps}
     applied = []  # (vehicle, control or None, change or None, ok, ground line)
+    for ok, ground in scenario_world.advance(next_frame, next_seconds):
+        applied.append((json.loads(ground)["vehicleId"], None, None, ok, ground))
     for step in steps:
         ok, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
                                           (None, None), next_frame, next_seconds)
@@ -248,7 +344,7 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
         for vid, control, change, _, ground in applied:
             if control is not None:
                 control.complete(change, False, json.loads(ground),
-                                 world_active=vid in scenario_world.props)
+                                 world_active=scenario_world.active(vid))
         raise
     verified = wanted == next_frame
     for vid, control, change, ok, ground in applied:
@@ -256,8 +352,16 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
             truth.write(ground)
         if control is not None:
             control.complete(change, ok and verified, json.loads(ground),
-                             world_active=vid in scenario_world.props)
+                             world_active=scenario_world.active(vid))
     return wanted
+
+
+def follow(world, actor):
+    """Move CARLA's window camera behind `actor` (this runner's own client)."""
+    t = actor.get_transform()
+    x, y, z, pitch, yaw = chase_pose(t.location.x, t.location.y, t.location.z, t.rotation.yaw)
+    world.get_spectator().set_transform(
+        carla.Transform(carla.Location(x=x, y=y, z=z), carla.Rotation(pitch=pitch, yaw=yaw)))
 
 
 def session_summary(manifest):
@@ -281,7 +385,7 @@ def main(connect=lambda host, port: carla.Client(host, port)):
     out = Path(env("OUT_DIR", "/out"))
     out.mkdir(parents=True, exist_ok=True)
     duration = float(env("DURATION_SECONDS", "30"))
-    spawn_indices = [int(i) for i in env("SPAWN_POINTS", "1,2,3").split(",")]
+    spawn_indices = [int(i) for i in env("SPAWN_POINTS", "1,88,105").split(",")]
     expect_map = env("EXPECT_MAP", "Town10HD_Opt")
     drive = env("DRIVE", "0") == "1"
     seed = int(env("SEED", "7"))
@@ -291,6 +395,7 @@ def main(connect=lambda host, port: carla.Client(host, port)):
     brokers = parse_broker_endpoints(env("BROKER_ENDPOINTS", "")) if env("BROKER_ENDPOINTS", "") else None
     timeline = load_timeline(env("SCENARIO", "")) if env("SCENARIO", "") else []
     control_base = int(env("CONTROL_PORT_BASE", "8190")) if env("CONTROL", "0") == "1" else None
+    spectator = parse_spectator(env("SPECTATOR", ""))
     approved_id, approved_generation = approved_session()
     # Distinct authorized sessions per vehicle (#73 sessions.json), or one session.
     sessions = load_sessions(env("SESSIONS_FILE", "")) if env("SESSIONS_FILE", "") else None
@@ -316,13 +421,15 @@ def main(connect=lambda host, port: carla.Client(host, port)):
             # Recheck now that this runner owns the world, before CARLA changes.
             ensure_fresh_state(os.path.dirname(state_path) or ".")
         run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
-            timeline, control_base, state_path, approved_id, approved_generation, sessions)
+            timeline, control_base, state_path, approved_id, approved_generation, sessions,
+            spectator)
     finally:
         ownership.release()
 
 
 def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, brokers,
-        timeline, control_base, state_path, approved_id, approved_generation, sessions=None):
+        timeline, control_base, state_path, approved_id, approved_generation, sessions=None,
+        spectator=None):
     map_name = world.get_map().name
     if not map_name.endswith(expect_map):
         raise SystemExit(f"loaded map {map_name} is not {expect_map}; load it in CARLA first")
@@ -334,15 +441,22 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
     owned, sensors, summary = [], [], {"cleanup": None}
     servers, scenario_owned, mount_by_vehicle = [], [], {}
     traffic = None
+
+    def traffic_manager():
+        nonlocal traffic
+        if traffic is None:
+            traffic = client.get_trafficmanager()
+            traffic.set_synchronous_mode(True)
+            traffic.set_random_device_seed(seed)
+        return traffic
+
     try:
         settings = world.get_settings()
         settings.synchronous_mode = True
         settings.fixed_delta_seconds = FIXED_DELTA_SECONDS
         world.apply_settings(settings)
-        if drive:
-            traffic = client.get_trafficmanager()
-            traffic.set_synchronous_mode(True)
-            traffic.set_random_device_seed(seed)
+        if drive or control_base is not None or timeline:
+            traffic_manager()  # created up front: creating it mid-run delays an action reply
 
         blueprints = world.get_blueprint_library()
         spawn_points = world.get_map().get_spawn_points()
@@ -355,7 +469,7 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
             mount_by_vehicle[vehicle_id] = mount
             vehicles.append((vehicle_id, actor, sensor, frames))
             if drive:
-                actor.set_autopilot(True, traffic.get_port())
+                actor.set_autopilot(True, traffic_manager().get_port())
 
         for _ in range(WARMUP_TICKS):
             world.tick()
@@ -397,7 +511,8 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
         mounts = {vid: m for vid, m in mount_by_vehicle.items()}
-        scenario_world = ScenarioWorld(world, blueprints, manifest, vehicles, mounts)
+        scenario_world = ScenarioWorld(world, blueprints, manifest, vehicles, mounts, traffic_manager)
+        measured = {vid: None for vid in VEHICLE_IDS}  # last measured front distance
         controls = {}
         if control_base is not None:
             for number, vid in enumerate(VEHICLE_IDS, start=1):
@@ -423,8 +538,15 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                 # At most one change per vehicle per tick: the rest wait a tick.
                 now, later = one_per_vehicle(due(timeline, next_simulation))
                 timeline[:0] = later
+                for vid in VEHICLE_IDS:  # an obstructed car slows/stops from its own reading
+                    for ground in scenario_world.control(vid, measured[vid], next_frame,
+                                                         next_seconds):
+                        truth.write(ground)
                 wanted = apply_and_tick(world, scenario_world, controls, now, truth,
                                         next_frame, next_seconds)
+                watched = camera_target(spectator, scenario_world.last_target)
+                if watched is not None:
+                    follow(world, next(a for v, a, _, _ in vehicles if v == watched))
                 elapsed_simulation = world.get_snapshot().timestamp.elapsed_seconds - simulation_origin
                 if duration > 0 and elapsed_simulation > duration:
                     break
@@ -448,6 +570,9 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                         if observation is None:
                             counts[vid]["stale"] += 1
                         else:
+                            lidar = observation["lidar"]
+                            measured[vid] = (lidar["distanceMeters"] if lidar["sensorAvailable"]
+                                             else None)
                             files[vid].write(to_json_line(observation))
                             counts[vid]["observations"] += 1
                     log.write(json.dumps(entry) + "\n")
