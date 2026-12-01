@@ -74,6 +74,12 @@ class Prop:
         self.destroyed = True
         return True
 
+    def listen(self, callback):
+        pass
+
+    def stop(self):
+        pass
+
 
 class Waypoint:
     bend_at = None  # metres from the car where the lane turns 90 degrees
@@ -229,3 +235,13 @@ def test_the_last_targeted_vehicle_is_remembered(sw):
     assert sw.last_target == "vehicle-003"
     sw.apply("vehicle-001", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)  # even a no-op
     assert sw.last_target == "vehicle-001"
+
+
+def test_a_sensor_fault_stops_the_car_and_recovery_lets_it_drive_on(sw):
+    car = sw.car["vehicle-002"]
+    ok, _ = sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
+    assert ok and not car.autopilot and car.controls[-1].brake == 1.0
+    ok, _ = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.5)
+    assert ok and car.autopilot and car.controls[-1].brake == 0.0
+    assert sw.tm.speeds[2] > 0
+    assert sw.car["vehicle-001"].controls == []            # other cars untouched

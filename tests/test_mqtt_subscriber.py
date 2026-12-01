@@ -210,11 +210,22 @@ class SubscriberTests(unittest.TestCase):
                 self.m.MqttConfig.from_env(values)
 
     def test_run_configures_persistent_client_and_reconnect_backoff(self):
+        self.subscriber._stopping.set()  # return at once; the loop itself is mocked
         self.subscriber.run()
         self.client.manual_ack_set.assert_called_once_with(True)
         self.client.reconnect_delay_set.assert_called_once_with(min_delay=1, max_delay=30)
         self.client.connect_async.assert_called_once_with('localhost', 1883, 60)
-        self.client.loop_forever.assert_called_once_with(retry_first_connection=True)
+
+    def test_run_uses_paho_threaded_loop_so_worker_writes_are_queued(self):
+        # Workers ack and publish receipts from their own threads. With loop_forever on
+        # the caller's thread, Paho writes those packets directly and concurrently with
+        # the network loop, corrupting TLS records. loop_start gives Paho its own network
+        # thread, so other threads only queue packets.
+        self.subscriber._stopping.set()
+        self.subscriber.run()
+        self.client.loop_start.assert_called_once_with()
+        self.client.loop_forever.assert_not_called()
+        self.client.loop_stop.assert_called_once_with()
 
 
 if __name__ == '__main__':

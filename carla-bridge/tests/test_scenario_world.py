@@ -14,6 +14,8 @@ fake_carla = sys.modules.setdefault("carla", types.ModuleType("carla"))
 if not hasattr(fake_carla, "Transform"):
     fake_carla.Transform = lambda location, rotation=None: ("T", location)
     fake_carla.Location = lambda x=0.0, y=0.0, z=0.0: (x, y, z)
+if not hasattr(fake_carla, "VehicleControl"):
+    fake_carla.VehicleControl = lambda throttle=0.0, brake=0.0, steer=0.0: (throttle, brake)
 
 from fleet_runner import ScenarioWorld  # noqa: E402
 from run_manifest import build_manifest  # noqa: E402
@@ -42,6 +44,12 @@ class Actor:
 
     def listen(self, callback):
         pass
+
+    def set_autopilot(self, on, port=None):
+        self.autopilot = on
+
+    def apply_control(self, control):
+        self.control = control
 
     def stop(self):
         pass

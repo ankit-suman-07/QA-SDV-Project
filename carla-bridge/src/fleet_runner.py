@@ -67,7 +67,8 @@ PROP_BLUEPRINT = "static.prop.trafficwarning"  # 2.9 m wide: detected from 30 m
 # Obstruction: a fixed obstacle placed in the target car's lane APPROACH_METERS ahead;
 # the car drives toward it and slows/stops from its own LiDAR reading (approach.py).
 DEGRADED_RANGE_METERS = "1.0"     # temporary sensor whose scans are empty (INVALID_FRAME)
-WARMUP_TICKS = 10
+WARMUP_TICKS = 50  # 5 s of simulation before the UTC anchor: autopilot/Traffic Manager
+                   # start-up is slow, and ticks before the anchor do not delay source time
 
 
 def env(name, default):
@@ -296,6 +297,9 @@ class ScenarioWorld:
                 frames = queue.Queue()
                 temporary.listen(frames.put)
                 self.degraded[vid] = (temporary, frames)
+                # A car whose front sensor has failed stops until the sensor recovers.
+                actor.set_autopilot(False)
+                actor.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0))
                 return True, line("DEGRADATION", "DEGRADE_STARTED",
                                   {"sensorAvailable": False, "distanceMeters": None})
             if action == "DEGRADE_END":
@@ -306,6 +310,11 @@ class ScenarioWorld:
                 del self.degraded[vid]
                 entry[0].stop()
                 entry[0].destroy()
+                if vid not in self.obstacles and self.traffic is not None:
+                    traffic = self.traffic()
+                    actor.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0))
+                    actor.set_autopilot(True, traffic.get_port())
+                    traffic.set_desired_speed(actor, CRUISE_KMH)
                 return True, ground
         except RuntimeError as error:
             return False, line(action, "FAILED", {"error": str(error)})
@@ -473,6 +482,9 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
 
         for _ in range(WARMUP_TICKS):
             world.tick()
+        for _, _, _, frames in vehicles:  # drop warm-up scans so the first frame is current
+            while not frames.empty():
+                frames.get_nowait()
         # Bracket the anchor: the simulation origin and the UTC reading are taken
         # within this window, which is recorded as the anchor uncertainty.
         before = time.monotonic()

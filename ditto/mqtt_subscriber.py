@@ -323,13 +323,20 @@ class Subscriber:
             queue.join()
 
     def run(self):
+        # Paho's threaded loop: worker threads ack and publish receipts, and only one
+        # network thread writes the socket. With loop_forever on this thread, Paho writes
+        # those packets directly from the workers, concurrently with the loop, which
+        # corrupts TLS records ("bad record mac") and drops the connection.
         try:
             self.client.connect_async(self.config.host, self.config.port, self.config.keepalive)
-            self.client.loop_forever(retry_first_connection=True)
+            self.client.loop_start()
+            while not self._stopping.wait(0.5):
+                pass
             if self._fatal:
                 raise RuntimeError(self._fatal)
         finally:
             self.stop()
+            self.client.loop_stop()
 
     def stop(self):
         self._stopping.set()

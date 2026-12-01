@@ -43,11 +43,11 @@ mkdir -p "${OUT}" "${STATE}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 STATE=$(CDPATH= cd -- "${STATE}" && pwd)
 mkdir -p "${OWNERS}"
-SESSIONS_MOUNT=""
+SESSIONS_SRC=""
 SESSIONS_PATH=""
 if [ -n "${SESSIONS_FILE:-}" ]; then
     [ -f "${SESSIONS_FILE}" ] || { echo "SESSIONS_FILE ${SESSIONS_FILE} not found" >&2; exit 64; }
-    SESSIONS_MOUNT="-v $(CDPATH= cd -- "$(dirname -- "${SESSIONS_FILE}")" && pwd)/$(basename -- "${SESSIONS_FILE}"):/sessions.json:ro"
+    SESSIONS_SRC="$(CDPATH= cd -- "$(dirname -- "${SESSIONS_FILE}")" && pwd)/$(basename -- "${SESSIONS_FILE}")"
     SESSIONS_PATH="/sessions.json"
 fi
 docker build --platform linux/amd64 -q -t "${IMAGE}" "${BRIDGE}" >/dev/null
@@ -72,7 +72,9 @@ if [ -n "${SCENARIO:-}" ]; then
 fi
 
 # shellcheck disable=SC2086
-docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} ${SESSIONS_MOUNT} \
+# Quoted inside the expansion so a sessions path with spaces stays one argument.
+docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} \
+    ${SESSIONS_SRC:+-v "${SESSIONS_SRC}:/sessions.json:ro"} \
     --add-host host.docker.internal:host-gateway \
     -v "${OUT}:/out" \
     -v "${STATE}:/state" \
