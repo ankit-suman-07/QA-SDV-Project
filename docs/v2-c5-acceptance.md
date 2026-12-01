@@ -4,9 +4,11 @@ This is an opt-in, repository-root launcher for a dedicated, authenticated
 acceptance environment. The default Velocitas application and Docker entry
 point remain V1. Ankit approved the [C5 receipt contract](v2-interface-contracts.md#observation-persistence-receipts)
 and generation-1 scope of PR #68 within integration ownership. Record the
-affected-owner reviews before merge and the concrete session and run approval
-before starting live acceptance. The launcher consumes a manifest from the
-session authority and supports initial generation 1.
+affected-owner reviews before merge. Before CARLA launch, approve one distinct,
+unused generation-1 session ID per vehicle. Launch the runner with that approved
+configuration and compare its emitted manifest with the approved map before
+starting publication. The launcher uses the approved map. Follow the
+[integration runtime steps](../integration/v2/README.md#launch-the-roles).
 
 ## Inputs
 

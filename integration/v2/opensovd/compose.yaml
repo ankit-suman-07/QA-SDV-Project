@@ -1,0 +1,36 @@
+services:
+  ecu:
+    image: sdv-opensovd-ecu:local
+    platform: linux/amd64
+    pull_policy: never
+    environment:
+      USE_MULTIPLE_IPS: "false"
+      SIM_NETWORK_INTERFACE: eth0
+      SIM_DOIP_PORT: "13400"
+      SIM_REST_PORT: "8181"
+      SIM_CAN_SOCKETCAND_HOST: ""
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${SDV_SOVD_ECU_PORT:?set ECU port}:8181"
+  cda:
+    image: sdv-opensovd-cda:local
+    platform: linux/amd64
+    pull_policy: never
+    environment:
+      CDA_CONFIG_FILE: /app/cda.toml
+      RUST_LOG: warn
+    user: "${SDV_SOVD_UID:?set host UID}:${SDV_SOVD_GID:?set host GID}"
+    env_file: "${SDV_SOVD_AUTH_FILE:?set private CDA credentials file}"
+    command: ["-d", "/app/odx"]
+    cap_drop: [ALL]
+    ports:
+      - "127.0.0.1:${SDV_SOVD_CDA_PORT:?set CDA port}:20002"
+    volumes:
+      - ./cda.toml:/app/cda.toml:ro
+      - type: bind
+        source: "${SDV_SOVD_MDD_DIR:?set verified MDD directory}"
+        target: /app/odx
+        read_only: true
+        bind:
+          create_host_path: false
+    depends_on: [ecu]

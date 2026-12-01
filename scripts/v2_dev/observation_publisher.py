@@ -14,7 +14,9 @@ from pathlib import Path
 
 from scripts.v1_dev.contract import ContractError, parse_timestamp
 from scripts.v2_dev.contract import VEHICLES
-from scripts.v2_dev.observation_mapping import DISTANCE, SPEED, VALIDITY, prepare_observation
+from scripts.v2_dev.observation_mapping import (
+    DISTANCE, SPEED, VALIDITY, load_manifest, manifest_sessions, prepare_observation,
+)
 
 ATTEMPTS = 3
 TIMEOUT = 2.0
@@ -210,10 +212,11 @@ def main(argv=None):
     parser.add_argument("--kuksa-ca", type=Path)
     args = parser.parse_args(argv)
 
-    import paho.mqtt.client as mqtt
-    from kuksa_client.grpc import VSSClient
-
-    manifest = json.loads(args.manifest.read_text())
+    try:
+        manifest = load_manifest(args.manifest)
+        manifest_sessions(manifest)
+    except (OSError, ValueError) as error:
+        parser.error(str(error))
     host, port = broker_for(manifest, args.vehicle)
     if host not in ("127.0.0.1", "localhost") and not args.kuksa_ca:
         parser.error("--kuksa-ca required for non-loopback KUKSA")
@@ -223,6 +226,9 @@ def main(argv=None):
         parser.error("--kuksa-ca required with KUKSA credentials")
     if args.mqtt_user and not args.mqtt_ca:
         parser.error("--mqtt-ca required with MQTT credentials")
+
+    import paho.mqtt.client as mqtt
+    from kuksa_client.grpc import VSSClient
 
     def mqtt_client():
         client = mqtt.Client(mqtt.CallbackAPIVersion.VERSION2, client_id=f"sdv-observation-{args.vehicle}",

@@ -39,6 +39,36 @@ class ObservationMappingTest(unittest.TestCase):
         with self.assertRaisesRegex(ContractError, "TARGET_MISMATCH"):
             self.prepare(target="vehicle-002")
 
+    def use_vehicle_sessions(self):
+        for key in ("sessionId", "sessionGeneration"):
+            del self.manifest[key]
+        for row in self.manifest["vehicles"]:
+            row.update(sessionId=f"run-{row['vehicleId']}", sessionGeneration=1)
+
+    def test_row_session_is_bound_to_the_observation_vehicle(self):
+        self.use_vehicle_sessions()
+        for row in self.manifest["vehicles"]:
+            vehicle = row["vehicleId"]
+            event = json.loads((FIXTURES / f"{vehicle}.json").read_text())
+            event.update(sessionId=row["sessionId"], sessionGeneration=1)
+            self.assertEqual(self.prepare(event, target=vehicle)[0], event)
+        with self.assertRaisesRegex(ContractError, "UNREGISTERED_SESSION"):
+            self.prepare(dict(self.event, sessionId="run-vehicle-002"))
+        with self.assertRaisesRegex(ContractError, "UNREGISTERED_SESSION"):
+            self.prepare(dict(self.event, sessionId="run-vehicle-001", sessionGeneration=2))
+        with self.assertRaisesRegex(ContractError, "TARGET_MISMATCH"):
+            self.prepare(self.event, target="vehicle-002")
+
+    def test_missing_row_field_does_not_fall_back_to_shared_session(self):
+        self.manifest["vehicles"][0]["sessionId"] = self.event["sessionId"]
+        with self.assertRaisesRegex(ContractError, "INVALID_MANIFEST"):
+            self.prepare()
+
+    def test_duplicate_vehicle_rows_are_rejected(self):
+        self.manifest["vehicles"].append(dict(self.manifest["vehicles"][0]))
+        with self.assertRaisesRegex(ContractError, "INVALID_MANIFEST"):
+            self.prepare()
+
     def test_dropout_writes_only_false_validity(self):
         self.event["lidar"] = {"distanceMeters": None, "sensorAvailable": False}
         envelope, signals = self.prepare()
