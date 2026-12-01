@@ -1,163 +1,98 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Vehicle Dashboard &mdash; SDV Control</title>
-    <link rel="stylesheet" href="css/tokens.css" />
-    <link rel="stylesheet" href="css/layout.css" />
-    <link rel="stylesheet" href="css/components.css" />
-  </head>
-  <body>
-    <button
-      type="button"
-      class="menu-toggle"
-      id="menu-toggle"
-      aria-expanded="false"
-      aria-controls="sidebar"
-    >
-      <span aria-hidden="true">&#9776;</span>
-      <span class="sr-only">Toggle navigation</span>
-    </button>
-
-    <div class="app-shell">
-      <nav class="sidebar" id="sidebar" aria-label="Primary">
-        <div class="sidebar__brand">
-          <span aria-hidden="true">&#9032;</span> SDV Control
-        </div>
-        <ul class="sidebar__nav-list">
-          <li><a class="sidebar__nav-link" href="index.html">Fleet dashboard</a></li>
-          <li>
-            <a class="sidebar__nav-link" href="vehicle.html" aria-current="page"
-              ><span class="sidebar__nav-icon" aria-hidden="true">&#9096;</span
-              >Legacy vehicle</a
-            >
-          </li>
-          <li>
-            <a class="sidebar__nav-link" href="diagnostics.html"
-              ><span class="sidebar__nav-icon" aria-hidden="true">&#9881;</span
-              >Diagnostics</a
-            >
-          </li>
-          <li>
-            <a class="sidebar__nav-link" href="performance.html"
-              ><span class="sidebar__nav-icon" aria-hidden="true">&#9651;</span
-              >Performance</a
-            >
-          </li>
-        </ul>
-      </nav>
-
-      <main class="content">
-        <header class="page-header">
-          <h1 class="page-header__title">Vehicle Dashboard</h1>
-          <div class="page-header__controls">
-            <label class="sr-only" for="vehicle-select">Vehicle</label>
-            <select id="vehicle-select" class="field-select" disabled>
-              <option>vehicle-001</option>
-            </select>
-            <span id="connection-badge"></span>
-            <span id="last-updated" class="page-header__updated"
-              >Last updated: &mdash;</span
-            >
-          </div>
-        </header>
-
-        <div
-          class="dev-switcher"
-          id="dev-switcher-panel"
-          role="group"
-          aria-label="Demo fixture selector"
-        >
-          <span>Preview fixture:</span>
-          <span id="fixture-switcher"></span>
-          <label
-            style="
-              display: flex;
-              align-items: center;
-              gap: 6px;
-              margin-left: 8px;
-            "
-          >
-            <input type="checkbox" id="disconnect-toggle" /> simulate
-            disconnected
-          </label>
-        </div>
-
-        <div
-          class="disconnected-banner"
-          id="disconnected-banner"
-          role="alert"
-          hidden
-        >
-          <div>
-            <div class="disconnected-banner__title">Disconnected</div>
-            <div class="disconnected-banner__detail">
-              Showing last known data.
-            </div>
-          </div>
-          <button type="button" class="btn btn--outline" id="retry-btn">
-            Retry
-          </button>
-        </div>
-
-        <section
-          class="metric-grid"
-          id="metric-grid"
-          aria-label="Vehicle metrics"
-        >
-          <div class="metric-card metric-card--health">
-            <span class="metric-card__label">Vehicle Health</span>
-            <span id="health-badge-slot"></span>
-          </div>
-          <div class="metric-card">
-            <span class="metric-card__label">Speed</span>
-            <div id="metric-speed" class="metric-card__value">&mdash;</div>
-          </div>
-          <div class="metric-card">
-            <span class="metric-card__label">Battery</span>
-            <div id="metric-battery" class="metric-card__value">&mdash;</div>
-          </div>
-          <div class="metric-card">
-            <span class="metric-card__label">Temperature</span>
-            <div id="metric-temperature" class="metric-card__value">
-              &mdash;
-            </div>
-          </div>
-          <div class="metric-card">
-            <span class="metric-card__label">Coolant Pressure</span>
-            <div id="metric-coolant" class="metric-card__value">&mdash;</div>
-          </div>
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Vehicle Dashboard | SDV Control</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/fleet.css" />
+</head>
+<body class="fleet-page vehicles-page">
+  <div class="app-shell">
+    <nav class="sidebar" aria-label="Primary">
+      <div class="sidebar__brand">SDV Control</div>
+      <ul class="sidebar__nav-list">
+        <li><a class="sidebar__nav-link" href="index.html">Fleet</a></li>
+        <li><a class="sidebar__nav-link" href="vehicle.html" aria-current="page">Vehicles</a></li>
+        <li><a class="sidebar__nav-link" href="diagnostics.html">Diagnostics</a></li>
+        <li><a class="sidebar__nav-link" href="performance.html">Performance</a></li>
+      </ul>
+    </nav>
+    <main class="content">
+      <header class="page-header">
+        <h1 class="page-header__title">Vehicle details</h1>
+        <button type="button" class="btn btn--outline" id="refresh">Refresh</button>
+      </header>
+      <p id="preview-label" class="fleet-notice" hidden>Development preview · fixture or substitute data</p>
+      <div id="fixture-controls" class="fleet-panel" hidden>
+        <label for="fixture-select">Preview fixture</label>
+        <select id="fixture-select" class="field-select">
+          <option value="normal">Normal</option>
+          <option value="warning">Warning</option>
+          <option value="cooling-critical">Cooling critical</option>
+          <option value="recovered">Recovered</option>
+        </select>
+        <label><input type="checkbox" id="disconnect-toggle" /> Simulate disconnection</label>
+      </div>
+      <section class="fleet-panel vehicle-selection" aria-label="Selected vehicle">
+        <label for="vehicle-select">Vehicle</label>
+        <select id="vehicle-select" class="field-select">
+          <option value="vehicle-001">vehicle-001</option>
+        </select>
+        <span id="vehicle-health"></span>
+        <span id="vehicle-availability"></span>
+        <span>Thing ID <strong id="thing-id">Unknown</strong></span>
+        <p id="vehicle-status" class="fleet-help" role="status">Loading vehicle…</p>
+      </section>
+      <section id="vehicle-roster" class="fleet-panel fleet-roster" hidden>
+        <table role="table">
+          <caption class="sr-only">Registered V2 vehicles</caption>
+          <thead role="rowgroup">
+            <tr role="row">
+              <th scope="col" role="columnheader">Vehicle ID</th>
+              <th scope="col" role="columnheader">Health</th>
+              <th scope="col" role="columnheader">Availability</th>
+              <th scope="col" role="columnheader">Thing ID</th>
+            </tr>
+          </thead>
+          <tbody id="vehicle-rows" role="rowgroup"></tbody>
+        </table>
+        <p id="roster-status" class="fleet-help" role="status" hidden></p>
+      </section>
+      <section class="fleet-panel vehicle-metrics" aria-label="Vehicle telemetry">
+        <dl id="vehicle-metrics"></dl>
+      </section>
+      <div class="vehicle-details">
+        <section class="fleet-panel fleet-observation" aria-labelledby="observation-title">
+          <h2 id="observation-title">Observation details</h2>
+          <dl class="fleet-fields">
+            <div><dt>Source time (UTC)</dt><dd id="source-timestamp">Unknown</dd></div>
+            <div><dt>Source age</dt><dd id="source-age">Unknown</dd></div>
+            <div><dt>Event ID</dt><dd id="last-event">Unknown</dd></div>
+            <div><dt>Session</dt><dd id="session-id">Unknown</dd></div>
+            <div><dt>Generation</dt><dd id="generation">Unknown</dd></div>
+            <div><dt>Sequence</dt><dd id="sequence">Unknown</dd></div>
+            <div><dt>Frame</dt><dd id="frame">Unknown</dd></div>
+          </dl>
         </section>
-
-        <section class="lower-grid">
-          <div class="card">
-            <h2 class="card__title">Live Telemetry</h2>
-            <svg
-              id="telemetry-chart"
-              role="img"
-              aria-label="Live temperature over the last 30 seconds"
-              width="100%"
-              height="160"
-            ></svg>
-          </div>
-          <div class="card">
-            <h2 class="card__title">Active Faults</h2>
-            <div id="fault-slot"></div>
-          </div>
+        <section class="fleet-panel fleet-recovery" aria-labelledby="health-title">
+          <h2 id="health-title">Health and recovery</h2>
+          <dl class="fleet-fields">
+            <div><dt>Active faults</dt><dd id="active-faults">Unknown</dd></div>
+            <div><dt>Recovery</dt><dd id="recovery-state">Unknown</dd></div>
+            <div><dt>Recovery start (UTC)</dt><dd id="recovery-start">Unknown</dd></div>
+            <div><dt>Source silent</dt><dd id="source-silent">Unknown</dd></div>
+            <div><dt>Front LiDAR validity</dt><dd id="sensor-validity">Unknown</dd></div>
+          </dl>
         </section>
-      </main>
-    </div>
-
-    <script type="module" src="js/dashboard.js"></script>
-    <script>
-      document
-        .getElementById("menu-toggle")
-        .addEventListener("click", function () {
-          var sidebar = document.getElementById("sidebar");
-          var open = sidebar.classList.toggle("is-open");
-          this.setAttribute("aria-expanded", String(open));
-        });
-    </script>
-  </body>
+      </div>
+      <footer class="vehicle-links">
+        <a class="btn btn--outline" href="diagnostics.html">Open diagnostics</a>
+      </footer>
+    </main>
+  </div>
+  <script type="module" src="js/dashboard.js"></script>
+</body>
 </html>
