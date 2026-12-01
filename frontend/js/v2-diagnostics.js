@@ -54,7 +54,14 @@ function rowFor(table, title, labels) {
   return row;
 }
 
-const roster = V2_VEHICLES.map(id => [id, rowFor(el('roster'), id, ['Health', 'Availability', 'Thing ID'])]);
+const roster = V2_VEHICLES.map(id => {
+  const row = rowFor(el('roster'), id, ['Health', 'Availability', 'Thing ID']);
+  const health = document.createElement('span');
+  const availability = document.createElement('span');
+  row.cells[1].append(health);
+  row.cells[2].append(availability);
+  return { id, row, health, availability, thing: row.cells[3] };
+});
 const select = el('vehicle');
 select.replaceChildren(...V2_VEHICLES.map(id => new Option(id, id)));
 select.disabled = false;
@@ -76,12 +83,11 @@ function render(state) {
   const lastKnown = Boolean(vehicleError) || vehicle?.availability !== 'AVAILABLE';
   el('preview').hidden = !(CONFIG.FLEET_PREVIEW || fleet?.mock === true || vehicle?.mock === true);
   for (const [key, node] of counts) set(node, fleetError ? null : fleet?.[key]);
-  for (const [id, row] of roster) {
+  for (const { id, row, health, availability, thing } of roster) {
     const entry = fleet?.vehicles.find(item => item.vehicleId === id);
     row.classList.toggle('fleet-roster__selected', id === selectedId);
     if (id === selectedId) row.setAttribute('aria-current', 'true');
     else row.removeAttribute('aria-current');
-    const [, health, availability, thing] = row.cells;
     chip(health, entry?.healthStatus, Boolean(fleetError) || entry?.availability !== 'AVAILABLE');
     chip(availability, fleetError ? null : entry?.availability);
     set(thing, entry?.thingId);
@@ -102,13 +108,14 @@ function render(state) {
   text('event', vehicle?.lastEventId);
   text('recovery', vehicle?.recoveryState === 'IN_PROGRESS' ? 'Recovering'
     : vehicle?.recoveryState === 'NONE' ? 'Not in progress' : null);
-  text('active-faults', vehicle?.activeFaults?.join(', ') || (Array.isArray(vehicle?.activeFaults) ? 'None' : null));
+  text('active-faults', Array.isArray(vehicle?.activeFaults) ? vehicle.activeFaults.join(', ') || 'None' : null);
   text('recovery-start', vehicle?.recoveryStartedAt);
   text('silent', typeof vehicle?.sourceSilent === 'boolean' ? (vehicle.sourceSilent ? 'Yes' : 'No') : null);
 
   const busy = state.submitting || state.actionActive;
   for (const id of ['inject', 'clear', 'restart', 'confirm']) el(id).disabled = Boolean(busy);
   if (confirmation && (confirmation !== selectedId || busy)) closeConfirmation();
+  el('action-status').dataset.tone = state.submitting ? '' : tones.get(action?.status) ?? '';
   text('action-status', state.submitting ? 'Submitting action…'
     : action ? [command[action.action], action.status, statusDetail[action.status], action.outcome,
       action.executionUncertain ? 'Execution unconfirmed.' : null,
@@ -135,7 +142,11 @@ function render(state) {
       if (entry.executionUncertain) status.append(' · Outcome unknown');
       set(requested, entry.requestedAt);
       set(updated, entry.updatedAt);
-      set(correlation, `${entry.actionId} / ${entry.traceId}`);
+      for (const [label, id] of [['Action', entry.actionId], ['Trace', entry.traceId]]) {
+        const line = document.createElement('div');
+        line.textContent = `${label} ${id}`;
+        correlation.append(line);
+      }
     }
   }
 }
