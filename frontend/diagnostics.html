@@ -255,6 +255,33 @@
                 <div><dt>Event ID</dt><dd id="v2-event">Unknown</dd></div>
               </dl>
             </section>
+            <section class="fleet-panel diagnostic-rpc" aria-labelledby="v2-rpc-title">
+              <header><h2 id="v2-rpc-title">uProtocol health RPC</h2>
+                <button id="v2-rpc-read" class="btn btn--outline" type="button">Query health</button></header>
+              <p id="v2-rpc-status" class="fleet-help" role="status"></p>
+              <dl class="fleet-fields" id="v2-rpc-result" hidden>
+                <div><dt>Health</dt><dd id="v2-rpc-health">Unknown</dd></div>
+                <div><dt>Availability</dt><dd id="v2-rpc-availability">Unknown</dd></div>
+                <div><dt>Request ID</dt><dd id="v2-rpc-request">Unknown</dd></div>
+                <div><dt>Response ID</dt><dd id="v2-rpc-response">Unknown</dd></div>
+                <div><dt>Source time (UTC)</dt><dd id="v2-rpc-source">Unknown</dd></div>
+                <div><dt>Event ID</dt><dd id="v2-rpc-event">Unknown</dd></div>
+              </dl>
+            </section>
+            <section class="fleet-panel diagnostic-dtc" aria-labelledby="v2-dtc-title">
+              <header><h2 id="v2-dtc-title">OpenSOVD trouble codes</h2>
+                <button id="v2-dtc-read" class="btn btn--outline" type="button">Read trouble codes</button></header>
+              <p id="v2-dtc-status" class="fleet-help" role="status"></p>
+              <div id="v2-dtc-result" hidden>
+                <dl class="fleet-fields">
+                  <div><dt>Component</dt><dd id="v2-dtc-component">Unknown</dd></div>
+                  <div><dt>Availability</dt><dd id="v2-dtc-availability">Unknown</dd></div>
+                  <div><dt>Source time (UTC)</dt><dd id="v2-dtc-source">Unknown</dd></div>
+                  <div><dt>Event ID</dt><dd id="v2-dtc-event">Unknown</dd></div>
+                </dl>
+                <ul id="v2-dtc-items" aria-label="Reported diagnostic trouble codes"></ul>
+              </div>
+            </section>
           </div>
         </main>
       </div>

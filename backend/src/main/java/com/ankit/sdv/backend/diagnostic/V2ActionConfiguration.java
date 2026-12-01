@@ -18,12 +18,20 @@ import java.time.Duration;
 @ConditionalOnProperty(name = "sdv.v2.actions.enabled", havingValue = "true")
 @EnableConfigurationProperties(ActionSettings.class)
 class V2ActionConfiguration {
-    @Bean
-    HttpActionExecution v2ActionExecution(ActionSettings settings) {
+    private static RestClient diagnosticHttpClient() {
         var client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(2))
                 .followRedirects(HttpClient.Redirect.NEVER).build();
-        return new HttpActionExecution(settings, RestClient.builder()
-                .requestFactory(new JdkClientHttpRequestFactory(client)).build());
+        return RestClient.builder().requestFactory(new JdkClientHttpRequestFactory(client)).build();
+    }
+
+    @Bean
+    HttpActionExecution v2ActionExecution(ActionSettings settings) {
+        return new HttpActionExecution(settings, diagnosticHttpClient());
+    }
+
+    @Bean
+    NativeDiagnosticReads v2NativeDiagnosticReads(ActionSettings settings) {
+        return new NativeDiagnosticReads(settings.nativeReads(), diagnosticHttpClient());
     }
 
     @Bean

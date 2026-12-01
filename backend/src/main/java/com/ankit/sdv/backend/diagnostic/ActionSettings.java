@@ -8,7 +8,7 @@ import java.util.Map;
 
 @ConfigurationProperties("sdv.v2.actions")
 public record ActionSettings(Path journal, String token, Map<String, URI> scenarioProviders,
-        Map<String, URI> lifecycleExecutors, Map<String, URI> results, URI fixtureBase) {
+        Map<String, URI> lifecycleExecutors, Map<String, URI> results, URI fixtureBase, NativeReads nativeReads) {
     public ActionSettings {
         scenarioProviders = endpoints(scenarioProviders);
         lifecycleExecutors = endpoints(lifecycleExecutors);
@@ -17,6 +17,17 @@ public record ActionSettings(Path journal, String token, Map<String, URI> scenar
                 || (fixtureBase != null && (!valid(fixtureBase) || !loopback(fixtureBase)
                     || !lifecycleExecutors.isEmpty() || !results.isEmpty()))) {
             throw new IllegalArgumentException("Invalid V2 action journal, credentials or fixture configuration");
+        }
+    }
+
+    public record NativeReads(Path rpcExecutable, Path openSovdRuntime, Integer openSovdPort) {
+        public NativeReads {
+            if ((rpcExecutable != null && !rpcExecutable.isAbsolute())
+                    || (openSovdRuntime == null) != (openSovdPort == null)
+                    || (openSovdRuntime != null && (!openSovdRuntime.isAbsolute()
+                        || openSovdPort < 1 || openSovdPort > 65535))) {
+                throw new IllegalArgumentException("Invalid V2 native diagnostic configuration");
+            }
         }
     }
 

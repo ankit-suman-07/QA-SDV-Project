@@ -149,6 +149,7 @@ function closeConfirmation() {
 select.addEventListener('change', () => {
   closeConfirmation();
   model.selectVehicle(select.value);
+  resetNativeReads();
 });
 el('inject').addEventListener('click', () => model.submit('INJECT_SCENARIO'));
 el('clear').addEventListener('click', () => model.submit('CLEAR_SCENARIO'));
@@ -180,8 +181,95 @@ async function refresh() {
 }
 el('refresh').addEventListener('click', refresh);
 document.addEventListener('visibilitychange', refresh);
+function nativeError(error) {
+  switch (error.apiError?.httpStatus) {
+    case 401:
+    case 403: return 'Authorization required. Open Diagnostics through the authorized gateway.';
+    case 408:
+    case 504: return 'Diagnostic read timed out.';
+    case 0: return 'Disconnected from the diagnostic service.';
+    case 503: return 'Diagnostic service or vehicle data unavailable.';
+    default: return 'Diagnostic read failed.';
+  }
+}
+
+const nonblank = value => typeof value === 'string' && value.trim() !== '';
+function renderRpc(reply) {
+  if (!nonblank(reply.requestId) || !nonblank(reply.responseId) || reply.requestId === reply.responseId) return false;
+  text('rpc-health', reply.healthStatus);
+  text('rpc-availability', reply.availability);
+  text('rpc-request', reply.requestId);
+  text('rpc-response', reply.responseId);
+  text('rpc-source', reply.sourceTimestamp);
+  text('rpc-event', reply.lastEventId);
+  return true;
+}
+
+function renderDtc(reply) {
+  if (!nonblank(reply.componentId) || !Array.isArray(reply.items)
+      || reply.items.some(item => !nonblank(item?.code))) return false;
+  text('dtc-component', reply.componentId);
+  text('dtc-availability', reply.availability);
+  text('dtc-source', reply.sourceTimestamp);
+  text('dtc-event', reply.lastEventId);
+  el('dtc-items').replaceChildren(...reply.items.map(item => {
+    const line = document.createElement('li');
+    line.textContent = [item.code, item.fault_name ?? item.projectFaultCode, item.projectSeverity]
+      .filter(nonblank).join(' · ');
+    return line;
+  }));
+  return true;
+}
+
+const nativeReads = [
+  { id: 'rpc', read: api.getDiagnosticHealth, renderReply: renderRpc },
+  { id: 'dtc', read: api.getDiagnosticFaults, renderReply: renderDtc },
+];
+function resetNativeReads() {
+  for (const { id } of nativeReads) {
+    el(`${id}-read`).disabled = false;
+    el(`${id}-result`).hidden = true;
+    text(`${id}-status`, 'No result requested for this vehicle.');
+  }
+}
+
+for (const { id, read, renderReply } of nativeReads) {
+  const button = el(`${id}-read`);
+  button.addEventListener('click', async () => {
+    const { selectedId } = model.state;
+    const selection = model.selectionVersion;
+    const current = () => selection === model.selectionVersion;
+    button.disabled = true;
+    el(`${id}-result`).hidden = true;
+    text(`${id}-status`, 'Reading diagnostic result…');
+    try {
+      const reply = await read(selectedId);
+      if (!current()) return;
+      if (reply?.vehicleId !== selectedId) {
+        text(`${id}-status`, 'Diagnostic response identity mismatch.');
+      } else if (reply.boundary === 'PROJECT_MOCK_NOT_NATIVE_PROTOCOL') {
+        text(`${id}-status`, 'Project fixture response · native result unavailable.');
+      } else if (reply.boundary || reply.fixtureLabel || !renderReply(reply)) {
+        text(`${id}-status`, 'Invalid diagnostic response.');
+      } else {
+        el(`${id}-result`).hidden = false;
+        text(`${id}-status`, [
+          id === 'dtc' && !reply.items.length ? 'No trouble codes reported.' : 'Diagnostic read completed.',
+          reply.availability === 'STALE' ? 'Last known observation.' : null,
+          reply.availability === 'UNAVAILABLE' ? 'No trusted vehicle observation.' : null,
+        ].filter(Boolean).join(' '));
+      }
+    } catch (error) {
+      if (current()) text(`${id}-status`, nativeError(error));
+    } finally {
+      if (current()) button.disabled = false;
+    }
+  });
+}
+
 const requested = new URLSearchParams(location.search).get('vehicle');
 select.value = V2_VEHICLES.includes(requested) ? requested : V2_VEHICLES[0];
 model.selectVehicle(select.value);
+resetNativeReads();
 model.refreshFleet();
 window.setInterval(refresh, CONFIG.POLL_INTERVAL_MS);
