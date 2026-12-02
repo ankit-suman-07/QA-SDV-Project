@@ -188,6 +188,7 @@ def test_only_the_target_car_is_steered(sw):
 
 def test_repeat_inject_and_clear_without_obstacle_are_noops(sw):
     sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    sw.confirm("vehicle-002")  # the inject's tick was verified
     assert event(sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)[1])["event"] == "NOOP"
     assert event(sw.apply("vehicle-003", "CLEAR_SCENARIO", "ACTION", ("c", "t"), 2, 10.1)[1])["event"] == "NOOP"
     assert len(sw.world.spawned) == 1
@@ -229,3 +230,25 @@ def test_the_last_targeted_vehicle_is_remembered(sw):
     assert sw.last_target == "vehicle-003"
     sw.apply("vehicle-001", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)  # even a no-op
     assert sw.last_target == "vehicle-001"
+
+
+def test_a_failed_inject_is_rolled_back_so_a_retry_really_injects(sw):
+    def broken():
+        raise RuntimeError("traffic manager unavailable")
+    working, sw.traffic = sw.traffic, broken
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    first_prop = sw.world.spawned[0][0]
+    assert not ok and event(raw)["event"] == "FAILED"
+    assert not sw.active("vehicle-002") and first_prop.destroyed and "vehicle-002" not in sw.props
+    sw.traffic = working
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)
+    assert ok and event(raw)["event"] == "INJECTED" and sw.active("vehicle-002")
+    assert len(sw.world.spawned) == 2
+
+
+def test_an_unconfirmed_inject_is_recorded_again_instead_of_a_noop(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)  # tick not verified
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)
+    assert ok and event(raw)["event"] == "INJECTED" and len(sw.world.spawned) == 1
+    sw.confirm("vehicle-002")
+    assert event(sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("c", "t"), 3, 10.2)[1])["event"] == "NOOP"

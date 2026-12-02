@@ -196,3 +196,30 @@ health decided by Velocitas (C4).
   spawn points. Braking from 3.8 m without a stopping curve stopped at 0.77 m.
 - **Not in scope / to confirm with Ankit:** the braking is new CARLA behaviour mirroring
   V1's simulator; no warning/braking VSS signals are published from CARLA.
+
+## Fourth review: partial inject failures and confirmed-frame evidence (2026-12-02)
+
+Findings (Ankit, #81): a partial obstruction inject could let a retry report success,
+and braking/takeover evidence must correspond to confirmed simulator frames.
+
+- **Partial inject rolled back.** The sign used to be recorded as active before the
+  Traffic Manager steps. If one of those raised, the inject reported FAILED but the
+  obstacle stayed recorded, so a retry returned NOOP and the action SUCCEEDED for a
+  setup that never completed. Now any failure after the spawn destroys the sign and
+  forgets it before the error is reported; a retry injects again.
+  Test: `test_a_failed_inject_is_rolled_back_so_a_retry_really_injects`.
+- **Unconfirmed inject is not a no-op.** If the inject's tick failed or landed on
+  another frame, nothing was written to ground truth, yet a retry returned NOOP and
+  SUCCEEDED. An obstacle is now marked confirmed only when its INJECTED line is
+  written after a verified tick; until then a retry records INJECTED again on its
+  own frame. Tests: `test_an_unconfirmed_inject_is_recorded_again_instead_of_a_noop`;
+  `test_repeat_inject_and_clear_without_obstacle_are_noops` now confirms first.
+- **TAKEOVER, BRAKING and STOPPED only after a verified tick.** The runner used to
+  write these before `world.tick()`. They are now passed to `apply_and_tick` and
+  written only if the tick produced the expected frame.
+  Test: `test_vehicle_events_and_inject_confirmation_wait_for_the_verified_tick`
+  (verified, other frame, tick failure).
+- All five new or changed tests failed before the change.
+- Suite in a fresh worktree of this branch:
+  `python -m pytest -q --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
+  → 1122 passed, 2 skipped. Not re-run live in CARLA.

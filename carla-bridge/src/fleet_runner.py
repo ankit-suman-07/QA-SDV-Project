@@ -165,6 +165,11 @@ class ScenarioWorld:
         return gap_to_face((sensor.x, sensor.y), t.rotation.yaw, (p.x, p.y),
                            prop.bounding_box.extent.x)
 
+    def confirm(self, vid):
+        """The tick that recorded this vehicle's INJECTED line was verified."""
+        if vid in self.obstacles:
+            self.obstacles[vid]["confirmed"] = True
+
     def control(self, vid, distance, frame, simulation_seconds):
         """Slow and stop an obstructed car from its own measured distance and speed.
 
@@ -227,8 +232,14 @@ class ScenarioWorld:
                               expected, prop=prop)
         try:
             if action in ("INJECT_SCENARIO", "INJECT_OBSTRUCTION"):
-                if vid in self.obstacles:
+                state = self.obstacles.get(vid)
+                if state is not None and state["confirmed"]:
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": True})
+                if state is not None:
+                    # Placed, but its tick was never verified: record it again so the
+                    # evidence lands on a confirmed frame instead of claiming a no-op.
+                    return True, line("LIDAR_OBSTRUCTION", "INJECTED", state["expected"],
+                                      prop=self.props[vid])
                 lane = self.world.get_map().get_waypoint(actor.get_location())
                 # Place the obstacle on the straight part of the lane ahead (up to
                 # APPROACH_METERS): the runner brakes without steering near the end.
@@ -247,24 +258,31 @@ class ScenarioWorld:
                     self.blueprints.find(PROP_BLUEPRINT),
                     carla.Transform(spot.location, carla.Rotation(yaw=spot.rotation.yaw)))
                 self.props[vid] = prop
-                self.obstacles[vid] = {"manual": False, "braking": False, "stopped": False}
-                traffic = self.traffic()
-                actor.set_autopilot(True, traffic.get_port())
-                path = [w[0].transform.location for d in (5.0, 10.0, 15.0, 20.0, 25.0)
-                        if d < reach and (w := lane.next(d))]
-                if hasattr(traffic, "set_path"):
-                    traffic.set_path(actor, path)
-                traffic.set_desired_speed(actor, CRUISE_KMH)
-                loc, car = spot.location, actor.get_transform()
-                return True, line("LIDAR_OBSTRUCTION", "INJECTED",
-                                  {"distanceMeters": self._gap(vid, spot.location),
-                                   "sensorAvailable": True, "placedAheadMeters": reach,
-                                   "obstacle": {"x": round(loc.x, 2), "y": round(loc.y, 2),
-                                                "yaw": round(spot.rotation.yaw, 1)},
-                                   "vehicle": {"x": round(car.location.x, 2),
-                                               "y": round(car.location.y, 2),
-                                               "yaw": round(car.rotation.yaw, 1)}},
-                                  prop=prop)
+                try:
+                    traffic = self.traffic()
+                    actor.set_autopilot(True, traffic.get_port())
+                    path = [w[0].transform.location for d in (5.0, 10.0, 15.0, 20.0, 25.0)
+                            if d < reach and (w := lane.next(d))]
+                    if hasattr(traffic, "set_path"):
+                        traffic.set_path(actor, path)
+                    traffic.set_desired_speed(actor, CRUISE_KMH)
+                    loc, car = spot.location, actor.get_transform()
+                    expected = {"distanceMeters": self._gap(vid, spot.location),
+                                "sensorAvailable": True, "placedAheadMeters": reach,
+                                "obstacle": {"x": round(loc.x, 2), "y": round(loc.y, 2),
+                                             "yaw": round(spot.rotation.yaw, 1)},
+                                "vehicle": {"x": round(car.location.x, 2),
+                                            "y": round(car.location.y, 2),
+                                            "yaw": round(car.rotation.yaw, 1)}}
+                except BaseException:
+                    # A partial inject leaves nothing behind, so a retry injects again
+                    # instead of reporting an obstruction that was never fully set up.
+                    del self.props[vid]
+                    prop.destroy()
+                    raise
+                self.obstacles[vid] = {"manual": False, "braking": False, "stopped": False,
+                                       "confirmed": False, "expected": expected}
+                return True, line("LIDAR_OBSTRUCTION", "INJECTED", expected, prop=prop)
             if action in ("CLEAR_SCENARIO", "CLEAR_OBSTRUCTION"):
                 prop = self.props.get(vid)
                 if vid not in self.obstacles or prop is None:
@@ -312,7 +330,8 @@ class ScenarioWorld:
         raise ValueError(f"unknown action {action}")
 
 
-def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds):
+def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds,
+                   vehicle_lines=()):
     """Apply this tick's changes, tick, then confirm them.
 
     Timeline steps go first; a vehicle a step touched takes no HTTP change this
@@ -321,6 +340,10 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     truth and the HTTP actions reported SUCCEEDED. If the tick raises or lands on
     another frame, nothing is recorded as confirmed and each action is FAILED;
     a raised error propagates. Returns the frame the tick produced.
+
+    `vehicle_lines` are the vehicles' own reactions computed for this tick (TAKEOVER,
+    BRAKING, STOPPED); they are written under the same rule. A verified INJECTED line
+    confirms that obstruction, so a later repeat is a true no-op.
     """
     touched = {step.vehicle_id for step in steps}
     applied = []  # (vehicle, control or None, change or None, ok, ground line)
@@ -347,9 +370,15 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
                                  world_active=scenario_world.active(vid))
         raise
     verified = wanted == next_frame
+    confirm = getattr(scenario_world, "confirm", None)
+    if verified:
+        for ground in vehicle_lines:
+            truth.write(ground)
     for vid, control, change, ok, ground in applied:
         if ok and verified:
             truth.write(ground)
+            if confirm is not None and json.loads(ground).get("event") == "INJECTED":
+                confirm(vid)
         if control is not None:
             control.complete(change, ok and verified, json.loads(ground),
                              world_active=scenario_world.active(vid))
@@ -538,12 +567,13 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                 # At most one change per vehicle per tick: the rest wait a tick.
                 now, later = one_per_vehicle(due(timeline, next_simulation))
                 timeline[:0] = later
-                for vid in VEHICLE_IDS:  # an obstructed car slows/stops from its own reading
-                    for ground in scenario_world.control(vid, measured[vid], next_frame,
-                                                         next_seconds):
-                        truth.write(ground)
+                # An obstructed car slows/stops from its own reading; those events are
+                # recorded only once this tick is verified.
+                reactions = [ground for vid in VEHICLE_IDS
+                             for ground in scenario_world.control(vid, measured[vid], next_frame,
+                                                                  next_seconds)]
                 wanted = apply_and_tick(world, scenario_world, controls, now, truth,
-                                        next_frame, next_seconds)
+                                        next_frame, next_seconds, vehicle_lines=reactions)
                 watched = camera_target(spectator, scenario_world.last_target)
                 if watched is not None:
                     follow(world, next(a for v, a, _, _ in vehicles if v == watched))
