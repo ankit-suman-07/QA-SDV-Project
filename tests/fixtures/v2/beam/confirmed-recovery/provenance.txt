@@ -1,0 +1,1 @@
+SYNTHETIC_CHECK only. Derived from episode-boundaries through its first HEALTHY recovery. Eight generated receipts reference vehicle-002's healthy baseline through completion. No actual broker ACL, producer-clock attestation, clear execution, Ditto readback, or ingress disposition evidence.

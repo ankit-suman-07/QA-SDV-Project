@@ -1,0 +1,229 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "runId": {
+      "type": "string",
+      "minLength": 1
+    },
+    "scope": {
+      "enum": [
+        "SYNTHETIC_CHECK",
+        "RECORDED_MQTT"
+      ]
+    },
+    "implementationSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[a-f0-9]{40}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "analyticsPipelineRevision": {
+      "type": "string",
+      "pattern": "^sha256:[a-f0-9]{64}$"
+    },
+    "captureSha256": {
+      "type": "string",
+      "pattern": "^[a-f0-9]{64}$"
+    },
+    "inputAccounting": {
+      "type": "object",
+      "properties": {
+        "capturedRows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "eligibleByBoundary": {
+          "type": "object",
+          "properties": {
+            "health": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "status": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "healthReceipt": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "health",
+            "status",
+            "healthReceipt"
+          ],
+          "additionalProperties": false
+        },
+        "exactDuplicatesByBoundary": {
+          "type": "object",
+          "properties": {
+            "health": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "status": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "healthReceipt": {
+              "type": "integer",
+              "minimum": 0
+            }
+          },
+          "required": [
+            "health",
+            "status",
+            "healthReceipt"
+          ],
+          "additionalProperties": false
+        },
+        "parserRejectedRows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "semanticRejectedRows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "conflictingRows": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "rejectionReasons": {
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[A-Z][A-Z0-9_]*$"
+          },
+          "additionalProperties": {
+            "type": "integer",
+            "minimum": 1
+          }
+        },
+        "ingressRejectedDeliveries": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "capturedRows",
+        "eligibleByBoundary",
+        "exactDuplicatesByBoundary",
+        "parserRejectedRows",
+        "semanticRejectedRows",
+        "conflictingRows",
+        "rejectionReasons",
+        "ingressRejectedDeliveries"
+      ],
+      "additionalProperties": false
+    },
+    "fleetRecovery": {
+      "type": "object",
+      "properties": {
+        "knownObservedOnsets": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eligibleCompletedSamples": {
+          "type": "integer",
+          "minimum": 0
+        },
+        "observedDurationSumMs": {
+          "type": "number",
+          "minimum": 0
+        },
+        "observedDurationMeanMs": {
+          "anyOf": [
+            {
+              "type": "number",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "excludedIntervals": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "exclusionsByReason": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "LEFT_CENSORED": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "RIGHT_CENSORED": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "BOTH_CENSORED": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "GAP": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "DURATION_UNAVAILABLE": {
+              "type": "integer",
+              "minimum": 1
+            }
+          }
+        }
+      },
+      "required": [
+        "knownObservedOnsets",
+        "eligibleCompletedSamples",
+        "observedDurationSumMs",
+        "observedDurationMeanMs",
+        "excludedIntervals",
+        "exclusionsByReason"
+      ],
+      "additionalProperties": false
+    }
+  },
+  "required": [
+    "schemaVersion",
+    "runId",
+    "scope",
+    "implementationSha",
+    "analyticsPipelineRevision",
+    "captureSha256",
+    "inputAccounting",
+    "fleetRecovery"
+  ],
+  "additionalProperties": false
+}
