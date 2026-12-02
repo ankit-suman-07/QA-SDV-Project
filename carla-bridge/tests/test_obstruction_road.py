@@ -512,10 +512,11 @@ def test_teardown_destroys_everything_even_when_a_sensor_cannot_stop(monkeypatch
 def test_a_sensor_fault_stops_the_car_and_recovery_lets_it_drive_on(sw):
     car = sw.car["vehicle-002"]
     ok, raw = sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
-    assert ok and event(raw)["expected"]["vehicleStopped"] is True
+    assert ok and event(raw)["expected"]["stopCommanded"] is True
     assert not car.autopilot and car.controls[-1].brake == 1.0
     ok, raw = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.1)
     assert ok and car.autopilot and sw.tm.speeds[2] == CRUISE_KMH
+    assert event(raw)["expected"]["handedBackTo"] == "cruise"
 
 
 def test_a_parked_car_stays_parked_after_a_sensor_fault(sw):
@@ -523,8 +524,11 @@ def test_a_parked_car_stays_parked_after_a_sensor_fault(sw):
     car = sw.car["vehicle-002"]
     car.autopilot = False
     sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
-    sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.1)
-    assert not car.autopilot and car.controls[-1].brake == 1.0
+    car.autopilot = True                                     # something moved it meanwhile
+    car.apply_control(FAKE.VehicleControl(throttle=0.5))
+    ok, raw = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.1)
+    assert not car.autopilot and car.controls[-1].brake == 1.0  # recovery parks it again
+    assert event(raw)["expected"]["handedBackTo"] == "parked"
 
 
 def test_sensor_recovery_leaves_an_obstructed_car_with_the_runner(sw):
@@ -544,3 +548,66 @@ def test_a_failed_hand_back_after_sensor_recovery_is_finished_by_the_retry(sw):
     ok, raw = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 3, 10.2)
     assert ok and event(raw)["event"] == "DEGRADE_ENDED" and car.autopilot
     assert sw.tm.speeds[2] == CRUISE_KMH          # the hand-back was completed by the retry
+
+
+
+def test_an_obstruction_clear_keeps_a_car_with_a_failed_sensor_stopped(sw):
+    car = _obstructed(sw)
+    sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 2, 10.1)
+    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 3, 10.2)
+    assert ok and event(raw)["event"] == "CLEARED"
+    assert not car.autopilot and car.controls[-1].brake == 1.0   # still no front sensor
+    sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 4, 10.3)
+    assert car.autopilot                                          # now it drives on
+
+
+def test_an_inject_on_a_car_with_a_failed_sensor_does_not_drive_it(sw):
+    car = sw.car["vehicle-002"]
+    sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
+    ok, _ = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 2, 10.1)
+    assert ok and sw.active("vehicle-002") and not car.autopilot
+    assert sw.obstacles["vehicle-002"]["manual"]                  # the runner owns the car
+
+
+def test_an_obstructed_car_is_not_stuck_after_a_short_sensor_fault(sw):
+    car = _obstructed(sw)
+    sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 2, 10.1)
+    sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 3, 10.2)
+    car.speed = 0.0
+    sw.control("vehicle-002", 25.0, 4, 10.3)                     # valid, far: approach again
+    assert car.controls[-1].throttle > 0 and car.controls[-1].brake == 0.0
+
+
+def test_the_resume_retry_leaves_a_newly_obstructed_car_with_the_runner(sw):
+    sw.driving = False
+    car = sw.car["vehicle-002"]
+    car.autopilot = False
+    sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
+    original = car.set_autopilot
+    def fail_once(on, port=None):
+        car.set_autopilot = original
+        raise RuntimeError("autopilot call failed")
+    car.set_autopilot = fail_once
+    ok, _ = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.1)
+    assert not ok                                                 # hand-back failed, sensor gone
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 3, 10.2)
+    assert car.autopilot                                          # driving to the obstacle
+    ok, raw = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 4, 10.3)
+    assert ok and car.autopilot                                   # retry did not park it
+    assert event(raw)["expected"]["handedBackTo"] is None
+
+
+def test_a_failed_degrade_start_hands_a_driving_car_back(sw):
+    car = sw.car["vehicle-002"]
+    real_spawn = sw.world.spawn_actor
+
+    def spawn_then_listen_fails(*args, **kwargs):
+        actor = real_spawn(*args, **kwargs)
+        def listen(callback):
+            raise RuntimeError("listen failed")
+        actor.listen = listen
+        return actor
+    sw.world.spawn_actor = spawn_then_listen_fails
+    ok, _ = sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
+    assert not ok and "vehicle-002" not in sw.degraded
+    assert car.autopilot and sw.tm.speeds[2] == CRUISE_KMH       # back to cruising

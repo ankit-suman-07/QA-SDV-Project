@@ -314,6 +314,23 @@ class ScenarioWorld:
                 actor.set_transform(home)
             actor.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0))
 
+    def _mode(self):
+        return "cruise" if self.driving else "parked"
+
+    def _hold(self, actor):
+        """Keep a car whose front sensor has failed stopped (autopilot off, brake)."""
+        actor.set_autopilot(False)
+        actor.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0))
+
+    def _release(self, vid, actor, home=None):
+        """Hand the car back after a scenario, unless its sensor has failed: then it stays
+        stopped until DEGRADE_END. Returns the mode handed back to, or None if held."""
+        if vid in self.degraded:
+            self._hold(actor)
+            return None
+        self._hand_back(actor, home)
+        return self._mode()
+
     def _restore_driving(self, actor):
         """Best effort during a rollback: hand the car back, recording any error."""
         try:
@@ -321,9 +338,11 @@ class ScenarioWorld:
         except Exception as error:
             self._rollback_errors.append(repr(error))
 
-    def _restore_after_failure(self, actor):
+    def _restore_after_failure(self, actor, vid=None):
         try:
-            if not self.driving:
+            if vid is not None and vid in self.degraded:
+                self._hold(actor)  # its sensor has failed: it stays stopped
+            elif not self.driving:
                 self._hand_back(actor)  # parked fleet: park the car again
         except Exception as error:
             self._rollback_errors.append(repr(error))
@@ -386,7 +405,9 @@ class ScenarioWorld:
                                    roll=start.rotation.roll))
                 try:
                     traffic = self.traffic()
-                    actor.set_autopilot(True, traffic.get_port())
+                    held = vid in self.degraded  # failed sensor: the runner keeps it stopped
+                    if not held:
+                        actor.set_autopilot(True, traffic.get_port())
                     path = [w[0].transform.location for d in (5.0, 10.0, 15.0, 20.0, 25.0)
                             if d < reach and (w := lane.next(d))]
                     if hasattr(traffic, "set_path"):
@@ -407,9 +428,9 @@ class ScenarioWorld:
                     # The car returns to its mode before the inject (parked or cruising).
                     del self.props[vid]
                     self._discard(prop)
-                    self._restore_after_failure(actor)
+                    self._restore_after_failure(actor, vid)
                     raise
-                self.obstacles[vid] = {"manual": False, "braking": False, "stopped": False,
+                self.obstacles[vid] = {"manual": held, "braking": False, "stopped": False,
                                        "confirmed": False, "expected": expected, "home": home}
                 return True, line("LIDAR_OBSTRUCTION", "INJECTED", expected, prop=prop)
             if action in ("CLEAR_SCENARIO", "CLEAR_OBSTRUCTION"):
@@ -421,7 +442,7 @@ class ScenarioWorld:
                         # or the tick was never verified: finish it and record it again.
                         removed, expected, resumed, home = pending
                         if not resumed:
-                            self._hand_back(actor, home)
+                            self._release(vid, actor, home)
                             self.pending_clears[vid] = (removed, expected, True, home)
                         return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=removed)
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
@@ -434,7 +455,7 @@ class ScenarioWorld:
                 home = self.obstacles[vid].get("home")
                 self.pending_clears[vid] = (prop, expected, False, home)
                 del self.props[vid], self.obstacles[vid]
-                self._hand_back(actor, home)
+                self._release(vid, actor, home)
                 self.pending_clears[vid] = (prop, expected, True, home)
                 return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=prop)
             if action == "DROPOUT_START":
@@ -456,7 +477,7 @@ class ScenarioWorld:
                     return True, self._again_or_noop(vid, "DEGRADATION", "DEGRADE_STARTED", line,
                                                      {"sensorAvailable": False,
                                                       "distanceMeters": None,
-                                                      "vehicleStopped": True})
+                                                      "stopCommanded": True})
                 blueprint = self.blueprints.find("sensor.lidar.ray_cast")
                 for key, value in {**LIDAR_ATTRIBUTES, "range": DEGRADED_RANGE_METERS}.items():
                     blueprint.set_attribute(key, value)
@@ -467,8 +488,9 @@ class ScenarioWorld:
                     frames = queue.Queue()
                     temporary.listen(frames.put)
                     # A car whose front sensor has failed stops until the sensor recovers.
-                    actor.set_autopilot(False)
-                    actor.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0))
+                    self._hold(actor)
+                    if vid in self.obstacles:  # the runner owns an obstructed car from now
+                        self.obstacles[vid]["manual"] = True
                 except BaseException:
                     self._discard(temporary)  # a partial degrade leaves no sensor behind
                     if vid not in self.obstacles:
@@ -478,13 +500,17 @@ class ScenarioWorld:
                 self._unconfirmed.setdefault(vid, {})["DEGRADATION"] = "DEGRADE_STARTED"
                 return True, line("DEGRADATION", "DEGRADE_STARTED",
                                   {"sensorAvailable": False, "distanceMeters": None,
-                                   "vehicleStopped": True})
+                                   "stopCommanded": True})
             if action == "DEGRADE_END":
-                resumed = {"sensorAvailable": True, "vehicleResumed": vid not in self.obstacles}
+                # handedBackTo: the mode commanded on recovery; None while an obstruction
+                # keeps the car with the runner.
+                resumed = {"sensorAvailable": True,
+                           "handedBackTo": None if vid in self.obstacles else self._mode()}
                 entry = self.degraded.get(vid)
                 if entry is None:
                     if vid in self.pending_resume:  # sensor gone, car not yet handed back
-                        self._hand_back(actor)
+                        if vid not in self.obstacles:  # an obstruction since: runner keeps it
+                            self._hand_back(actor)
                         self.pending_resume.discard(vid)
                         return True, line("DEGRADATION", "DEGRADE_ENDED", resumed)
                     return True, self._again_or_noop(vid, "DEGRADATION", "DEGRADE_ENDED", line,
@@ -598,7 +624,8 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     # An inject or clear on this tick takes over the car's control after control()
     # ran (CLEAR hands it back, INJECT sets the autopilot and path), so that
     # vehicle's reaction did not run on this frame: drop it and produce it again
-    # next tick. Other changes (degrade, dropout) leave the car's control alone.
+    # next tick. Degrade changes the control of an unobstructed car only (an
+    # obstructed one stays with the runner and control()); dropout does not touch it.
     changed = {vid for vid, _, _, ok, ground in applied
                if ok and json.loads(ground).get("event") in OVERRIDING_EVENTS}
     if settle is not None:
