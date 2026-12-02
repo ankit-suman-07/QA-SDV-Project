@@ -3,12 +3,15 @@
 # apps, ingress, backend, dashboard) and CARLA. Credentials come from .env.local.
 #
 #   scripts/local-up.sh              V1 + CARLA (CARLA server only)
-#   scripts/local-up.sh --fleet      ... and a CARLA fleet run (SPECTATOR, CONTROL=1)
+#   scripts/local-up.sh --fleet      ... and a CARLA fleet run (CONTROL=1)
 #   scripts/local-up.sh --no-carla   V1 only
 #   scripts/local-up.sh --no-v1      CARLA only
 #   scripts/local-up.sh --check-env  validate .env.local and exit
 #
-# Already running parts are left as they are. Stop with scripts/local-down.sh.
+# Already running parts are left as they are, and local-down.sh stops only what this
+# script started (recorded in .local-run/). Optional .env.local: CARLA_SESSIONS_FILE,
+# CARLA_SPECTATOR (vehicle-00N or auto; needs the runner from #80/#81, unset = the
+# CARLA window camera is not moved). Stop with scripts/local-down.sh.
 # Never enable shell tracing here: credentials are in the environment.
 set -euo pipefail
 set +x
@@ -20,6 +23,7 @@ V1_RUNTIME="${V1_RUNTIME:-$HOME/Library/Application Support/qa-sdv-v1/runtime}"
 PYTHON="${V1_PYTHON:-$V1_RUNTIME/venv-3.12/bin/python}"
 CARLA_APP="${CARLA_APP:-$HOME/Applications/Sikarugir/Carla.app}"
 CLIENT_IMAGE="qa-sdv-carla-client:0.9.15"
+RUNNER_NAME="qa-sdv-carla-runner-host.docker.internal-2000"   # run-fleet.sh's name for this world
 ALLOWED_KEYS="SDV_DITTO_USERNAME SDV_DITTO_PASSWORD SDV_V1_FLEET_USERNAME SDV_V1_FLEET_PASSWORD CARLA_SESSIONS_FILE CARLA_SPECTATOR"
 
 WANT_V1=1 WANT_CARLA=1 WANT_FLEET=0 CHECK_ONLY=0
@@ -83,17 +87,22 @@ ditto_ok() {  # authenticated read; password goes through curl's config on stdin
 
 port_open() { nc -z -w2 127.0.0.1 "$1"; }
 
-start_bg() {  # start_bg <name> <command...>; skip if its pid is alive
-    local name=$1; shift
-    local pid_file="$RUN_DIR/$name.pid"
-    if [ -f "$pid_file" ] && kill -0 "$(cat "$pid_file")" 2>/dev/null; then
-        say "[running] $name (pid $(cat "$pid_file"))"
+start_bg() {  # start_bg <name> <marker> <command...>; skip if our process is alive
+    # The pid file holds "pid marker": local-down.sh stops the pid only while its command
+    # line still contains the marker, so a reused pid is never killed.
+    local name=$1 marker=$2; shift 2
+    local pid_file="$RUN_DIR/$name.pid" pid=""
+    [ -f "$pid_file" ] && read -r pid _ < "$pid_file"
+    if [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -qF -- "$marker"; then
+        say "[running] $name (pid $pid)"
         return 0
     fi
     nohup "$@" > "$RUN_DIR/$name.log" 2>&1 &
-    echo $! > "$pid_file"
+    echo "$! $marker" > "$pid_file"
     say "[started] $name (pid $!, log .local-run/$name.log)"
 }
+
+running() { [ -n "$("$@" ps -q 2>/dev/null)" ]; }  # running <compose function>
 
 ditto_stack() {
     DITTO_VERSION=3.8.4 docker compose -p qa-sdv-v1-ditto \
@@ -153,20 +162,33 @@ if [ "$WANT_V1" = 1 ]; then
     /usr/libexec/java_home -v 21 >/dev/null 2>&1 || fail "Java 21 not found"
     export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
 
-    ditto_stack up -d >/dev/null 2>&1
+    if running ditto_stack; then
+        say "[running] Ditto (left as it is)"
+    else
+        ditto_stack up -d >/dev/null 2>&1
+        touch "$RUN_DIR/started-ditto"
+    fi
     wait_until 180 "Ditto (authenticated read)" ditto_ok
 
     ensure_edge_override
-    edge up -d --no-build mqtt kuksa-001 kuksa-002 provider-001 provider-002 >/dev/null 2>&1
+    EDGE_STARTED=0
+    if running edge; then
+        say "[running] V1 edge (left as it is; apps not restarted)"
+    else
+        edge up -d --no-build mqtt kuksa-001 kuksa-002 provider-001 provider-002 >/dev/null 2>&1
+        touch "$RUN_DIR/started-edge"
+        EDGE_STARTED=1
+    fi
     wait_until 60 "simulator vehicle-001" curl -sf --max-time 3 http://127.0.0.1:8091/health
     wait_until 60 "simulator vehicle-002" curl -sf --max-time 3 http://127.0.0.1:8092/health
 
-    start_bg ingress env SDV_DITTO_BASE_URL=http://127.0.0.1:18080 SDV_MQTT_HOST=127.0.0.1 \
+    start_bg ingress "ditto.v1 run" env SDV_DITTO_BASE_URL=http://127.0.0.1:18080 SDV_MQTT_HOST=127.0.0.1 \
         SDV_MQTT_PORT=18883 SDV_MQTT_CLIENT_ID=qa-sdv-v1-twin-ingress \
         "$PYTHON" -B -m ditto.v1 run
-    # Apps (re)connect to the brokers started above.
-    edge up -d --no-build app-001 app-002 >/dev/null 2>&1 && edge restart app-001 app-002 >/dev/null 2>&1
-    say "[ready] Velocitas apps"
+    if [ "$EDGE_STARTED" = 1 ]; then  # apps (re)connect to the brokers started above
+        edge up -d --no-build app-001 app-002 >/dev/null 2>&1 && edge restart app-001 app-002 >/dev/null 2>&1
+        say "[ready] Velocitas apps"
+    fi
 
     JAR="$ROOT/backend/target/backend-0.0.1-SNAPSHOT.jar"
     if [ ! -f "$JAR" ]; then
@@ -175,7 +197,7 @@ if [ "$WANT_V1" = 1 ]; then
     fi
     FLEET=false
     [ -n "${SDV_V1_FLEET_USERNAME:-}" ] && FLEET=true
-    start_bg backend env SERVER_ADDRESS=127.0.0.1 SERVER_PORT=8082 \
+    start_bg backend "backend-0.0.1-SNAPSHOT.jar" env SERVER_ADDRESS=127.0.0.1 SERVER_PORT=8082 \
         SDV_VEHICLE_IDS=vehicle-001,vehicle-002 SDV_V1_DITTO_MODE=live \
         SDV_V1_DITTO_BASE_URL=http://127.0.0.1:18080 \
         SDV_V1_DITTO_USERNAME="$SDV_DITTO_USERNAME" SDV_V1_DITTO_PASSWORD="$SDV_DITTO_PASSWORD" \
@@ -186,7 +208,7 @@ if [ "$WANT_V1" = 1 ]; then
         "$JAVA_HOME/bin/java" -jar "$JAR"
     wait_until 120 "backend" curl -sf --max-time 3 http://127.0.0.1:8082/actuator/health
 
-    start_bg dashboard "$PYTHON" -m http.server 3000 --bind 127.0.0.1 --directory frontend
+    start_bg dashboard "http.server 3000" "$PYTHON" -m http.server 3000 --bind 127.0.0.1 --directory frontend
     wait_until 20 "dashboard" curl -sf --max-time 3 http://127.0.0.1:3000/
 fi
 
@@ -195,6 +217,7 @@ if [ "$WANT_CARLA" = 1 ]; then
     if ! port_open 2000; then
         say "[starting] CARLA"
         open "$CARLA_APP"
+        touch "$RUN_DIR/started-carla"   # local-down.sh closes only a CARLA it opened
         wait_until 360 "CARLA port 2000" port_open 2000
     fi
     docker image inspect "$CLIENT_IMAGE" >/dev/null 2>&1 ||
@@ -204,9 +227,15 @@ if [ "$WANT_CARLA" = 1 ]; then
     if [ "$WANT_FLEET" = 1 ]; then
         state="$RUN_DIR/carla-state-$(date -u +%Y%m%dT%H%M%SZ)"   # fresh every run
         mkdir -p "$state"
-        start_bg carla-fleet env SPECTATOR="${CARLA_SPECTATOR:-auto}" CONTROL=1 DURATION_SECONDS=0 \
+        if docker container inspect "$RUNNER_NAME" >/dev/null 2>&1; then
+            fail "a CARLA fleet runner ($RUNNER_NAME) is already running; stop it first"
+        fi
+        # SPECTATOR is passed only when set: it needs the runner from #80/#81.
+        start_bg carla-fleet "carla-bridge/run-fleet.sh" env \
+            ${CARLA_SPECTATOR:+SPECTATOR="$CARLA_SPECTATOR"} CONTROL=1 DURATION_SECONDS=0 \
             RUNNER_STATE="$state" SESSIONS_FILE="${CARLA_SESSIONS_FILE:-}" \
             sh carla-bridge/run-fleet.sh
+        echo "$RUNNER_NAME" > "$RUN_DIR/runner-container"   # local-down.sh stops only this one
         wait_until 240 "CARLA fleet scenario provider" port_open 8191
     fi
 fi

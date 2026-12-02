@@ -671,8 +671,16 @@ section 10 restart and stop, plus CARLA:
    `--fleet` also starts a CARLA fleet run (`CONTROL=1`, `DURATION_SECONDS=0`, a fresh
    state directory); `--no-carla` / `--no-v1` limit the scope; CARLA alone needs no
    credentials. Logs and pids go to `.local-run/` (git-ignored).
-3. `scripts/local-down.sh` stops everything it started (containers stopped, never
-   removed; volumes untouched); `--keep-carla` leaves the CARLA server running.
+3. `scripts/local-down.sh` stops only what `local-up.sh` started in this checkout
+   (containers stopped, never removed; volumes untouched); `--keep-carla` leaves the
+   CARLA server running. `local-up.sh` records what it started in `.local-run/`: each
+   process as "pid marker" (stopped only while that pid still runs the marked command),
+   `started-ditto` / `started-edge` for Compose projects that were not already running,
+   `started-carla` if it opened CARLA, and the name of the one fleet runner container it
+   started. Ditto, edge services, CARLA or runners that were already running are left
+   as they are, and the apps are not restarted then.
+   `CARLA_SPECTATOR` (`vehicle-00N` or `auto`) is passed only when set and needs the
+   runner from #80/#81; unset, the CARLA window camera is not moved.
 
 The scripts do not provision, build images or create Ditto deployments; they stop with
 the missing step's section instead.
