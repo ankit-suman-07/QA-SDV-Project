@@ -69,7 +69,8 @@ PROP_BLUEPRINT = "static.prop.trafficwarning"  # 2.9 m wide: detected from 30 m
 # Obstruction: a fixed obstacle placed in the target car's lane APPROACH_METERS ahead;
 # the car drives toward it and slows/stops from its own LiDAR reading (approach.py).
 DEGRADED_RANGE_METERS = "1.0"     # temporary sensor whose scans are empty (INVALID_FRAME)
-WARMUP_TICKS = 10
+WARMUP_TICKS = 50  # 5 s of simulation before the UTC anchor: autopilot/Traffic Manager
+                   # start-up is slow, and ticks before the anchor do not delay source time
 
 
 def env(name, default):
@@ -502,6 +503,16 @@ def reading_status(distance, measured_frame, frame):
     return "valid"
 
 
+def warm_up(world, frame_queues):
+    """Tick WARMUP_TICKS frames before the UTC anchor, then drop the scans the
+    sensors queued meanwhile, so no warm-up scan is read as a live frame."""
+    for _ in range(WARMUP_TICKS):
+        world.tick()
+    for frames in frame_queues:
+        while not frames.empty():
+            frames.get_nowait()
+
+
 def destroy_actors(client, to_stop, everything):
     """Stop each sensor (a failing stop is recorded, not raised), then destroy every
     actor in one batch, so one bad sensor cannot leave the fleet in the world.
@@ -703,8 +714,7 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
             if drive:
                 actor.set_autopilot(True, traffic_manager().get_port())
 
-        for _ in range(WARMUP_TICKS):
-            world.tick()
+        warm_up(world, [frames for _, _, _, frames in vehicles])
         # Bracket the anchor: the simulation origin and the UTC reading are taken
         # within this window, which is recorded as the anchor uncertainty.
         before = time.monotonic()
