@@ -141,3 +141,33 @@ The earlier "What's real vs. mocked" and manual checklist above describe
 the preserved legacy pages. V1 active faults and LiDAR values now come from
 validated individual twins. Real MQTT/individual-twin/fleet/UI acceptance
 remains integrated A4 work.
+
+## V2 Performance Beam summary
+
+Generate a version 1.0.0 `summary.json` with the
+[Beam CLI](../analytics/beam/README.md). Serve the generated file from a
+read-only static HTTP(S) location. Set the URL through the host page's
+configuration before `js/performance.js` loads, for example:
+
+```html
+<script>
+  globalThis.SDV_CONFIG = {
+    ...globalThis.SDV_CONFIG,
+    V2_BEAM_SUMMARY_URL: '/captures/summary.json',
+  };
+</script>
+```
+
+Prefer a same-origin path. A different origin needs CORS permission for the
+dashboard. Use a trusted, sanitized export and keep credentials out of the URL
+and browser config. The dashboard reads the file once per page load and shows
+its declared capture provenance. Refresh after replacing an export. The
+collector URL remains independently configurable through
+`V2_MEASUREMENT_SUMMARY_URL`.
+
+Beam vehicle coverage is the number of registered vehicles with qualifying
+observations in the capture window. The adjacent collector coverage uses
+matched updates divided by eligible source updates. Receipt-confirmed health
+counts can be available while confirmed recovery duration remains Unknown.
+The current Beam CLI produces synthetic summaries. Recorded MQTT scope, when
+available from a compatible producer, describes capture provenance.

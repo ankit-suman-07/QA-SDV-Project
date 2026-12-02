@@ -1,4 +1,5 @@
 import { apiRequest } from './api-client.js';
+import { validateBeamSummary } from './beam-summary.js';
 
 export const coverageBoundaries = [
   ['companion', 'Companion MQTT'],
@@ -35,10 +36,20 @@ export function validateMeasurementSummary(summary) {
   return summary;
 }
 
-export function createPerformanceApi(summaryUrl) {
+export function createPerformanceApi(summaryUrl, beamUrl) {
   return {
     getResults: () => apiRequest('', 'mocks/performance.json', { allowOneRetry: false }),
     getHistorical: () => apiRequest('', 'mocks/performance-history.json', { allowOneRetry: false }),
+    async getBeamSummary() {
+      if (typeof beamUrl !== 'string' || !beamUrl.trim()) return null;
+      const url = new URL(beamUrl, globalThis.location?.href ?? 'http://localhost/');
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) {
+        throw new Error('Invalid Beam summary URL');
+      }
+      const value = validateBeamSummary(await apiRequest('', beamUrl.trim(), { allowOneRetry: false }));
+      if (!value) throw new Error('Unsupported Beam summary');
+      return value;
+    },
     async getMeasurementSummary() {
       if (typeof summaryUrl !== 'string' || !summaryUrl.trim()) return null;
       const summary = validateMeasurementSummary(await apiRequest('', summaryUrl, { allowOneRetry: false }));

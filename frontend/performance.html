@@ -43,6 +43,47 @@
       <section class="fleet-panel" aria-label="Selected measurement summary">
         <dl id="performance-metrics" class="performance-metrics"></dl>
       </section>
+      <section id="beam-panel" class="fleet-panel" aria-labelledby="beam-title" hidden>
+        <h2 id="beam-title">Apache Beam capture analytics</h2>
+        <p id="beam-status" class="fleet-help" role="status"></p>
+        <div id="beam-results" hidden>
+          <dl id="beam-metrics" class="performance-metrics"></dl>
+          <p class="fleet-help">Coverage is the number of registered vehicles with qualifying observations. Confirmation refers to Ditto persistence evidence in the capture.</p>
+          <div class="performance-legacy-charts">
+            <div><h3>Observed MQTT counts</h3><div id="beam-observed-chart" class="performance-chart"></div></div>
+            <div><h3>Persistence-confirmed counts</h3><div id="beam-confirmed-chart" class="performance-chart"></div></div>
+          </div>
+          <div class="fleet-roster">
+            <table role="table">
+              <caption class="sr-only">Beam delivery accounting</caption>
+              <thead role="rowgroup"><tr role="row">
+                <th scope="col" role="columnheader">Delivery metric</th><th scope="col" role="columnheader">Count</th>
+              </tr></thead>
+              <tbody id="beam-deliveries" role="rowgroup"></tbody>
+            </table>
+          </div>
+          <h3>Fault episodes</h3>
+          <p class="fleet-help">Observed duration runs from fault onset to recovery in source time. Censored and gap intervals can have unknown endpoints.</p>
+          <p id="beam-episode-status" class="fleet-help"></p>
+          <div id="beam-episode-table" class="fleet-roster" hidden>
+            <table role="table">
+              <caption class="sr-only">Beam fault episodes and recovery durations</caption>
+              <thead role="rowgroup"><tr role="row">
+                <th scope="col" role="columnheader">Vehicle and fault</th><th scope="col" role="columnheader">Session</th>
+                <th scope="col" role="columnheader">State</th><th scope="col" role="columnheader">Source endpoints</th>
+                <th scope="col" role="columnheader">Observed</th><th scope="col" role="columnheader">Confirmed</th>
+                <th scope="col" role="columnheader">Clear to recovery</th>
+              </tr></thead>
+              <tbody id="beam-episodes" role="rowgroup"></tbody>
+            </table>
+          </div>
+          <details class="performance-beam-evidence">
+            <summary>Capture provenance and limitations</summary>
+            <dl id="beam-evidence" class="fleet-fields"></dl>
+            <ul id="beam-limitations"></ul>
+          </details>
+        </div>
+      </section>
       <div class="performance-workspace">
         <section class="fleet-panel performance-comparison" id="stage-comparison" aria-labelledby="comparison-title">
           <h2 id="comparison-title">MVP, V1 and V2 comparison</h2>
@@ -99,7 +140,6 @@
             <div><dt>Source</dt><dd id="perf-source">Unknown</dd></div>
             <div><dt>V2 implementation SHA</dt><dd id="measurement-sha">Unknown</dd></div>
             <div><dt>Pairwise clock uncertainty</dt><dd id="clock-uncertainty">Unknown</dd></div>
-            <div><dt>Apache Beam summary</dt><dd id="beam-status">Pending approved contract and integration</dd></div>
           </dl>
           <p class="fleet-help"><a id="evidence-link" href="https://github.com/ankit-suman-07/QA-SDV-Project/blob/a0783d0e8249488af506d6c5e54233fc44f16112/docs/findings/mvp-v1-v2-comparison.md">Stage evidence and limitations</a></p>
         </section>
