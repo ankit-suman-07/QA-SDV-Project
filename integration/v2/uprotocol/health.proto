@@ -1,0 +1,27 @@
+syntax = "proto3";
+package sdv.diagnostics.v1;
+
+message GetVehicleHealthRequest {
+  string vehicle_id = 1;
+  optional string action_id = 2;
+  optional string trace_id = 3;
+}
+
+message ActiveFaults {
+  repeated string codes = 1;
+}
+
+message GetVehicleHealthResponse {
+  string vehicle_id = 1;
+  optional string health_status = 2;
+  string availability = 3;
+  ActiveFaults active_faults = 4;
+  optional string recovery_state = 5;
+  optional string recovery_started_at = 6;
+  optional string source_timestamp = 7;
+  string request_id = 8;
+  optional string action_id = 9;
+  optional string trace_id = 10;
+  optional bool source_silent = 11;
+  optional string last_event_id = 12;
+}

@@ -1,0 +1,19 @@
+# SPDX-License-Identifier: Apache-2.0
+# Adapted from the Bayan handoff's upstream CDA build. See evidence provenance.
+FROM rust:1.94.0-bookworm@sha256:365468470075493dc4583f47387001854321c5a8583ea9604b297e67f01c5a4f AS build
+RUN apt-get update && apt-get install -y --no-install-recommends build-essential pkg-config libssl-dev perl make python3 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY . .
+COPY --from=binding patch_cda.py /tmp/patch_cda.py
+ENV SOURCE_DATE_EPOCH=1787348491 SOURCE_GIT_SHA=c52b062c6e8d3dcfe4be05583f233ee5a2ec9d3f
+RUN python3 /tmp/patch_cda.py
+RUN --mount=type=cache,target=/usr/local/cargo/registry --mount=type=cache,target=/usr/local/cargo/git --mount=type=cache,target=/app/target \
+    rustc -Vv && cargo build --locked --release -p opensovd-cda --bin opensovd-cda --features cda-plugin-security/auth \
+    && cp target/release/opensovd-cda /opensovd-cda
+FROM debian:bookworm-slim@sha256:e67eeead736ff7bbe258ef088bff683635c561b1fcfefad0806c1df4ab49ce0e
+RUN apt-get update && apt-get install -y --no-install-recommends iproute2 libssl3 && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+COPY --from=build /opensovd-cda /app/opensovd-cda
+COPY --chmod=755 testcontainer/cda/entrypoint.sh /app/entrypoint.sh
+COPY LICENSE NOTICE /usr/share/doc/opensovd-cda/
+ENTRYPOINT ["/app/entrypoint.sh"]

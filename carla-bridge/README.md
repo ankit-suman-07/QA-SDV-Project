@@ -55,20 +55,28 @@ With `SESSIONS_FILE`, the three per-vehicle claims are one atomic commit to
 `session-state-vehicles.json` (temporary file, fsync, rename): all or none. A
 state directory holding any session state is refused before CARLA is contacted,
 and again after world ownership is taken, before any world change. World
-ownership lives in `carla-bridge/owners/` (fixed per host), not in `RUNNER_STATE`,
+ownership is host-level: `~/Library/Application Support/qa-sdv-carla/owners` on macOS,
+`${XDG_STATE_HOME:-~/.local/state}/qa-sdv-carla/owners` elsewhere (`CARLA_OWNER_DIR`
+overrides it). It is outside every checkout, so two clones or worktrees on one machine
+compete for the same owner file, and it is not in `RUNNER_STATE`,
 so runners with different state directories still exclude each other. Each manifest vehicle row carries its
 `sessionId` and `sessionGeneration`; the top-level session is written only when
 all vehicles share one, so a consumer reading only the top level fails instead
 of applying one vehicle's session to all three.
 Claims are made under an exclusive lock, so concurrent runs never share a
 generation. Only one runner may use a CARLA world at a time. The runner creates
-`owners/world-<episode>.owner` exclusively (O_EXCL), keyed on the episode ID the CARLA
+`world-<episode>.owner` in that directory exclusively (O_EXCL), keyed on the episode ID the CARLA
 server reports, so two host names for one server compete for the same file. It is
 taken before any world change and released on every exit path, including startup
 and cleanup failures; `docker stop` (SIGTERM) also runs cleanup. A run killed with
-SIGKILL leaves the file behind, and the next runner's error names it. The runner
+SIGKILL leaves the file behind, and the next runner's error names it; if no runner
+is active, delete that `world-<episode>.owner` from the host-level directory above. The runner
 also refuses a world that already has vehicles named `vehicle-001..003`, and
 `run-fleet.sh` keeps its per-host container name as a second, same-alias guard.
+Session claims in a state directory take `session-claim.lock` there (created with
+O_EXCL, removed when the claim ends). A run killed with SIGKILL during its claim can
+leave it; the next claim waits 15 s and then stops with `ClaimBusy` naming the file.
+If no runner is claiming a session, delete that file.
 Each run claims the next generation there before writing anything, so a
 restarted run is generation 2, 3, … as V2-C2 requires. Do not delete it to
 "reset": consumers reject a generation they have already passed. If it is
