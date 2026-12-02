@@ -133,3 +133,21 @@ on macOS, `${XDG_STATE_HOME:-~/.local/state}/qa-sdv-carla/owners` elsewhere,
   `python -m pytest -q --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
   → 1101 passed, 2 skipped (the three ignored modules need generated protobuf files that
   CI builds; unrelated to this change).
+
+## Fifth review: one directory lock, no mixed session modes (2026-12-02)
+
+- Finding (Ankit): the legacy `claim_session` and the per-vehicle
+  `claim_vehicle_sessions` each locked their own file (`session-state.json.lock`,
+  `session-state-vehicles.json.lock`), so the two could run at once in one state
+  directory; and a legacy claim did not check for per-vehicle state, so one directory
+  could be used in both modes.
+- Fix: both claims take one directory-level lock, `session-state.lock`. A legacy claim
+  refuses a directory holding `session-state-vehicles.json`; a per-vehicle claim already
+  refused any existing session state (`ensure_fresh_state`), now under the same lock.
+- Tests (`test_per_vehicle_sessions.py`): `test_legacy_and_per_vehicle_claims_share_one_directory_lock`
+  and `test_a_legacy_claim_on_per_vehicle_state_is_refused` failed before the change;
+  `test_a_per_vehicle_claim_on_legacy_state_is_refused` passed before and guards the
+  other direction. `test_claim_waits_while_another_claim_holds_the_state_lock` now
+  holds the directory lock.
+- Suite in a fresh worktree of this branch, same command as above: 1104 passed,
+  2 skipped.

@@ -2,7 +2,8 @@
 
 V2-C2: a restart creates a new session with an increasing, persisted
 generation, and UTC must not roll backwards across sessions. The claim is a
-read-modify-write under an exclusive lock (`<state>.lock`), written atomically
+read-modify-write under one exclusive directory lock (`session-state.lock`, shared
+by the legacy and the per-vehicle claim), written atomically
 before the run publishes anything, so concurrent runs can never claim the same
 generation and a crashed run still uses up its generation. A missing file means
 no earlier session; an unreadable file is an error, never a reset to 1.
@@ -42,12 +43,25 @@ def _read(path):
     return previous, origin
 
 
+LOCK_NAME = "session-state.lock"
+VEHICLES_STATE = "session-state-vehicles.json"
+
+
+def _directory_lock(state_dir):
+    """One lock for every session claim in a state directory, legacy or per-vehicle."""
+    return open(os.path.join(os.fspath(state_dir), LOCK_NAME), "a")
+
+
 def claim_session(path, *, session_id, utc_origin, generation=None):
     path = os.fspath(path)
     if generation is not None and (type(generation) is not int or generation < 1):
         raise ValueError("approved session generation must be an integer >= 1")
-    with open(f"{path}.lock", "a") as lock:
+    state_dir = os.path.dirname(path) or "."
+    with _directory_lock(state_dir) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
+        if os.path.exists(os.path.join(state_dir, VEHICLES_STATE)):
+            raise ValueError("runner state directory holds per-vehicle sessions; a legacy "
+                             "SESSION_ID run cannot reuse it (use a fresh RUNNER_STATE)")
         state = _read(path)
         if state is not None:
             previous, last_origin = state
@@ -92,10 +106,10 @@ def claim_vehicle_sessions(state_dir, sessions, utc_origin):
     generation-1 run needs a fresh directory, so any existing state is refused.
     """
     state_dir = os.fspath(state_dir)
-    path = os.path.join(state_dir, "session-state-vehicles.json")
-    with open(f"{path}.lock", "a") as lock:
+    path = os.path.join(state_dir, VEHICLES_STATE)
+    with _directory_lock(state_dir) as lock:
         fcntl.flock(lock, fcntl.LOCK_EX)
-        ensure_fresh_state(state_dir)
+        ensure_fresh_state(state_dir)  # refuses legacy and per-vehicle state alike
         record = {vid: {"sessionGeneration": entry["sessionGeneration"],
                         "sessionId": entry["sessionId"], "utcOrigin": _iso(utc_origin)}
                   for vid, entry in sessions.items()}

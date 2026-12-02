@@ -151,3 +151,45 @@ def test_a_write_failing_partway_commits_no_claim(tmp_path, monkeypatch):
     monkeypatch.setattr(session_state.json, "dump", real_dump)
     assert sorted(p.name for p in tmp_path.iterdir() if not p.name.endswith(".lock")) == []
     claim_vehicle_sessions(tmp_path, SESSIONS, T0)  # the run can still claim afterwards
+
+
+# --- one directory-level lock, no mixed legacy/per-vehicle use (review of #76) ---
+
+def _blocks_while_locked(tmp_path, claim):
+    """True if `claim` waits while another holder has the directory lock, then completes."""
+    import fcntl
+    import threading
+    done = threading.Event()
+    with open(tmp_path / "session-state.lock", "a") as held:
+        fcntl.flock(held, fcntl.LOCK_EX)
+        worker = threading.Thread(target=lambda: (claim(), done.set()))
+        worker.start()
+        waited = not done.wait(0.3)
+    worker.join(5)
+    return waited and done.is_set()
+
+
+def test_legacy_and_per_vehicle_claims_share_one_directory_lock(tmp_path):
+    from session_state import claim_session, claim_vehicle_sessions
+    legacy_dir, vehicles_dir = tmp_path / "legacy", tmp_path / "vehicles"
+    legacy_dir.mkdir(), vehicles_dir.mkdir()
+    assert _blocks_while_locked(legacy_dir, lambda: claim_session(
+        legacy_dir / "session-state.json", session_id="s-a", utc_origin=T0))
+    assert _blocks_while_locked(vehicles_dir, lambda: claim_vehicle_sessions(vehicles_dir, SESSIONS, T0))
+
+
+def test_a_legacy_claim_on_per_vehicle_state_is_refused(tmp_path):
+    from session_state import claim_session, claim_vehicle_sessions
+    claim_vehicle_sessions(tmp_path, SESSIONS, T0)
+    with pytest.raises(ValueError, match="per-vehicle"):
+        claim_session(tmp_path / "session-state.json", session_id="s-legacy",
+                      utc_origin=datetime(2026, 12, 2, tzinfo=timezone.utc))
+    assert not (tmp_path / "session-state.json").exists()
+
+
+def test_a_per_vehicle_claim_on_legacy_state_is_refused(tmp_path):
+    from session_state import claim_session, claim_vehicle_sessions
+    claim_session(tmp_path / "session-state.json", session_id="s-legacy", utc_origin=T0)
+    with pytest.raises(ValueError):
+        claim_vehicle_sessions(tmp_path, SESSIONS, T0)
+    assert not (tmp_path / "session-state-vehicles.json").exists()

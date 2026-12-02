@@ -64,7 +64,7 @@ from session_state import RunnerBusy, world_lock  # noqa: E402
 
 def test_claim_waits_while_another_claim_holds_the_state_lock(tmp_path):
     path = tmp_path / "state.json"
-    with open(f"{path}.lock", "a") as held:
+    with open(tmp_path / "session-state.lock", "a") as held:  # the directory-level lock
         fcntl.flock(held, fcntl.LOCK_EX)
         result = {}
         worker = threading.Thread(target=lambda: result.update(
