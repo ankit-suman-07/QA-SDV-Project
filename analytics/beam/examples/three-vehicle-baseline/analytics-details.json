@@ -1,0 +1,36 @@
+{
+  "analyticsPipelineRevision": "sha256:8e44cde8d2360092b97dea3fe330252ce99e92b4e85b6436ec2bbb1f19843efd",
+  "captureSha256": "cea6d19d3b211f23775aebffb2a896e734f0ad49f1b213c67a192c0919c17f58",
+  "fleetRecovery": {
+    "eligibleCompletedSamples": 0,
+    "excludedIntervals": 0,
+    "exclusionsByReason": {},
+    "knownObservedOnsets": 0,
+    "observedDurationMeanMs": null,
+    "observedDurationSumMs": 0.0
+  },
+  "implementationSha": null,
+  "inputAccounting": {
+    "capturedRows": 5,
+    "conflictingRows": 0,
+    "eligibleByBoundary": {
+      "health": 3,
+      "healthReceipt": 0,
+      "status": 0
+    },
+    "exactDuplicatesByBoundary": {
+      "health": 1,
+      "healthReceipt": 0,
+      "status": 0
+    },
+    "ingressRejectedDeliveries": null,
+    "parserRejectedRows": 1,
+    "rejectionReasons": {
+      "MALFORMED_JSON": 1
+    },
+    "semanticRejectedRows": 0
+  },
+  "runId": "three-vehicle-baseline",
+  "schemaVersion": "1.0.0",
+  "scope": "SYNTHETIC_CHECK"
+}
