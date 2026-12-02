@@ -73,6 +73,9 @@ def runner_env(tmp_path, monkeypatch):
     monkeypatch.setenv("OUT_DIR", str(tmp_path / "out"))
     monkeypatch.setenv("SESSION_STATE", str(tmp_path / "state" / "session-state.json"))
     (tmp_path / "state").mkdir()
+    # World ownership lives in its own fixed directory, not in RUNNER_STATE.
+    monkeypatch.setenv("OWNER_DIR", str(tmp_path / "owners"))
+    (tmp_path / "owners").mkdir()
     monkeypatch.setattr(fleet_runner, "carla", types.SimpleNamespace(
         command=types.SimpleNamespace(DestroyActor=lambda actor_id: actor_id)), raising=False)
     return tmp_path / "state"
@@ -90,7 +93,7 @@ def test_ownership_is_keyed_on_the_world_not_the_host_name(tmp_path):
 
 def test_a_host_alias_cannot_take_a_world_another_runner_owns(runner_env, monkeypatch):
     world = FakeWorld()
-    held = world_lock(runner_env, EPISODE)  # first runner, connected as host.docker.internal
+    held = world_lock(runner_env.parent / "owners", EPISODE)  # first runner, connected as host.docker.internal
     try:
         monkeypatch.setenv("CARLA_HOST", "192.168.1.20")  # same CARLA, another name
         with pytest.raises(RunnerBusy):
@@ -104,7 +107,7 @@ def test_ownership_is_released_when_startup_checks_fail(runner_env):
     world = FakeWorld(map_name="Carla/Maps/Town01")
     with pytest.raises(SystemExit):
         fleet_runner.main(connect=lambda host, port: FakeClient(world))
-    world_lock(runner_env, EPISODE).release()  # free again
+    world_lock(runner_env.parent / "owners", EPISODE).release()  # free again
 
 
 def test_ownership_is_released_and_settings_restored_when_spawn_fails(runner_env):
@@ -112,7 +115,7 @@ def test_ownership_is_released_and_settings_restored_when_spawn_fails(runner_env
     with pytest.raises(RuntimeError, match="spawn point blocked"):
         fleet_runner.main(connect=lambda host, port: FakeClient(world))
     assert world.applied[-1] == (False, None)  # original settings restored
-    world_lock(runner_env, EPISODE).release()
+    world_lock(runner_env.parent / "owners", EPISODE).release()
 
 
 def test_ownership_is_released_and_settings_restored_when_cleanup_fails(runner_env):
@@ -120,7 +123,7 @@ def test_ownership_is_released_and_settings_restored_when_cleanup_fails(runner_e
     with pytest.raises(RuntimeError):
         fleet_runner.main(connect=lambda host, port: FakeClient(world, destroy_fails=True))
     assert world.applied[-1] == (False, None)
-    world_lock(runner_env, EPISODE).release()
+    world_lock(runner_env.parent / "owners", EPISODE).release()
 
 
 def test_invalid_timeline_is_rejected_before_carla_or_a_session(runner_env, tmp_path, monkeypatch):
@@ -132,3 +135,93 @@ def test_invalid_timeline_is_rejected_before_carla_or_a_session(runner_env, tmp_
         fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
     assert connected == []  # CARLA never contacted, so no world change
     assert not (runner_env / "session-state.json").exists()  # no session claimed
+
+
+def test_invalid_sessions_file_is_rejected_before_carla(runner_env, tmp_path, monkeypatch):
+    bad = tmp_path / "sessions.json"
+    bad.write_text('{"vehicle-001": {"sessionId": "a", "sessionGeneration": 2}}')
+    monkeypatch.setenv("SESSIONS_FILE", str(bad))
+    connected = []
+    with pytest.raises(ValueError):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []
+
+
+def test_sessions_file_and_a_single_approved_session_are_exclusive(runner_env, monkeypatch):
+    synthetic = os.path.join(os.path.dirname(__file__), "..", "..",
+                             "tests/fixtures/v2/integration/synthetic-sessions.json")
+    monkeypatch.setenv("SESSIONS_FILE", synthetic)
+    monkeypatch.setenv("SESSION_ID", "approved-a")
+    monkeypatch.setenv("SESSION_GENERATION", "1")
+    connected = []
+    with pytest.raises(SystemExit):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []
+
+
+@pytest.mark.parametrize("used", ["session-state.json", "session-state-vehicles.json"])
+def test_used_state_directory_is_refused_before_carla(runner_env, monkeypatch, used):
+    (runner_env / used).write_text('{"sessionGeneration": 1, "sessionId": "old", '
+                                   '"utcOrigin": "2026-11-28T00:00:00.000000Z"}')
+    synthetic = os.path.join(os.path.dirname(__file__), "..", "..",
+                             "tests/fixtures/v2/integration/synthetic-sessions.json")
+    monkeypatch.setenv("SESSIONS_FILE", synthetic)
+    connected = []
+    with pytest.raises(ValueError, match="already used"):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []  # no world mutation or warmup
+
+
+def test_a_legacy_run_on_per_vehicle_state_is_refused_before_carla(runner_env, monkeypatch):
+    (runner_env / "session-state-vehicles.json").write_text("{}")
+    connected = []
+    with pytest.raises(ValueError, match="per-vehicle"):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []  # refused before any world mutation
+
+
+def test_ownership_does_not_depend_on_the_runner_state_directory(runner_env, tmp_path, monkeypatch):
+    held = world_lock(runner_env.parent / "owners", EPISODE)  # a runner using another state dir
+    try:
+        other = tmp_path / "other-state"
+        other.mkdir()
+        monkeypatch.setenv("SESSION_STATE", str(other / "session-state.json"))
+        world = FakeWorld()
+        with pytest.raises(RunnerBusy):
+            fleet_runner.main(connect=lambda host, port: FakeClient(world))
+        assert world.applied == []
+    finally:
+        held.release()
+
+
+def test_freshness_is_rechecked_after_ownership_before_carla_changes(runner_env, monkeypatch):
+    synthetic = os.path.join(os.path.dirname(__file__), "..", "..",
+                             "tests/fixtures/v2/integration/synthetic-sessions.json")
+    monkeypatch.setenv("SESSIONS_FILE", synthetic)
+    world = FakeWorld()
+
+    def connect(host, port):  # another runner uses the directory while we connect
+        (runner_env / "session-state.json").write_text("{}")
+        return FakeClient(world)
+
+    with pytest.raises(ValueError, match="already used"):
+        fleet_runner.main(connect=connect)
+    assert world.applied == []
+    world_lock(runner_env.parent / "owners", EPISODE).release()  # ownership released
+
+
+def test_summary_keeps_legacy_session_fields_for_a_shared_session():
+    from run_manifest import build_manifest
+    from datetime import datetime, timezone
+    shared = build_manifest(session_id="carla-x", generation=3,
+                            utc_origin=datetime(2026, 11, 29, tzinfo=timezone.utc),
+                            simulation_origin=1.0, run={}, clock_uncertainty_seconds=0.0,
+                            actors=[("vehicle-001", 1, 4), ("vehicle-002", 2, 5), ("vehicle-003", 3, 6)])
+    summary = fleet_runner.session_summary(shared)
+    assert (summary["sessionId"], summary["sessionGeneration"]) == ("carla-x", 3)
+    assert summary["sessions"]["vehicle-002"] == {"sessionId": "carla-x", "sessionGeneration": 3}
+    for row in shared["vehicles"]:
+        row["sessionId"] += "-" + row["vehicleId"]
+    del shared["sessionId"], shared["sessionGeneration"]
+    per_vehicle = fleet_runner.session_summary(shared)
+    assert "sessionId" not in per_vehicle and len(per_vehicle["sessions"]) == 3

@@ -32,10 +32,33 @@ def parse_broker_endpoints(text):
     return endpoints
 
 
-def build_manifest(*, session_id, generation, utc_origin, simulation_origin, actors, run,
-                   clock_uncertainty_seconds, brokers=None):
-    if type(generation) is not int or generation < 1:
-        raise ValueError("session generation must be an integer >= 1")
+def session_of(manifest, vehicle_id):
+    """(sessionId, sessionGeneration) for one vehicle: its row, else the shared session."""
+    for row in manifest["vehicles"]:
+        if row["vehicleId"] == vehicle_id:
+            if "sessionId" in row:
+                return row["sessionId"], row["sessionGeneration"]
+            return manifest["sessionId"], manifest["sessionGeneration"]
+    raise ValueError(f"{vehicle_id} is not in the session manifest")
+
+
+def build_manifest(*, utc_origin, simulation_origin, actors, run, clock_uncertainty_seconds,
+                   session_id=None, generation=None, sessions=None, brokers=None):
+    """One session shared by all vehicles (session_id + generation), or per-vehicle
+    `sessions` {vehicleId: {"sessionId", "sessionGeneration"}}. Every vehicle row
+    carries its session; the top-level session is written only when it is shared."""
+    if (sessions is None) == (session_id is None and generation is None):
+        raise ValueError("give either session_id and generation, or per-vehicle sessions")
+    if sessions is None:
+        if type(generation) is not int or generation < 1 or not session_id:
+            raise ValueError("session generation must be an integer >= 1")
+        sessions = {vid: {"sessionId": session_id, "sessionGeneration": generation}
+                    for vid in VEHICLE_IDS}
+        shared = {"sessionId": session_id, "sessionGeneration": generation}
+    else:
+        if set(sessions) != set(VEHICLE_IDS):
+            raise ValueError("per-vehicle sessions must cover vehicle-001..003")
+        shared = {}
     if (type(clock_uncertainty_seconds) not in (int, float)
             or not math.isfinite(clock_uncertainty_seconds) or clock_uncertainty_seconds < 0):
         raise ValueError("clock uncertainty must be a finite number of seconds >= 0")
@@ -62,12 +85,13 @@ def build_manifest(*, session_id, generation, utc_origin, simulation_origin, act
             "brokerPort": broker_port,
             "app": f"app-{number}",
             "twinId": f"sdv:{vehicle_id}",
+            "sessionId": sessions[vehicle_id]["sessionId"],
+            "sessionGeneration": sessions[vehicle_id]["sessionGeneration"],
         })
 
     return {
         "provenance": "CARLA",
-        "sessionId": session_id,
-        "sessionGeneration": generation,
+        **shared,
         "utcOrigin": _iso_ms(utc_origin),
         "simulationOrigin": round(simulation_origin, 3),
         "clock": {"utcAnchor": "host system clock via container",

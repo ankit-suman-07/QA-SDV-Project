@@ -210,3 +210,5 @@ docker-compose.override.yml
 carla-bridge/runs/
 carla-bridge/state/
 carla-bridge/state.keep/
+# Former per-checkout owner directory; also covers CARLA_OWNER_DIR set inside the repo.
+carla-bridge/owners/
