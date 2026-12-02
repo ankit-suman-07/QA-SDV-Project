@@ -480,3 +480,15 @@ SESSIONS_FILE="$PWD/tests/fixtures/v2/integration/synthetic-sessions.json" RUNNE
 Suite at `3329317`: `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py --ignore-glob='*test_v2_beam*'`
 → 1180 passed, 2 skipped, 9 deselected, 481 subtests passed (Beam modules from #87 need `jsonschema`, uprotocol
 modules need generated protobuf code; CI installs both).
+
+### Re-review minors (2026-12-02)
+
+- A parked car that a clear had to hold (sensor failed) is returned to its pre-inject
+  pose when the sensor recovers, so the scenario stays rerunnable. Test:
+  `test_a_parked_car_held_by_a_fault_goes_home_when_the_sensor_recovers` (failed before).
+- CLEARED records `handedBackTo` like DEGRADE_ENDED (null while the car is held). Test:
+  `test_a_cleared_car_records_the_mode_it_was_handed_back_to` (failed before).
+- `carla-bridge/README.md` notes that the runner taking an obstructed car because of a
+  sensor fault writes no TAKEOVER line (DEGRADE_STARTED records it); the `apply_and_tick`
+  comment now describes degrade correctly.
+- Suite: same command → 1182 passed, 2 skipped, 9 deselected, 481 subtests passed. Not re-run live (unit-tested).

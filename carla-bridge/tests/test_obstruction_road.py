@@ -611,3 +611,23 @@ def test_a_failed_degrade_start_hands_a_driving_car_back(sw):
     ok, _ = sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
     assert not ok and "vehicle-002" not in sw.degraded
     assert car.autopilot and sw.tm.speeds[2] == CRUISE_KMH       # back to cruising
+
+
+def test_a_parked_car_held_by_a_fault_goes_home_when_the_sensor_recovers(sw):
+    sw.driving = False
+    car = sw.car["vehicle-002"]
+    car.autopilot = False
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    car.tf.location.x = 226.0                                    # approached the obstacle
+    sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 2, 10.1)
+    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 3, 10.2)
+    assert ok and event(raw)["expected"]["handedBackTo"] is None  # held: sensor still failed
+    assert car.tf.location.x == 226.0
+    sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 4, 10.3)
+    assert car.tf.location.x == 200.0 and not car.autopilot     # home, parked: rerunnable
+
+
+def test_a_cleared_car_records_the_mode_it_was_handed_back_to(sw):
+    _obstructed(sw)
+    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)
+    assert ok and event(raw)["expected"]["handedBackTo"] == "cruise"

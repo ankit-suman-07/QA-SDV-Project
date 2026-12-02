@@ -107,7 +107,10 @@ DEGRADE_*, DROPOUT_*) are never derived from observations. The vehicle-reaction 
 did with the car's own LiDAR reading: `readingFrame` and `readingStatus` name that
 reading, `stateFrame` the world state the gap and speed come from, and `frame` the
 confirmed frame the command executed on. Whether these belong in the ground truth or a
-separate vehicle-control log is an open question for Ankit.
+separate vehicle-control log is an open question for Ankit. When a sensor fault gives the runner control of
+an obstructed car (or an obstruction is injected on a car with a failed sensor), no
+TAKEOVER line is written: DEGRADE_STARTED (`stopCommanded`) records that step. CLEARED and
+DEGRADE_ENDED record `handedBackTo` (`cruise`, `parked`, or null while the car is held).
 
 **Live demo** (inject from the dashboard):
 

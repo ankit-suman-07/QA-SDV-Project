@@ -152,6 +152,7 @@ class ScenarioWorld:
         self._unconfirmed = {}  # vid -> {"DEGRADATION"|"DROPOUT": event not yet verified}
         self.orphans = []  # actors a rollback could not destroy; teardown still removes them
         self.pending_resume = set()  # sensor recovered, car not yet handed back (retry finishes)
+        self.held_homes = {}  # vid -> pre-inject pose of a parked car a clear had to hold
         self.driving = driving  # DRIVE=1: cars cruise on autopilot; otherwise parked
         self.last_target = None  # last vehicle an inject/clear named (SPECTATOR=auto)
 
@@ -327,6 +328,8 @@ class ScenarioWorld:
         stopped until DEGRADE_END. Returns the mode handed back to, or None if held."""
         if vid in self.degraded:
             self._hold(actor)
+            if home is not None:
+                self.held_homes[vid] = home  # DEGRADE_END returns a parked car there
             return None
         self._hand_back(actor, home)
         return self._mode()
@@ -442,7 +445,7 @@ class ScenarioWorld:
                         # or the tick was never verified: finish it and record it again.
                         removed, expected, resumed, home = pending
                         if not resumed:
-                            self._release(vid, actor, home)
+                            expected = dict(expected, handedBackTo=self._release(vid, actor, home))
                             self.pending_clears[vid] = (removed, expected, True, home)
                         return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=removed)
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
@@ -455,7 +458,7 @@ class ScenarioWorld:
                 home = self.obstacles[vid].get("home")
                 self.pending_clears[vid] = (prop, expected, False, home)
                 del self.props[vid], self.obstacles[vid]
-                self._release(vid, actor, home)
+                expected = dict(expected, handedBackTo=self._release(vid, actor, home))
                 self.pending_clears[vid] = (prop, expected, True, home)
                 return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=prop)
             if action == "DROPOUT_START":
@@ -510,7 +513,7 @@ class ScenarioWorld:
                 if entry is None:
                     if vid in self.pending_resume:  # sensor gone, car not yet handed back
                         if vid not in self.obstacles:  # an obstruction since: runner keeps it
-                            self._hand_back(actor)
+                            self._hand_back(actor, self.held_homes.pop(vid, None))
                         self.pending_resume.discard(vid)
                         return True, line("DEGRADATION", "DEGRADE_ENDED", resumed)
                     return True, self._again_or_noop(vid, "DEGRADATION", "DEGRADE_ENDED", line,
@@ -523,7 +526,9 @@ class ScenarioWorld:
                 self._unconfirmed.setdefault(vid, {})["DEGRADATION"] = "DEGRADE_ENDED"
                 if vid not in self.obstacles:  # an obstructed car stays with the runner
                     self.pending_resume.add(vid)
-                    self._hand_back(actor)  # cruising (DRIVE=1) or parked again
+                    # cruising (DRIVE=1) or parked again, back where a held scenario began
+                    self._hand_back(actor, self.held_homes.get(vid))
+                    self.held_homes.pop(vid, None)
                     self.pending_resume.discard(vid)
                 return True, ground
         except RuntimeError as error:
@@ -624,8 +629,9 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     # An inject or clear on this tick takes over the car's control after control()
     # ran (CLEAR hands it back, INJECT sets the autopilot and path), so that
     # vehicle's reaction did not run on this frame: drop it and produce it again
-    # next tick. Degrade changes the control of an unobstructed car only (an
-    # obstructed one stays with the runner and control()); dropout does not touch it.
+    # next tick. Degrade holds or hands back the car itself and, for an obstructed
+    # car, gives the runner control (control() then brakes it as untrusted), so its
+    # reaction lines stay valid; dropout does not touch the car's control.
     changed = {vid for vid, _, _, ok, ground in applied
                if ok and json.loads(ground).get("event") in OVERRIDING_EVENTS}
     if settle is not None:
