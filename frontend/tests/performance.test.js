@@ -36,3 +36,26 @@ test('configured collector failure is exposed and absent configuration makes no 
   assert.equal(fetch.mock.callCount(), 1);
   assert.equal(fetch.mock.calls[0].arguments[0], '/reports/v2.json');
 });
+
+test('Beam summary validation preserves capture boundaries and rejects malformed values', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const { validateBeamSummary } = await import('../js/beam-summary.js');
+  const beam = JSON.parse(await readFile(new URL(
+    '../../analytics/beam/examples/three-vehicle-baseline/summary.json', import.meta.url)));
+  assert.equal(validateBeamSummary(beam), beam);
+  assert.equal(beam.confirmedHealthByVehicle['vehicle-001'], null);
+  assert.equal(beam.analyticsValidationRejectedLines, 0);
+  for (const invalid of [
+    null, { ...beam, schemaVersion: '2.0.0' }, { ...beam, captureSha256: 'invalid' },
+    { ...beam, observedHealthByVehicle: { 'vehicle-001': 1 } },
+    { ...beam, confirmedVehicleCoverage: { seen: 4, expected: 3 } },
+    { ...beam, duplicateHealthDeliveries: -1 },
+    { ...beam, episodes: [{}] },
+  ]) assert.equal(validateBeamSummary(invalid), null);
+});
+
+test('unconfigured Beam loading returns null and invalid schemes reject before fetch', async () => {
+  assert.equal(await createPerformanceApi().getBeamSummary(), null);
+  await assert.rejects(createPerformanceApi(undefined, 'file:///summary.json').getBeamSummary(),
+    /Invalid Beam summary URL/);
+});
