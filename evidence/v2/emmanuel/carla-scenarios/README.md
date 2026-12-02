@@ -391,3 +391,45 @@ The re-review found three problems introduced or left by the sixth-review fixes:
   (`python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`).
 - Still to do: one live inject/clear run in CARLA at this revision; the live results
   above predate the review fixes and this update.
+
+## Runner parity with the end-to-end demo: warm-up, sensor fault stops the car, live run (2026-12-02)
+
+Branch `emmanuel/feature/v2-carla-runner-parity` from `4396e58` (#80 + #81, PR #90). Brings the
+CARLA-side fixes found in the end-to-end demo into the runner itself.
+
+- **Warm-up 5 s and drop queued scans.** With 10 warm-up ticks, autopilot/Traffic Manager
+  start-up delayed source time (about 5 s lag at the start of the demo runs) and scans
+  queued during warm-up were read as live frames. `warm_up()` ticks `WARMUP_TICKS` = 50
+  and empties the sensor queues before the UTC anchor. Test: `test_warm_up.py`.
+- **A sensor fault stops the car; recovery hands it back.** DEGRADE_START stops the car
+  (autopilot off, brake) and records `vehicleStopped`; DEGRADE_END hands it back in its own
+  mode (cruising with `DRIVE=1`, parked otherwise) and records `vehicleResumed`; an
+  obstructed car stays with the runner. A failed start rolls back the sensor and the car;
+  a hand-back that fails after the sensor is gone is finished by the retry. Tests in
+  `test_obstruction_road.py` (`test_a_sensor_fault_stops_the_car_and_recovery_lets_it_drive_on`,
+  `test_a_parked_car_stays_parked_after_a_sensor_fault`,
+  `test_sensor_recovery_leaves_an_obstructed_car_with_the_runner`,
+  `test_a_failed_hand_back_after_sensor_recovery_is_finished_by_the_retry`; the last one was
+  checked to fail with the retry path removed).
+- **Live run at `9379152`** (macOS, CARLA 0.9.15 under Wine, Town10HD_Opt, `DRIVE=1`,
+  spawn points `1,88,105`, synthetic per-vehicle sessions, fresh `RUNNER_STATE`, 80 s,
+  `SPECTATOR=auto`, timeline `carla-bridge/scenarios/live-degrade-dropout.json`, obstruction
+  inject/clear over HTTP on 127.0.0.1:8192). V1 Ditto containers were also running on the
+  host (not used by this run). Files: [live-2026-12-02-parity/](live-2026-12-02-parity/)
+  (ground truth, summary, manifest, checker output).
+  - vehicle-001 sensor fault, frames 1157–1277: 120 frames with the sensor unavailable;
+    mean speed 7.19 m/s before, 0.00 during, 7.34 after recovery (`vehicleResumed`).
+  - vehicle-002 obstruction (HTTP inject SUCCEEDED, `active: true`): placed 30 m ahead
+    (geometric 26.13 m, `stateFrame` 1195, executed on frame 1196); TAKEOVER at 19.18 m
+    measured / 8.13 m/s (`readingFrame` 1204, frame 1205); BRAKING and STOPPED on frame
+    1240 at 4.00 m measured / 3.74 m geometric; 11 WARNING-band and 269 CRITICAL-band
+    readings; 0.00 m/s while stopped; after the clear (frame 1497) 50 m ahead and 8.06 m/s.
+  - vehicle-003 source pause, frames 1407–1467: 60 frames dropped, 6.1 s source gap. The
+    car was already standing (0.00 m/s, Town10 traffic) before the pause.
+  - Publisher replay (`check_scenario_run.py`): 799/799, 799/799, 739/739. Max wall lag
+    0.143 s. Cleanup 6/6 actors, no errors.
+  - No SENSOR_UNTRUSTED occurred (readings stayed valid during the obstruction); that path
+    and the other review fixes remain unit-tested only.
+- Suite at `9379152`: `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py --ignore-glob='*test_v2_beam*'`
+  → 1175 passed, 2 skipped, 9 deselected, 481 subtests passed (Beam modules from #87 need `jsonschema`, uprotocol modules need generated
+  protobuf code; CI installs both).

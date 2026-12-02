@@ -1,0 +1,76 @@
+{
+ "windows": [
+  {
+   "vehicle": "vehicle-001",
+   "event": "DEGRADE_STARTED",
+   "frames": [
+    1157,
+    1277
+   ],
+   "observations": 120,
+   "expected": {
+    "sensorAvailable": false,
+    "distanceMeters": null,
+    "vehicleStopped": true
+   },
+   "unavailable": 120
+  },
+  {
+   "vehicle": "vehicle-002",
+   "event": "INJECTED",
+   "frames": [
+    1196,
+    1497
+   ],
+   "observations": 301,
+   "expected": {
+    "distanceMeters": 26.132,
+    "stateFrame": 1195,
+    "sensorAvailable": true,
+    "placedAheadMeters": 30.0,
+    "obstacle": {
+     "x": 109.81,
+     "y": 8.33,
+     "yaw": -89.6
+    },
+    "vehicle": {
+     "x": 109.6,
+     "y": 38.33,
+     "yaw": -89.6
+    }
+   },
+   "min": 3.9957029819488525,
+   "max": 50.0,
+   "warningBand": 11,
+   "criticalBand": 269,
+   "stoppedAt": {
+    "frame": 1240,
+    "geometricMeters": 3.74,
+    "measuredMeters": 3.99658203125
+   },
+   "first20AfterClear": [
+    50.0,
+    50.0
+   ]
+  },
+  {
+   "vehicle": "vehicle-003",
+   "event": "DROPOUT_STARTED",
+   "frames": [
+    1407,
+    1467
+   ],
+   "observations": 0,
+   "expected": {
+    "observations": "none"
+   },
+   "gapSeconds": 6.1
+  }
+ ],
+ "unaffected": {},
+ "publisher": {
+  "vehicle-001": "799/799",
+  "vehicle-002": "799/799",
+  "vehicle-003": "739/739"
+ }
+}

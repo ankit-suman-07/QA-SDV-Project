@@ -1,0 +1,6 @@
+[
+  {"atSeconds": 15, "vehicleId": "vehicle-001", "action": "DEGRADE_START"},
+  {"atSeconds": 27, "vehicleId": "vehicle-001", "action": "DEGRADE_END"},
+  {"atSeconds": 40, "vehicleId": "vehicle-003", "action": "DROPOUT_START"},
+  {"atSeconds": 46, "vehicleId": "vehicle-003", "action": "DROPOUT_END"}
+]
