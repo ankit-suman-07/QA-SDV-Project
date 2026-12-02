@@ -286,3 +286,83 @@ def test_clearing_an_inject_that_was_never_confirmed_says_so(sw):
     sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
     cleared = event(sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)[1])
     assert cleared["event"] == "CLEARED" and cleared["expected"]["injectionConfirmed"] is False
+
+
+# --- review of #81: untrusted readings, rollback/retry, measurement vs execution frame ---
+
+def _obstructed(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    sw.confirm("vehicle-002", "INJECTED")
+    return sw.car["vehicle-002"]
+
+
+@pytest.mark.parametrize("distance,measured_frame,reason", [
+    (None, None, "missing"),             # no reading yet, or the sensor reports unavailable
+    (-1.0, 9, "invalid"), (float("nan"), 9, "invalid"),
+    (40.0, 5, "stale"),                  # last reading is 5 frames old at frame 10
+])
+def test_an_untrusted_reading_stops_an_obstructed_car(sw, distance, measured_frame, reason):
+    car = _obstructed(sw)
+    lines = [event(l) for l in sw.control("vehicle-002", distance, 10, 11.0, measured_frame=measured_frame)]
+    assert car.controls[-1].brake == 1.0 and car.controls[-1].throttle == 0.0 and not car.autopilot
+    untrusted = next(l for l in lines if l["event"] == "SENSOR_UNTRUSTED")
+    assert untrusted["expected"]["readingStatus"] == reason
+    assert untrusted["expected"]["measurementFrame"] == measured_frame and untrusted["frame"] == 10
+    sw.settle_reactions(True)
+    later = [event(l)["event"] for l in sw.control("vehicle-002", distance, 11, 11.1,
+                                                   measured_frame=measured_frame)]
+    assert "SENSOR_UNTRUSTED" not in later                     # recorded once per spell
+
+
+def test_a_reading_up_to_three_frames_old_is_still_trusted(sw):
+    car = _obstructed(sw)
+    assert sw.control("vehicle-002", 40.0, 10, 11.0, measured_frame=7) == [] and car.autopilot
+
+
+def test_reactions_record_the_measurement_frame_apart_from_the_execution_frame(sw):
+    _obstructed(sw)
+    takeover = event(sw.control("vehicle-002", 12.0, 10, 11.0, measured_frame=8)[0])
+    assert takeover["event"] == "TAKEOVER" and takeover["frame"] == 10
+    assert takeover["expected"]["measurementFrame"] == 8 and takeover["expected"]["readingStatus"] == "valid"
+
+
+def test_injection_records_the_frame_its_geometry_was_measured_on(sw):
+    injected = event(sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 5, 10.0)[1])
+    assert injected["frame"] == 5 and injected["expected"]["measurementFrame"] == 4
+
+
+def test_a_clear_that_fails_after_removal_restores_the_car_on_retry(sw):
+    car = _obstructed(sw)
+    sw.control("vehicle-002", 12.0, 2, 10.1)                   # runner has taken over
+    assert not car.autopilot
+
+    def broken():
+        raise RuntimeError("traffic manager unavailable")
+    working, sw.traffic = sw.traffic, broken
+    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 3, 10.2)
+    assert not ok and event(raw)["event"] == "FAILED" and not sw.active("vehicle-002")
+    assert not car.autopilot                                   # not restored yet
+    sw.traffic = working
+    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("c", "t"), 4, 10.3)
+    assert ok and event(raw)["event"] == "CLEARED" and car.autopilot
+    assert sw.tm.speeds[2] == CRUISE_KMH
+
+
+def test_a_rollback_failure_does_not_hide_the_original_error(sw):
+    def broken():
+        raise RuntimeError("traffic manager unavailable")
+    sw.traffic = broken
+    original_spawn = sw.world.spawn_actor
+
+    def spawn_undestroyable(*args, **kwargs):
+        prop = original_spawn(*args, **kwargs)
+        def fail():
+            raise RuntimeError("destroy failed")
+        prop.destroy = fail
+        return prop
+    sw.world.spawn_actor = spawn_undestroyable
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    failed = event(raw)
+    assert not ok and failed["expected"]["error"] == "traffic manager unavailable"
+    assert "destroy failed" in failed["expected"]["rollbackErrors"][0]
+    assert not sw.active("vehicle-002")

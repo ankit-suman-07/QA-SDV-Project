@@ -27,6 +27,7 @@ ID and the next persisted generation).
 """
 
 import json
+import math
 import os
 import queue
 import random
@@ -182,28 +183,46 @@ class ScenarioWorld:
                 state[key] = False
         self._unsettled = []
 
-    def control(self, vid, distance, frame, simulation_seconds):
+    def control(self, vid, distance, frame, simulation_seconds, measured_frame=None):
         """Slow and stop an obstructed car from its own measured distance and speed.
 
         Far away the autopilot keeps driving; within SLOW_FROM_METERS the runner takes
-        over throttle and brake along a stopping curve. Returns ground-truth lines for
-        the TAKEOVER, BRAKING and STOPPED transitions."""
+        over throttle and brake along a stopping curve. `distance` was measured on
+        `measured_frame` (default: the previous frame); `frame` is the frame this
+        command executes on. A reading that is missing, invalid (not a finite,
+        non-negative number) or older than MAX_READING_AGE_FRAMES is not trusted:
+        the car is stopped (fail-safe) and SENSOR_UNTRUSTED is recorded once per
+        spell. Returns ground-truth lines for SENSOR_UNTRUSTED, TAKEOVER, BRAKING
+        and STOPPED; each records measurementFrame and readingStatus."""
         state = self.obstacles.get(vid)
         if state is None:
             return []
+        if measured_frame is None and distance is not None:
+            measured_frame = frame - 1
+        status = reading_status(distance, measured_frame, frame)
         actor, _ = self.vehicles[vid]
         v = actor.get_velocity()
         speed = (v.x * v.x + v.y * v.y) ** 0.5
-        command = speed_command(distance, speed)
-        if command is None or command[0] == "cruise":
-            return []
+        if status == "valid":
+            state["untrusted"] = False
+            command = speed_command(distance, speed)
+            if command is None or command[0] == "cruise":
+                return []
+        else:
+            command = ("drive", 0.0, 1.0)  # fail-safe: no trusted reading of the obstacle
         wall, lines = datetime.now(timezone.utc), []
+        shown = distance if distance is not None and math.isfinite(distance) else None
         def line(event):
             return self._line(vid, "LIDAR_OBSTRUCTION", event, "VEHICLE", (None, None), frame,
                               simulation_seconds, wall,
-                              {"distanceMeters": self._gap(vid), "measuredMeters": distance,
+                              {"distanceMeters": self._gap(vid), "measuredMeters": shown,
+                               "measurementFrame": measured_frame, "readingStatus": status,
                                "speedMetersPerSecond": round(speed, 2)},
                               prop=self.props[vid])
+        if status != "valid" and not state.get("untrusted"):
+            state["untrusted"] = True
+            self._unsettled.append((state, "untrusted"))
+            lines.append(line("SENSOR_UNTRUSTED"))
         _, throttle, brake = command
         if not state["manual"]:
             actor.set_autopilot(False)
@@ -237,8 +256,25 @@ class ScenarioWorld:
             trigger=trigger, action_id=ids[0], trace_id=ids[1], frame=frame,
             simulation_seconds=simulation_seconds, wall_utc=wall, expected=expected)
 
+    def _discard(self, actor):
+        """Best-effort cleanup during a rollback: its errors are recorded, never raised,
+        so they cannot hide the error that caused the rollback."""
+        for step in ("stop", "destroy"):
+            if hasattr(actor, step):
+                try:
+                    getattr(actor, step)()
+                except Exception as error:
+                    self._rollback_errors.append(repr(error))
+
+    def _resume_driving(self, actor):
+        traffic = self.traffic()
+        actor.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0))
+        actor.set_autopilot(True, traffic.get_port())
+        traffic.set_desired_speed(actor, CRUISE_KMH)
+
     def apply(self, vid, action, trigger, ids, frame, simulation_seconds):
         self.last_target = vid
+        self._rollback_errors = []
         wall = datetime.now(timezone.utc)
         actor, sensor = self.vehicles[vid]
         sensor_x = self.mounts[vid]["x"]
@@ -256,6 +292,7 @@ class ScenarioWorld:
                     # Placement is kept; the car's pose and gap are measured now.
                     car = actor.get_transform()
                     again = dict(state["expected"], distanceMeters=self._gap(vid),
+                                 measurementFrame=frame - 1,
                                  vehicle={"x": round(car.location.x, 2),
                                           "y": round(car.location.y, 2),
                                           "yaw": round(car.rotation.yaw, 1)})
@@ -289,6 +326,7 @@ class ScenarioWorld:
                     traffic.set_desired_speed(actor, CRUISE_KMH)
                     loc, car = spot.location, actor.get_transform()
                     expected = {"distanceMeters": self._gap(vid, spot.location),
+                                "measurementFrame": frame - 1,  # world state before the tick
                                 "sensorAvailable": True, "placedAheadMeters": reach,
                                 "obstacle": {"x": round(loc.x, 2), "y": round(loc.y, 2),
                                              "yaw": round(spot.rotation.yaw, 1)},
@@ -298,8 +336,9 @@ class ScenarioWorld:
                 except BaseException:
                     # A partial inject leaves nothing behind, so a retry injects again
                     # instead of reporting an obstruction that was never fully set up.
+                    # The car is left on autopilot (inject never takes it off).
                     del self.props[vid]
-                    prop.destroy()
+                    self._discard(prop)
                     raise
                 self.obstacles[vid] = {"manual": False, "braking": False, "stopped": False,
                                        "confirmed": False, "expected": expected}
@@ -307,21 +346,26 @@ class ScenarioWorld:
             if action in ("CLEAR_SCENARIO", "CLEAR_OBSTRUCTION"):
                 prop = self.props.get(vid)
                 if vid not in self.obstacles or prop is None:
-                    if vid in self.pending_clears:
-                        # Removed, but its tick was never verified: record it again.
-                        removed, expected = self.pending_clears[vid]
+                    pending = self.pending_clears.get(vid)
+                    if pending is not None:
+                        # Removed, but the car was not yet handed back to the autopilot
+                        # or the tick was never verified: finish it and record it again.
+                        removed, expected, resumed = pending
+                        if not resumed:
+                            self._resume_driving(actor)
+                            self.pending_clears[vid] = (removed, expected, True)
                         return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=removed)
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
                 if not prop.destroy():
                     return False, line("LIDAR_OBSTRUCTION", "CLEAR_FAILED", {}, prop=prop)
                 expected = {"obstructionRemoved": True,
                             "injectionConfirmed": self.obstacles[vid]["confirmed"]}
-                self.pending_clears[vid] = (prop, expected)
+                # The sign is gone: from here a failure leaves a pending clear that a
+                # retry completes (hands the car back) instead of reporting a no-op.
+                self.pending_clears[vid] = (prop, expected, False)
                 del self.props[vid], self.obstacles[vid]
-                traffic = self.traffic()
-                actor.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0))
-                actor.set_autopilot(True, traffic.get_port())
-                traffic.set_desired_speed(actor, CRUISE_KMH)
+                self._resume_driving(actor)
+                self.pending_clears[vid] = (prop, expected, True)
                 return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=prop)
             if action == "DROPOUT_START":
                 self.dropout.add(vid)
@@ -338,8 +382,12 @@ class ScenarioWorld:
                 temporary = self.world.spawn_actor(
                     blueprint, carla.Transform(carla.Location(x=sensor_x, z=SENSOR_Z_METERS)),
                     attach_to=actor)
-                frames = queue.Queue()
-                temporary.listen(frames.put)
+                try:
+                    frames = queue.Queue()
+                    temporary.listen(frames.put)
+                except BaseException:
+                    self._discard(temporary)  # a partial degrade leaves no sensor behind
+                    raise
                 self.degraded[vid] = (temporary, frames)
                 return True, line("DEGRADATION", "DEGRADE_STARTED",
                                   {"sensorAvailable": False, "distanceMeters": None})
@@ -348,13 +396,30 @@ class ScenarioWorld:
                 if entry is None:
                     return True, line("DEGRADATION", "NOOP", {"sensorAvailable": True})
                 ground = line("DEGRADATION", "DEGRADE_ENDED", {"sensorAvailable": True})
-                del self.degraded[vid]
                 entry[0].stop()
                 entry[0].destroy()
+                del self.degraded[vid]  # only once the sensor is gone, so a retry can finish
                 return True, ground
         except RuntimeError as error:
-            return False, line(action, "FAILED", {"error": str(error)})
+            failed = {"error": str(error)}
+            if self._rollback_errors:
+                failed["rollbackErrors"] = list(self._rollback_errors)
+            return False, line(action, "FAILED", failed)
         raise ValueError(f"unknown action {action}")
+
+
+MAX_READING_AGE_FRAMES = 3  # 0.3 s at 10 Hz: older readings are not trusted
+
+
+def reading_status(distance, measured_frame, frame):
+    """'valid', 'missing', 'invalid' or 'stale' for a front LiDAR reading used on `frame`."""
+    if distance is None or measured_frame is None:
+        return "missing"
+    if type(distance) not in (int, float) or not math.isfinite(distance) or distance < 0:
+        return "invalid"
+    if frame - measured_frame > MAX_READING_AGE_FRAMES:
+        return "stale"
+    return "valid"
 
 
 def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds,
@@ -575,7 +640,7 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
 
         mounts = {vid: m for vid, m in mount_by_vehicle.items()}
         scenario_world = ScenarioWorld(world, blueprints, manifest, vehicles, mounts, traffic_manager)
-        measured = {vid: None for vid in VEHICLE_IDS}  # last measured front distance
+        measured = {vid: None for vid in VEHICLE_IDS}  # last (front distance, frame measured on)
         controls = {}
         if control_base is not None:
             for number, vid in enumerate(VEHICLE_IDS, start=1):
@@ -603,9 +668,11 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                 timeline[:0] = later
                 # An obstructed car slows/stops from its own reading; those events are
                 # recorded only once this tick is verified.
-                reactions = [ground for vid in VEHICLE_IDS
-                             for ground in scenario_world.control(vid, measured[vid], next_frame,
-                                                                  next_seconds)]
+                reactions = []
+                for vid in VEHICLE_IDS:
+                    distance, measured_frame = measured[vid] or (None, None)
+                    reactions += scenario_world.control(vid, distance, next_frame, next_seconds,
+                                                        measured_frame=measured_frame)
                 wanted = apply_and_tick(world, scenario_world, controls, now, truth,
                                         next_frame, next_seconds, vehicle_lines=reactions)
                 watched = camera_target(spectator, scenario_world.last_target)
@@ -635,8 +702,9 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                             counts[vid]["stale"] += 1
                         else:
                             lidar = observation["lidar"]
+                            # (distance or None when unavailable, frame it was measured on)
                             measured[vid] = (lidar["distanceMeters"] if lidar["sensorAvailable"]
-                                             else None)
+                                             else None, observation["frame"])
                             files[vid].write(to_json_line(observation))
                             counts[vid]["observations"] += 1
                     log.write(json.dumps(entry) + "\n")

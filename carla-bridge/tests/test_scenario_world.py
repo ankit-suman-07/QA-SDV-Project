@@ -86,3 +86,36 @@ def test_degrade_records_temporary_sensor_and_end_removes_it():
     assert (truth["sensorId"], truth["expected"]["sensorAvailable"]) == (temporary.id, False)
     sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.2)
     assert temporary.destroyed and "vehicle-001" not in sw.degraded
+
+
+def test_a_degrade_that_fails_after_spawning_removes_its_sensor():
+    sw = scenario_world()
+    real_spawn = sw.world.spawn_actor
+
+    def spawn_then_listen_fails(*args, **kwargs):
+        actor = real_spawn(*args, **kwargs)
+        def listen(callback):
+            raise RuntimeError("listen failed")
+        actor.listen = listen
+        return actor
+    sw.world.spawn_actor = spawn_then_listen_fails
+    ok, raw = sw.apply("vehicle-001", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.1)
+    assert not ok and json.loads(raw)["event"] == "FAILED"
+    assert "vehicle-001" not in sw.degraded and sw.world.spawned[0][0].destroyed
+
+
+def test_a_degrade_end_that_fails_keeps_the_sensor_for_a_retry():
+    sw = scenario_world()
+    sw.apply("vehicle-001", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.1)
+    temporary = sw.world.spawned[0][0]
+    real_destroy = temporary.destroy
+
+    def fail():
+        raise RuntimeError("destroy failed")
+    temporary.destroy = fail
+    ok, raw = sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.2)
+    assert not ok and "vehicle-001" in sw.degraded            # kept, so a retry can finish
+    temporary.destroy = real_destroy
+    ok, raw = sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 3, 10.3)
+    assert ok and json.loads(raw)["event"] == "DEGRADE_ENDED" and "vehicle-001" not in sw.degraded
+    assert temporary.destroyed

@@ -240,3 +240,45 @@ and braking/takeover evidence must correspond to confirmed simulator frames.
     checks `settle_reactions` and `confirm(vehicle, event)`.
   - All new tests failed before the change. Suite → see the next line.
 - Suite after the pre-push fixes, same command: 1126 passed, 2 skipped. Not re-run live in CARLA.
+
+## Fifth review: untrusted readings, rollback/retry, measurement frame (2026-12-02)
+
+Findings (Ankit, #81): handle missing, stale and invalid LiDAR readings in the
+simulation; make partially failed scenario operations roll back and retry
+consistently; distinguish the measurement frame from the confirmed execution frame in
+the recorded evidence.
+
+- **Untrusted readings stop an obstructed car.** The runner keeps each vehicle's last
+  reading with the frame it was measured on. For an obstructed car, a reading that is
+  missing (none yet, or sensor unavailable), invalid (not a finite, non-negative number)
+  or older than `MAX_READING_AGE_FRAMES` = 3 frames (0.3 s) is not trusted: the runner
+  takes over and brakes fully (fail-safe) and records `SENSOR_UNTRUSTED` once per spell
+  with `readingStatus`. Before, a missing reading kept the previous command, so a car on
+  autopilot could drive on toward the obstacle. A reading up to 3 frames old is still
+  used. Consequence to note: during a source pause (dropout) of an obstructed car no new
+  readings reach the runner, so that car stops after 0.3 s.
+  Tests: `test_an_untrusted_reading_stops_an_obstructed_car` (missing, two invalid,
+  stale), `test_a_reading_up_to_three_frames_old_is_still_trusted`.
+- **Measurement frame vs execution frame.** Every reaction line (`SENSOR_UNTRUSTED`,
+  `TAKEOVER`, `BRAKING`, `STOPPED`) records `expected.measurementFrame` (the frame the
+  LiDAR reading came from) and `readingStatus`, while `frame` stays the confirmed frame
+  the command executed on. `INJECTED` records `measurementFrame` = frame − 1: its gap and
+  car pose are read from the world before the tick. Non-finite readings are recorded as
+  `measuredMeters: null`. Tests:
+  `test_reactions_record_the_measurement_frame_apart_from_the_execution_frame`,
+  `test_injection_records_the_frame_its_geometry_was_measured_on`.
+- **Consistent rollback and retry.**
+  - Clear: once the sign is removed, a failure while handing the car back to the
+    autopilot leaves a pending clear; the retry completes the hand-back and records
+    CLEARED. Test: `test_a_clear_that_fails_after_removal_restores_the_car_on_retry`.
+  - Rollback cleanup is best effort and recorded as `rollbackErrors`; it can no longer
+    hide the original error. Test: `test_a_rollback_failure_does_not_hide_the_original_error`.
+  - Sensor fault start: a failure after the temporary sensor is spawned destroys it.
+    End: the sensor record is kept until the sensor is stopped and destroyed, so a retry
+    finishes it. Tests: `test_a_degrade_that_fails_after_spawning_removes_its_sensor`,
+    `test_a_degrade_end_that_fails_keeps_the_sensor_for_a_retry`.
+  - Inject keeps its rollback (sign destroyed and forgotten); the car is not taken off
+    the autopilot by an inject, so it needs no hand-back. The Traffic Manager path set
+    for the lane ahead is not undone; it follows the lane the autopilot drives anyway.
+- All 11 new tests failed before the change.
+- Suite, same command: 1137 passed, 2 skipped. Not re-run live in CARLA.
