@@ -116,3 +116,20 @@ on macOS, `${XDG_STATE_HOME:-~/.local/state}/qa-sdv-carla/owners` elsewhere,
 - A first attempt used a worktree of the previous commit (still the in-checkout
   directory): B then passed the owner check and was stopped only by the fleet-actor guard.
   That confirmed the original finding; the repeat above is at the fixed commit.
+
+## Fourth review: sessions file path with spaces (2026-12-02)
+
+- Finding: `run-fleet.sh` built the sessions mount as one unquoted string, so a
+  `SESSIONS_FILE` under a path with spaces (macOS `~/Library/Application Support`) was
+  split by the shell and `docker run` failed with "invalid reference format". Found in
+  the local end-to-end demo run on 2026-12-01.
+- Fix: the source path is kept in `SESSIONS_SRC` and passed as
+  `${SESSIONS_SRC:+-v "${SESSIONS_SRC}:/sessions.json:ro"}`, one argument.
+- Regression test: `carla-bridge/tests/test_run_fleet_sessions_mount.py` runs the
+  script against a stub `docker` with a sessions file under `Application Support/` and
+  checks the mount arrives as a single `-v` argument. It failed before the fix (the
+  path was split) and passes after.
+- Suite in a fresh worktree of this branch:
+  `python -m pytest -q --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
+  → 1101 passed, 2 skipped (the three ignored modules need generated protobuf files that
+  CI builds; unrelated to this change).
