@@ -3,6 +3,7 @@
 from copy import deepcopy
 from hashlib import sha256
 import json
+from unittest.mock import Mock
 
 import pytest
 import requests
@@ -1854,3 +1855,47 @@ def test_cross_instance_confirmation_cannot_publish_stale_activation():
     assert len(http.put_headers()) == puts + 1
     assert all(http.twins[vehicle] == twin for vehicle, twin in unrelated.items())
     assert (confirmation_result, cached_a) == ("C5_ROLLOVER_PREDECESSOR_MISMATCH", None)
+
+
+@pytest.fixture
+def rollover_backend():
+    from pathlib import Path
+
+    fixture = json.loads((Path(__file__).parent / "fixtures/v2/rollover/authorization.json").read_bytes())
+    decision = dict(fixture["authorization"], vehicleId=TARGET,
+                    predecessor={"sessionId": "session-1", "sessionGeneration": 1},
+                    state="AUTHORIZED")
+    backend = Mock()
+    backend.get.return_value = decision
+    backend.claim.return_value = dict(decision, state="CLAIMED")
+    backend.confirm.return_value = dict(decision, state="ACTIVATED")
+    return decision, backend
+
+
+@pytest.mark.parametrize("matching_fence", [True, False])
+def test_claim_activated_reply_reconciles_authoritative_fence(rollover_backend, matching_fence):
+    decision, backend = rollover_backend
+    http = DittoHTTP()
+    writer, competitor = store(http), store(http)
+    first = send(writer)
+    request_id = decision["requestId"]
+
+    def activate_elsewhere(*args):
+        if matching_fence:
+            result = competitor.apply_rollover(TARGET, request_id, authorization=backend)
+            assert result["state"] == "ACTIVATED"
+        return dict(decision, state="ACTIVATED")
+
+
+    racing_backend = Mock(get=backend.get, claim=Mock(side_effect=activate_elsewhere))
+    if matching_fence:
+        assert writer.apply_rollover(TARGET, request_id, authorization=racing_backend)["state"] == "ACTIVATED"
+        successor = decision["successor"]
+        assert send(writer, 1, **successor).envelope["sessionId"] == successor["sessionId"]
+        assert len(http.put_headers()) == 3  # predecessor, competing fence, successor
+    else:
+        with pytest.raises(DittoError, match="^C5_ROLLOVER_PREDECESSOR_MISMATCH$"):
+            writer.apply_rollover(TARGET, request_id, authorization=racing_backend)
+        assert len(http.put_headers()) == 1
+        assert saved(http)["lastEventId"] == first.envelope["eventId"]
+    racing_backend.confirm.assert_not_called()

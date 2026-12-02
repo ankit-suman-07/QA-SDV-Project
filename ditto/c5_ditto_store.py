@@ -340,7 +340,12 @@ class C5HealthStore:
             if attempt == self._attempts:
                 break
             if decision["state"] == "AUTHORIZED":
-                decision = verify_reply(authorization.claim(vehicle, request_id, transition_id), ("CLAIMED",))
+                decision = verify_reply(
+                    authorization.claim(vehicle, request_id, transition_id), ("CLAIMED", "ACTIVATED"),
+                )
+                if decision["state"] == "ACTIVATED":
+                    # Another ingress completed the transition. Verify a fresh fence before accepting it.
+                    continue
             # Missing status history is the store's representation of watermark zero.
             fence = load_ledger(dict(
                 ledger, **successor, transitionId=transition_id, pendingSuccessor=True,
