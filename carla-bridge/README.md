@@ -97,7 +97,7 @@ Design: [docs/superpowers/specs/2026-11-27-v2-carla-scenarios-design.md](../docs
 |---|---|---|---|
 | Obstruction | dashboard action or timeline | places `static.prop.trafficwarning` in the target's lane, up to 30 m ahead on straight road; the car approaches, slows and stops about 4 m before it (an untrusted reading stops it at once) | distance falls from about 30 m to about 4 m |
 | Dropout | timeline | frames for that vehicle are discarded | no observations (source silent) |
-| Degradation | timeline | a temporary 1 m-range LiDAR replaces the vehicle's input | `sensorAvailable=false`, distance null |
+| Degradation | timeline | a temporary 1 m-range LiDAR replaces the vehicle's input and the car stops; on recovery it is handed back in its own mode (cruising with `DRIVE=1`, parked otherwise), or stays with the runner if obstructed | `sensorAvailable=false`, distance null |
 
 Every applied change is one line in `ground-truth.jsonl` (vehicle, actor, sensor and
 prop IDs, trigger and action/trace IDs, first affected frame, simulation and mapped
