@@ -379,3 +379,15 @@ The re-review found three problems introduced or left by the sixth-review fixes:
 - **Tested revision:** the commit that adds this section (parent `e0cabdc`), same
   command → 1150 passed, 2 skipped, 9 deselected, 468 subtests passed. Not re-run live in CARLA; the pose reset and teardown
   path are unit-tested against fakes only.
+
+## Updated onto #80 / #76 (2026-12-02)
+
+- #76's branch was merged into #80 (`b9cda77`, run-fleet.sh usage comment the only
+  conflict; session mounts, host-level ownership and SPECTATOR all kept), and #80 into
+  this branch (`35497d2`, no conflicts). This branch now contains #76's later fixes:
+  host-level owner directory, quoted sessions mount, O_EXCL session claim file and the
+  early mixed-mode refusal.
+- Tests on the merged branch: carla-bridge 250 passed; suite 1170 passed, 2 skipped
+  (`python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`).
+- Still to do: one live inject/clear run in CARLA at this revision; the live results
+  above predate the review fixes and this update.
