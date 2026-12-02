@@ -1899,3 +1899,43 @@ def test_claim_activated_reply_reconciles_authoritative_fence(rollover_backend, 
         assert len(http.put_headers()) == 1
         assert saved(http)["lastEventId"] == first.envelope["eventId"]
     racing_backend.confirm.assert_not_called()
+
+
+@pytest.mark.parametrize("limit", ["metadata", "readback"])
+def test_rollover_capacity_rejection_does_not_claim(rollover_backend, monkeypatch, limit):
+    decision, backend = rollover_backend
+    http = DittoHTTP()
+    send(store(http))
+    before = deepcopy(http.twins)
+    if limit == "readback":
+        from ditto import c5_ditto_store
+
+        monkeypatch.setattr(c5_ditto_store, "_MAX_READ_BYTES",
+                            len(http.response(200, http.twins[TARGET]).content))
+    writer = store(http, max_metadata_bytes=1 if limit == "metadata" else None)
+    with pytest.raises(WatermarkError, match="^C5_REPLAY_CAPACITY$"):
+        writer.apply_rollover(TARGET, decision["requestId"], authorization=backend)
+    backend.claim.assert_not_called()
+    backend.confirm.assert_not_called()
+    assert len(http.put_headers()) == 1 and http.twins == before
+
+
+def test_rollover_rechecks_capacity_after_predecessor_changes(rollover_backend):
+    decision, backend = rollover_backend
+    http = DittoHTTP()
+    send(store(http))
+    predecessor_id = "long-event-" + "x" * 1200
+
+    def advance_predecessor():
+        send(store(http), 1, eventId=predecessor_id)
+        return 412
+
+    http.before_put.append(advance_predecessor)
+    writer = store(http, max_metadata_bytes=1024)
+    with pytest.raises(WatermarkError, match="^C5_REPLAY_CAPACITY$"):
+        writer.apply_rollover(TARGET, decision["requestId"], authorization=backend)
+    backend.claim.assert_called_once()
+    backend.confirm.assert_not_called()
+    assert len(http.put_headers()) == 3
+    assert saved(http)["lastEventId"] == predecessor_id
+    assert saved(http)["_ingress"]["sessionGeneration"] == 1

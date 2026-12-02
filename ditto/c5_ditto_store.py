@@ -339,13 +339,6 @@ class C5HealthStore:
                 raise DittoError("C5_ROLLOVER_PREDECESSOR_MISMATCH")
             if attempt == self._attempts:
                 break
-            if decision["state"] == "AUTHORIZED":
-                decision = verify_reply(
-                    authorization.claim(vehicle, request_id, transition_id), ("CLAIMED", "ACTIVATED"),
-                )
-                if decision["state"] == "ACTIVATED":
-                    # Another ingress completed the transition. Verify a fresh fence before accepting it.
-                    continue
             # Missing status history is the store's representation of watermark zero.
             fence = load_ledger(dict(
                 ledger, **successor, transitionId=transition_id, pendingSuccessor=True,
@@ -356,6 +349,13 @@ class C5HealthStore:
                 raise WatermarkError("C5_REPLAY_CAPACITY")
             updated = dict(current, _ingress=metadata)
             _check_status_read_size(readback, updated)
+            if decision["state"] == "AUTHORIZED":
+                decision = verify_reply(
+                    authorization.claim(vehicle, request_id, transition_id), ("CLAIMED", "ACTIVATED"),
+                )
+                if decision["state"] == "ACTIVATED":
+                    # Another ingress completed the transition. Verify a fresh fence before accepting it.
+                    continue
             try:
                 self._http._http("PUT", path + "/properties", match_etag=etag, value=updated)
             except DittoError as error:
