@@ -307,7 +307,8 @@ def test_an_untrusted_reading_stops_an_obstructed_car(sw, distance, measured_fra
     assert car.controls[-1].brake == 1.0 and car.controls[-1].throttle == 0.0 and not car.autopilot
     untrusted = next(l for l in lines if l["event"] == "SENSOR_UNTRUSTED")
     assert untrusted["expected"]["readingStatus"] == reason
-    assert untrusted["expected"]["measurementFrame"] == measured_frame and untrusted["frame"] == 10
+    assert untrusted["expected"]["readingFrame"] == measured_frame and untrusted["frame"] == 10
+    assert untrusted["expected"]["stateFrame"] == 9
     sw.settle_reactions(True)
     later = [event(l)["event"] for l in sw.control("vehicle-002", distance, 11, 11.1,
                                                    measured_frame=measured_frame)]
@@ -323,12 +324,14 @@ def test_reactions_record_the_measurement_frame_apart_from_the_execution_frame(s
     _obstructed(sw)
     takeover = event(sw.control("vehicle-002", 12.0, 10, 11.0, measured_frame=8)[0])
     assert takeover["event"] == "TAKEOVER" and takeover["frame"] == 10
-    assert takeover["expected"]["measurementFrame"] == 8 and takeover["expected"]["readingStatus"] == "valid"
+    assert takeover["expected"]["readingFrame"] == 8 and takeover["expected"]["readingStatus"] == "valid"
+    assert takeover["expected"]["stateFrame"] == 9   # gap and speed: world before this tick
 
 
 def test_injection_records_the_frame_its_geometry_was_measured_on(sw):
     injected = event(sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 5, 10.0)[1])
-    assert injected["frame"] == 5 and injected["expected"]["measurementFrame"] == 4
+    assert injected["frame"] == 5 and injected["expected"]["stateFrame"] == 4
+    assert "measurementFrame" not in injected["expected"]
 
 
 def test_a_clear_that_fails_after_removal_restores_the_car_on_retry(sw):
@@ -366,3 +369,72 @@ def test_a_rollback_failure_does_not_hide_the_original_error(sw):
     assert not ok and failed["expected"]["error"] == "traffic manager unavailable"
     assert "destroy failed" in failed["expected"]["rollbackErrors"][0]
     assert not sw.active("vehicle-002")
+
+
+
+class BrokenSpeed(Traffic):
+    def set_desired_speed(self, actor, kmh):
+        raise RuntimeError("traffic manager rejected the speed")
+
+
+def test_a_failed_inject_on_a_parked_car_leaves_it_parked(sw):
+    sw.driving = False
+    car = sw.car["vehicle-002"]
+    car.autopilot = False                                   # parked fleet (DRIVE=0)
+    sw.traffic = lambda: BrokenSpeed()
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    assert not ok and not sw.active("vehicle-002")
+    assert not car.autopilot and car.controls[-1].brake == 1.0
+
+
+def test_a_clear_on_a_parked_fleet_parks_the_car_again(sw):
+    sw.driving = False
+    car = sw.car["vehicle-002"]
+    car.autopilot = False
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    assert car.autopilot                                    # inject drives it to the obstacle
+    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)
+    assert ok and not car.autopilot and car.controls[-1].brake == 1.0
+
+
+@pytest.mark.parametrize("fails", ["raises", "returns false"])
+def test_an_undestroyable_prop_stays_owned_for_teardown(sw, fails):
+    sw.traffic = lambda: BrokenSpeed()
+    original_spawn = sw.world.spawn_actor
+
+    def spawn(*args, **kwargs):
+        prop = original_spawn(*args, **kwargs)
+        def destroy():
+            if fails == "raises":
+                raise RuntimeError("destroy failed")
+            return False
+        prop.destroy = destroy
+        return prop
+    sw.world.spawn_actor = spawn
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    prop = sw.world.spawned[0][0]
+    assert not ok and event(raw)["expected"]["rollbackErrors"]
+    assert prop in sw.owned()                               # teardown still removes it
+
+
+def test_after_a_fail_safe_stop_a_restored_reading_resumes_the_approach(sw):
+    car = _obstructed(sw)
+    sw.control("vehicle-002", None, 10, 11.0)                # fail-safe brake
+    car.speed = 0.0
+    sw.control("vehicle-002", None, 11, 11.1)                # STOPPED, still untrusted
+    sw.settle_reactions(True)
+    lines = [event(l)["event"] for l in sw.control("vehicle-002", 22.0, 12, 11.2, measured_frame=11)]
+    assert "SENSOR_RESTORED" in lines
+    assert car.controls[-1].throttle > 0 and car.controls[-1].brake == 0.0   # approaches again
+    car.speed = 2.0
+    later = [event(l)["event"] for l in sw.control("vehicle-002", 3.8, 13, 11.3, measured_frame=12)]
+    assert "BRAKING" in later                                # the real stop is recorded again
+
+
+def test_a_car_stopped_before_the_obstacle_stays_stopped(sw):
+    car = _obstructed(sw)
+    sw.control("vehicle-002", 3.8, 10, 11.0)
+    car.speed = 0.0
+    sw.control("vehicle-002", 3.8, 11, 11.1)                 # STOPPED
+    sw.control("vehicle-002", 4.05, 12, 11.2)                # reading noise just above 4 m
+    assert car.controls[-1].brake == 1.0 and car.controls[-1].throttle == 0.0

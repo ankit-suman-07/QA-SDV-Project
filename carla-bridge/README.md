@@ -87,13 +87,19 @@ Design: [docs/superpowers/specs/2026-11-27-v2-carla-scenarios-design.md](../docs
 
 | Scenario | Trigger | What CARLA does | Expected source behaviour |
 |---|---|---|---|
-| Obstruction | dashboard action or timeline | attaches `static.prop.streetbarrier` 3 m ahead of the sensor, moving with the car | front distance ≈ 2.39 m |
+| Obstruction | dashboard action or timeline | places `static.prop.trafficwarning` in the target's lane, up to 30 m ahead on straight road; the car approaches, slows and stops about 4 m before it (an untrusted reading stops it at once) | distance falls from about 30 m to about 4 m |
 | Dropout | timeline | frames for that vehicle are discarded | no observations (source silent) |
 | Degradation | timeline | a temporary 1 m-range LiDAR replaces the vehicle's input | `sensorAvailable=false`, distance null |
 
 Every applied change is one line in `ground-truth.jsonl` (vehicle, actor, sensor and
 prop IDs, trigger and action/trace IDs, first affected frame, simulation and mapped
-source time, wall time, expected source values). It is never derived from observations.
+source time, wall time, expected source values). Scenario changes (INJECTED, CLEARED,
+DEGRADE_*, DROPOUT_*) are never derived from observations. The vehicle-reaction lines
+(TAKEOVER, BRAKING, STOPPED, SENSOR_UNTRUSTED, SENSOR_RESTORED) record what the runner
+did with the car's own LiDAR reading: `readingFrame` and `readingStatus` name that
+reading, `stateFrame` the world state the gap and speed come from, and `frame` the
+confirmed frame the command executed on. Whether these belong in the ground truth or a
+separate vehicle-control log is an open question for Ankit.
 
 **Live demo** (inject from the dashboard):
 

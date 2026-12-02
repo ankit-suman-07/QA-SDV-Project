@@ -5,6 +5,10 @@ Town10HD_Opt, CARLA 0.9.15 (Windows build under Wine on macOS arm64), client 0.9
 in the `linux/amd64` container, code `5e07080` on `emmanuel/feature/v2-carla-scenarios`,
 autopilot (`DRIVE=1`, seed 7, spawn points 1,2,3), synchronous 0.1 s ticks.
 
+These recordings use the original attached-prop obstruction (a prop 3 m ahead,
+moving with the car). The road obstruction that replaced it (PR #81) is not
+re-recorded here; see `evidence/v2/emmanuel/carla-scenarios/README.md`.
+
 Each folder is one run, copied unchanged: `manifest.json`, `vehicle-00N.jsonl`
 (V2-C2 observations, publisher input), `ground-truth.jsonl` (independent scenario
 log) and `summary.json`.

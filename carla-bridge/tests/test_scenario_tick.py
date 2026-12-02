@@ -137,8 +137,8 @@ class ConfirmingWorld(FakeScenarioWorld):
     def confirm(self, vid, event):
         self.confirmed.append((vid, event))
 
-    def settle_reactions(self, verified):
-        self.settled.append(verified)
+    def settle_reactions(self, verified, discard=frozenset()):
+        self.settled.append((verified, set(discard)))
 
 
 class PlainWorld:
@@ -164,4 +164,16 @@ def test_vehicle_events_and_inject_confirmation_wait_for_the_verified_tick(world
         pass
     assert (len(truth) == 2) is written and (braking in truth) is written
     assert scenario_world.confirmed == ([("vehicle-002", "INJECTED")] if written else [])
-    assert scenario_world.settled == [written]   # reactions kept only after a verified tick
+    assert [v for v, _ in scenario_world.settled] == [written]   # kept only after a verified tick
+
+
+
+def test_reactions_of_a_vehicle_changed_on_the_same_tick_are_dropped():
+    step = types.SimpleNamespace(vehicle_id="vehicle-002", action="CLEAR_SCENARIO")
+    scenario_world, truth = ConfirmingWorld(), []
+    braking_002 = json.dumps({"vehicleId": "vehicle-002", "event": "BRAKING"})
+    braking_001 = json.dumps({"vehicleId": "vehicle-001", "event": "BRAKING"})
+    apply_and_tick(PlainWorld(), scenario_world, {}, [step], types.SimpleNamespace(write=truth.append),
+                   FRAME, 50.0, vehicle_lines=[braking_002, braking_001])
+    assert braking_001 in truth and braking_002 not in truth   # the change overrode that reaction
+    assert scenario_world.settled == [(True, {"vehicle-002"})]

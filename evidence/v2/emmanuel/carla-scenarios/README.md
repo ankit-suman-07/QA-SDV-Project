@@ -1,7 +1,8 @@
 # CARLA controlled scenarios: live verification
 
 **Owner:** Emmanuel · **Date:** 2026-11-28 (UTC) · **Provenance:** live CARLA ·
-**Code:** `5e07080` on `emmanuel/feature/v2-carla-scenarios` (stacked on #71) ·
+**Code:** `5e07080` on `emmanuel/feature/v2-carla-scenarios` (stacked on #71) for the
+runs below; later sections name their own revision ·
 **Design:** [spec](../../../../docs/superpowers/specs/2026-11-27-v2-carla-scenarios-design.md)
 
 Host, CARLA build and settings as in [the fleet runner evidence](../carla-fleet-runner/README.md).
@@ -282,3 +283,68 @@ the recorded evidence.
     for the lane ahead is not undone; it follows the lane the autopilot drives anyway.
 - All 11 new tests failed before the change.
 - Suite, same command: 1137 passed, 2 skipped. Not re-run live in CARLA.
+
+## Sixth review (whole-PR): parked fleet, leaks, confirmation, frames, control (2026-12-02)
+
+A whole-PR review against all of Ankit's findings so far found these gaps in the
+fifth-review fixes; each is fixed with a test that failed first.
+
+- **Restore the car's own mode.** `ScenarioWorld` now knows whether the fleet drives
+  (`DRIVE=1`) or is parked. Clear hands the car back to that mode (autopilot cruise, or
+  parked: autopilot off, brake on) instead of always starting the autopilot; a failed
+  inject parks a parked car again. Tests: `test_a_failed_inject_on_a_parked_car_leaves_it_parked`,
+  `test_a_clear_on_a_parked_fleet_parks_the_car_again`.
+- **No leaked actors.** `destroy()` returning False (CARLA's usual failure signal) is a
+  failure like an exception. A prop or sensor a rollback cannot destroy is kept in
+  `orphans`, part of `owned()`, so the run's teardown still removes it; ending a sensor
+  fault whose destroy returns False keeps the sensor for a retry. Tests:
+  `test_an_undestroyable_prop_stays_owned_for_teardown` (raises / returns False),
+  `test_a_degrade_end_whose_destroy_returns_false_keeps_the_sensor`.
+- **Every state change counts only once confirmed.** DEGRADE_STARTED/ENDED and
+  DROPOUT_STARTED/ENDED follow the INJECTED/CLEARED rule: a repeat before the change's
+  tick was verified records it again; only after a verified tick is a repeat a NOOP.
+  Test: `test_an_unconfirmed_degrade_or_dropout_is_recorded_again_instead_of_a_noop`.
+- **No reaction recorded for a frame a scenario change overrode.** `control()` runs
+  before the tick's changes; when a change (for example CLEAR) is applied to the same
+  car on that tick, that car's reaction lines are dropped and its flags restored, so
+  BRAKING and CLEARED are no longer both recorded for one frame. Reaction flags now
+  restore their previous value (not just False) when a tick is not verified. Test:
+  `test_reactions_of_a_vehicle_changed_on_the_same_tick_are_dropped`.
+- **Two frame fields, one meaning each.** Reaction lines record `readingFrame` (the
+  LiDAR reading's frame) and `stateFrame` (= frame − 1, the world state the gap and speed
+  come from); INJECTED records `stateFrame`. `measurementFrame` is gone. `frame` remains
+  the confirmed execution frame.
+- **Control after a takeover.** Once the runner has taken over it keeps control: far
+  from the obstacle it creeps on (throttle 0.3 up to 5 m/s); once stopped before the
+  obstacle it stays stopped (reading noise above 4 m no longer applies throttle). After
+  a fail-safe stop, the first trusted reading records `SENSOR_RESTORED` and the approach
+  resumes, with BRAKING and STOPPED recorded again for the real stop. Tests:
+  `test_after_a_fail_safe_stop_a_restored_reading_resumes_the_approach`,
+  `test_a_car_stopped_before_the_obstacle_stays_stopped`.
+- **Checker and docs.** `check_scenario_run.py` treats a start recorded again inside
+  its open window as the same change (`windows_of`, test
+  `test_a_change_recorded_again_after_an_unverified_tick_is_one_window`); its unused
+  `TOLERANCE` is removed. `carla-bridge/README.md` describes the road obstruction and the
+  reaction-line fields; the design spec and `carla-bridge/replay/README.md` mark the
+  attached-prop design and recordings as superseded.
+- **Tested revision:** the commit that adds this section (parent `c4e6cc2`), fresh
+  worktree of this branch, macOS, project venv (Python 3.12):
+  `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
+  → 1147 passed, 2 skipped, 9 deselected, 468 subtests passed. The ignored modules need protobuf code CI generates. Not re-run
+  live in CARLA.
+- **Branch base.** This branch is stacked on #80 → #76 at `f673027` and does not yet
+  contain #76's later fixes (host-level owner directory, paths with spaces, claim file).
+  Per the agreed order it is updated after #76 merges; the live runs above predate them.
+
+### Open questions for Ankit
+
+1. Ground truth now carries the vehicle-reaction lines with the LiDAR reading they used
+   (`readingFrame`, `readingStatus`, `measuredMeters`). C3 and task 13 call ground truth
+   "independent". Keep them there (marked as reactions), or move them to a separate
+   vehicle-control log?
+2. An inject applied on a tick that is never verified keeps the obstacle in the world;
+   the action reports FAILED and a retry records INJECTED on a verified frame. Should it
+   instead be rolled back at once, and what should the result endpoint report meanwhile?
+3. A dropout (source pause) stops the runner receiving readings, so an obstructed car
+   stops after 0.3 s (fail-safe). Is dropout a publishing pause only (the car should keep
+   using its sensor), or a sensor-side pause (current behaviour)?

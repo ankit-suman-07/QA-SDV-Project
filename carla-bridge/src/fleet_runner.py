@@ -138,15 +138,18 @@ class ScenarioWorld:
     scans). Each apply returns (ok, ground-truth line).
     """
 
-    def __init__(self, world, blueprints, manifest, vehicles, mounts, traffic=None):
+    def __init__(self, world, blueprints, manifest, vehicles, mounts, traffic=None, driving=True):
         self.world, self.blueprints, self.manifest = world, blueprints, manifest
         self.traffic = traffic  # callable returning the synchronous Traffic Manager
         self.vehicles = {vid: (actor, sensor) for vid, actor, sensor, _ in vehicles}
         self.mounts = mounts
         self.props, self.dropout, self.degraded = {}, set(), {}
         self.obstacles = {}  # vid -> {"manual", "braking", "stopped", "confirmed", "expected"}
-        self.pending_clears = {}  # vid -> (prop, expected) until its CLEARED tick is verified
-        self._unsettled = []  # reaction flags set this tick, kept only if the tick is verified
+        self.pending_clears = {}  # vid -> (prop, expected, handed back) until CLEARED is verified
+        self._unsettled = []  # (vid, state, key, previous) changed this tick; kept if verified
+        self._unconfirmed = {}  # vid -> {"DEGRADATION"|"DROPOUT": event not yet verified}
+        self.orphans = []  # actors a rollback could not destroy; teardown still removes them
+        self.driving = driving  # DRIVE=1: cars cruise on autopilot; otherwise parked
         self.last_target = None  # last vehicle an inject/clear named (SPECTATOR=auto)
 
     def active(self, vid):
@@ -169,19 +172,28 @@ class ScenarioWorld:
                            prop.bounding_box.extent.x)
 
     def confirm(self, vid, event):
-        """The tick that recorded this vehicle's INJECTED or CLEARED line was verified."""
+        """The tick that recorded this vehicle's state-change line was verified."""
         if event == "INJECTED" and vid in self.obstacles:
             self.obstacles[vid]["confirmed"] = True
         elif event == "CLEARED":
             self.pending_clears.pop(vid, None)
+        else:
+            kind = UNCONFIRMED_KIND.get(event)
+            if kind is not None and self._unconfirmed.get(vid, {}).get(kind) == event:
+                del self._unconfirmed[vid][kind]
 
-    def settle_reactions(self, verified):
-        """After the tick: keep this tick's TAKEOVER/BRAKING/STOPPED flags only if it was
-        verified; otherwise clear them so the reactions are recorded again next tick."""
-        if not verified:
-            for state, key in self._unsettled:
-                state[key] = False
+    def settle_reactions(self, verified, discard=frozenset()):
+        """After the tick: keep this tick's reaction flags only if it was verified and
+        no scenario change to that vehicle overrode the reaction (`discard`); otherwise
+        restore them so the reactions are produced again next tick."""
+        for vid, state, key, previous in self._unsettled:
+            if not verified or vid in discard:
+                state[key] = previous
         self._unsettled = []
+
+    def _set(self, vid, state, key, value):
+        self._unsettled.append((vid, state, key, state.get(key, False)))
+        state[key] = value
 
     def control(self, vid, distance, frame, simulation_seconds, measured_frame=None):
         """Slow and stop an obstructed car from its own measured distance and speed.
@@ -193,7 +205,9 @@ class ScenarioWorld:
         non-negative number) or older than MAX_READING_AGE_FRAMES is not trusted:
         the car is stopped (fail-safe) and SENSOR_UNTRUSTED is recorded once per
         spell. Returns ground-truth lines for SENSOR_UNTRUSTED, TAKEOVER, BRAKING
-        and STOPPED; each records measurementFrame and readingStatus."""
+        and STOPPED (and SENSOR_RESTORED); each records readingFrame, stateFrame and
+        readingStatus. Once the runner has taken over it keeps control: it creeps on
+        toward the obstacle while far, and once stopped before it stays stopped."""
         state = self.obstacles.get(vid)
         if state is None:
             return []
@@ -203,45 +217,56 @@ class ScenarioWorld:
         actor, _ = self.vehicles[vid]
         v = actor.get_velocity()
         speed = (v.x * v.x + v.y * v.y) ** 0.5
-        if status == "valid":
-            state["untrusted"] = False
-            command = speed_command(distance, speed)
-            if command is None or command[0] == "cruise":
-                return []
-        else:
-            command = ("drive", 0.0, 1.0)  # fail-safe: no trusted reading of the obstacle
         wall, lines = datetime.now(timezone.utc), []
         shown = distance if distance is not None and math.isfinite(distance) else None
         def line(event):
+            # frame: the confirmed frame this command executes on. readingFrame: where the
+            # LiDAR reading came from. stateFrame: the world state (gap, speed) read before
+            # the tick.
             return self._line(vid, "LIDAR_OBSTRUCTION", event, "VEHICLE", (None, None), frame,
                               simulation_seconds, wall,
                               {"distanceMeters": self._gap(vid), "measuredMeters": shown,
-                               "measurementFrame": measured_frame, "readingStatus": status,
-                               "speedMetersPerSecond": round(speed, 2)},
+                               "readingFrame": measured_frame, "stateFrame": frame - 1,
+                               "readingStatus": status, "speedMetersPerSecond": round(speed, 2)},
                               prop=self.props[vid])
-        if status != "valid" and not state.get("untrusted"):
-            state["untrusted"] = True
-            self._unsettled.append((state, "untrusted"))
-            lines.append(line("SENSOR_UNTRUSTED"))
+        if status == "valid":
+            if state.get("untrusted"):
+                # Readings are trusted again after a fail-safe stop: approach anew, and
+                # record the real braking and stop when they happen.
+                self._set(vid, state, "untrusted", False)
+                self._set(vid, state, "braking", False)
+                self._set(vid, state, "stopped", False)
+                lines.append(line("SENSOR_RESTORED"))
+            command = speed_command(distance, speed)
+            if state["stopped"]:
+                command = ("drive", 0.0, 1.0)  # stopped before the obstacle: stay stopped
+            elif command is None or command[0] == "cruise":
+                if not state["manual"]:
+                    return lines  # the autopilot still drives
+                # The runner has taken over: creep on toward the obstacle.
+                command = ("drive", CREEP_THROTTLE if speed < CREEP_MAX_MPS else 0.0, 0.0)
+        else:
+            command = ("drive", 0.0, 1.0)  # fail-safe: no trusted reading of the obstacle
+            if not state.get("untrusted"):
+                self._set(vid, state, "untrusted", True)
+                lines.append(line("SENSOR_UNTRUSTED"))
         _, throttle, brake = command
         if not state["manual"]:
             actor.set_autopilot(False)
-            state["manual"] = True
-            self._unsettled.append((state, "manual"))
+            self._set(vid, state, "manual", True)
             lines.append(line("TAKEOVER"))
         actor.apply_control(carla.VehicleControl(throttle=throttle, brake=brake))
         if brake == 1.0 and not state["braking"]:
-            state["braking"] = True
-            self._unsettled.append((state, "braking"))
+            self._set(vid, state, "braking", True)
             lines.append(line("BRAKING"))
         if state["braking"] and not state["stopped"] and speed < 0.1:
-            state["stopped"] = True
-            self._unsettled.append((state, "stopped"))
+            self._set(vid, state, "stopped", True)
             lines.append(line("STOPPED"))
         return lines
 
     def owned(self):
-        return list(self.props.values()) + [sensor for sensor, _ in self.degraded.values()]
+        return (list(self.props.values()) + [sensor for sensor, _ in self.degraded.values()]
+                + list(self.orphans))
 
     def frames_for(self, vid, frames):
         return self.degraded[vid][1] if vid in self.degraded else frames
@@ -258,19 +283,43 @@ class ScenarioWorld:
 
     def _discard(self, actor):
         """Best-effort cleanup during a rollback: its errors are recorded, never raised,
-        so they cannot hide the error that caused the rollback."""
-        for step in ("stop", "destroy"):
-            if hasattr(actor, step):
-                try:
-                    getattr(actor, step)()
-                except Exception as error:
-                    self._rollback_errors.append(repr(error))
+        so they cannot hide the error that caused the rollback. An actor that is not
+        destroyed (exception or False, CARLA's usual failure signal) is kept in
+        `orphans`, so the run's teardown still removes it."""
+        try:
+            if hasattr(actor, "stop"):
+                actor.stop()
+            if actor.destroy() is False:
+                raise RuntimeError(f"destroy returned False for actor {actor.id}")
+        except Exception as error:
+            self._rollback_errors.append(repr(error))
+            self.orphans.append(actor)
 
-    def _resume_driving(self, actor):
-        traffic = self.traffic()
-        actor.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0))
-        actor.set_autopilot(True, traffic.get_port())
-        traffic.set_desired_speed(actor, CRUISE_KMH)
+    def _hand_back(self, actor):
+        """Return the car to its mode before the scenario: cruising on the autopilot
+        (DRIVE=1) or parked (autopilot off, brake on)."""
+        if self.driving:
+            traffic = self.traffic()
+            actor.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0))
+            actor.set_autopilot(True, traffic.get_port())
+            traffic.set_desired_speed(actor, CRUISE_KMH)
+        else:
+            actor.set_autopilot(False)
+            actor.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0))
+
+    def _restore_after_failure(self, actor):
+        try:
+            if not self.driving:
+                self._hand_back(actor)  # parked fleet: park the car again
+        except Exception as error:
+            self._rollback_errors.append(repr(error))
+
+    def _again_or_noop(self, vid, kind, event, line, expected):
+        """A repeat of a change whose tick was never verified records it again;
+        otherwise the repeat is a true no-op."""
+        if self._unconfirmed.get(vid, {}).get(kind) == event:
+            return line(kind, event, expected)
+        return line(kind, "NOOP", expected)
 
     def apply(self, vid, action, trigger, ids, frame, simulation_seconds):
         self.last_target = vid
@@ -292,7 +341,7 @@ class ScenarioWorld:
                     # Placement is kept; the car's pose and gap are measured now.
                     car = actor.get_transform()
                     again = dict(state["expected"], distanceMeters=self._gap(vid),
-                                 measurementFrame=frame - 1,
+                                 stateFrame=frame - 1,
                                  vehicle={"x": round(car.location.x, 2),
                                           "y": round(car.location.y, 2),
                                           "yaw": round(car.rotation.yaw, 1)})
@@ -326,7 +375,7 @@ class ScenarioWorld:
                     traffic.set_desired_speed(actor, CRUISE_KMH)
                     loc, car = spot.location, actor.get_transform()
                     expected = {"distanceMeters": self._gap(vid, spot.location),
-                                "measurementFrame": frame - 1,  # world state before the tick
+                                "stateFrame": frame - 1,  # world state read before the tick
                                 "sensorAvailable": True, "placedAheadMeters": reach,
                                 "obstacle": {"x": round(loc.x, 2), "y": round(loc.y, 2),
                                              "yaw": round(spot.rotation.yaw, 1)},
@@ -336,9 +385,10 @@ class ScenarioWorld:
                 except BaseException:
                     # A partial inject leaves nothing behind, so a retry injects again
                     # instead of reporting an obstruction that was never fully set up.
-                    # The car is left on autopilot (inject never takes it off).
+                    # The car returns to its mode before the inject (parked or cruising).
                     del self.props[vid]
                     self._discard(prop)
+                    self._restore_after_failure(actor)
                     raise
                 self.obstacles[vid] = {"manual": False, "braking": False, "stopped": False,
                                        "confirmed": False, "expected": expected}
@@ -352,7 +402,7 @@ class ScenarioWorld:
                         # or the tick was never verified: finish it and record it again.
                         removed, expected, resumed = pending
                         if not resumed:
-                            self._resume_driving(actor)
+                            self._hand_back(actor)
                             self.pending_clears[vid] = (removed, expected, True)
                         return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=removed)
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
@@ -364,18 +414,28 @@ class ScenarioWorld:
                 # retry completes (hands the car back) instead of reporting a no-op.
                 self.pending_clears[vid] = (prop, expected, False)
                 del self.props[vid], self.obstacles[vid]
-                self._resume_driving(actor)
+                self._hand_back(actor)
                 self.pending_clears[vid] = (prop, expected, True)
                 return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=prop)
             if action == "DROPOUT_START":
+                if vid in self.dropout:
+                    return True, self._again_or_noop(vid, "DROPOUT", "DROPOUT_STARTED", line,
+                                                     {"observations": "none"})
                 self.dropout.add(vid)
+                self._unconfirmed.setdefault(vid, {})["DROPOUT"] = "DROPOUT_STARTED"
                 return True, line("DROPOUT", "DROPOUT_STARTED", {"observations": "none"})
             if action == "DROPOUT_END":
+                if vid not in self.dropout:
+                    return True, self._again_or_noop(vid, "DROPOUT", "DROPOUT_ENDED", line,
+                                                     {"observations": "resume"})
                 self.dropout.discard(vid)
+                self._unconfirmed.setdefault(vid, {})["DROPOUT"] = "DROPOUT_ENDED"
                 return True, line("DROPOUT", "DROPOUT_ENDED", {"observations": "resume"})
             if action == "DEGRADE_START":
                 if vid in self.degraded:
-                    return True, line("DEGRADATION", "NOOP", {"sensorAvailable": False})
+                    return True, self._again_or_noop(vid, "DEGRADATION", "DEGRADE_STARTED", line,
+                                                     {"sensorAvailable": False,
+                                                      "distanceMeters": None})
                 blueprint = self.blueprints.find("sensor.lidar.ray_cast")
                 for key, value in {**LIDAR_ATTRIBUTES, "range": DEGRADED_RANGE_METERS}.items():
                     blueprint.set_attribute(key, value)
@@ -389,16 +449,20 @@ class ScenarioWorld:
                     self._discard(temporary)  # a partial degrade leaves no sensor behind
                     raise
                 self.degraded[vid] = (temporary, frames)
+                self._unconfirmed.setdefault(vid, {})["DEGRADATION"] = "DEGRADE_STARTED"
                 return True, line("DEGRADATION", "DEGRADE_STARTED",
                                   {"sensorAvailable": False, "distanceMeters": None})
             if action == "DEGRADE_END":
                 entry = self.degraded.get(vid)
                 if entry is None:
-                    return True, line("DEGRADATION", "NOOP", {"sensorAvailable": True})
+                    return True, self._again_or_noop(vid, "DEGRADATION", "DEGRADE_ENDED", line,
+                                                     {"sensorAvailable": True})
                 ground = line("DEGRADATION", "DEGRADE_ENDED", {"sensorAvailable": True})
                 entry[0].stop()
-                entry[0].destroy()
+                if entry[0].destroy() is False:
+                    raise RuntimeError(f"destroy returned False for sensor {entry[0].id}")
                 del self.degraded[vid]  # only once the sensor is gone, so a retry can finish
+                self._unconfirmed.setdefault(vid, {})["DEGRADATION"] = "DEGRADE_ENDED"
                 return True, ground
         except RuntimeError as error:
             failed = {"error": str(error)}
@@ -409,6 +473,10 @@ class ScenarioWorld:
 
 
 MAX_READING_AGE_FRAMES = 3  # 0.3 s at 10 Hz: older readings are not trusted
+CREEP_THROTTLE = 0.3  # after a takeover, far from the obstacle: approach slowly
+CREEP_MAX_MPS = 5.0
+UNCONFIRMED_KIND = {"DEGRADE_STARTED": "DEGRADATION", "DEGRADE_ENDED": "DEGRADATION",
+                    "DROPOUT_STARTED": "DROPOUT", "DROPOUT_ENDED": "DROPOUT"}
 
 
 def reading_status(distance, measured_frame, frame):
@@ -466,17 +534,24 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
                                  world_active=scenario_world.active(vid))
         raise
     verified = wanted == next_frame
+    # A scenario change to a vehicle on this tick overrides that vehicle's reaction
+    # (for example CLEAR hands the car back after control() braked it), so the
+    # reaction did not run on this frame: drop it and produce it again next tick.
+    changed = {vid for vid, _, _, ok, ground in applied
+               if ok and json.loads(ground).get("event") != "NOOP"}
     if settle is not None:
-        settle(verified)
+        settle(verified, changed)
     confirm = getattr(scenario_world, "confirm", None)
     if verified:
         for ground in vehicle_lines:
-            truth.write(ground)
+            if json.loads(ground).get("vehicleId") not in changed:
+                truth.write(ground)
     for vid, control, change, ok, ground in applied:
         if ok and verified:
             truth.write(ground)
             event = json.loads(ground).get("event")
-            if confirm is not None and event in ("INJECTED", "CLEARED"):
+            if confirm is not None and (event in ("INJECTED", "CLEARED")
+                                        or event in UNCONFIRMED_KIND):
                 confirm(vid, event)
         if control is not None:
             control.complete(change, ok and verified, json.loads(ground),
@@ -639,7 +714,8 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
         (out / "manifest.json").write_text(json.dumps(manifest, indent=2) + "\n")
 
         mounts = {vid: m for vid, m in mount_by_vehicle.items()}
-        scenario_world = ScenarioWorld(world, blueprints, manifest, vehicles, mounts, traffic_manager)
+        scenario_world = ScenarioWorld(world, blueprints, manifest, vehicles, mounts, traffic_manager,
+                                       driving=drive)
         measured = {vid: None for vid in VEHICLE_IDS}  # last (front distance, frame measured on)
         controls = {}
         if control_base is not None:

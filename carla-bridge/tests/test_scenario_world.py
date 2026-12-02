@@ -119,3 +119,30 @@ def test_a_degrade_end_that_fails_keeps_the_sensor_for_a_retry():
     ok, raw = sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 3, 10.3)
     assert ok and json.loads(raw)["event"] == "DEGRADE_ENDED" and "vehicle-001" not in sw.degraded
     assert temporary.destroyed
+
+
+
+def test_a_degrade_end_whose_destroy_returns_false_keeps_the_sensor():
+    sw = scenario_world()
+    sw.apply("vehicle-001", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.1)
+    sw.world.spawned[0][0].destroy = lambda: False
+    ok, _ = sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.2)
+    assert not ok and "vehicle-001" in sw.degraded
+
+
+def _event(result):
+    return json.loads(result[1])["event"]
+
+
+def test_an_unconfirmed_degrade_or_dropout_is_recorded_again_instead_of_a_noop():
+    sw = scenario_world()
+    for start, end, started, ended in (("DEGRADE_START", "DEGRADE_END", "DEGRADE_STARTED", "DEGRADE_ENDED"),
+                                       ("DROPOUT_START", "DROPOUT_END", "DROPOUT_STARTED", "DROPOUT_ENDED")):
+        sw.apply("vehicle-002", start, "DASHBOARD", (None, None), 1, 10.1)        # tick not verified
+        assert _event(sw.apply("vehicle-002", start, "DASHBOARD", (None, None), 2, 10.2)) == started
+        sw.confirm("vehicle-002", started)
+        assert _event(sw.apply("vehicle-002", start, "DASHBOARD", (None, None), 3, 10.3)) == "NOOP"
+        sw.apply("vehicle-002", end, "DASHBOARD", (None, None), 4, 10.4)          # tick not verified
+        assert _event(sw.apply("vehicle-002", end, "DASHBOARD", (None, None), 5, 10.5)) == ended
+        sw.confirm("vehicle-002", ended)
+        assert _event(sw.apply("vehicle-002", end, "DASHBOARD", (None, None), 6, 10.6)) == "NOOP"
