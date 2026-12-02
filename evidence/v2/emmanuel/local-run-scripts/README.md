@@ -76,3 +76,15 @@ existing workloads; the spectator setting depended on #81.
 - Tested revision: the commit that adds this section (parent `ab158e8`), fresh
   worktree, project venv: `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
   → 1086 passed, 2 skipped, 9 deselected, 481 subtests passed. Not run live.
+
+## Updated from main (2026-12-02)
+
+- `main` was merged into this branch (`82da050`) to resolve a `.gitignore` conflict with
+  #76 (`carla-bridge/owners/` beside this PR's `.local-run/`; both kept). With #76 on
+  `main`, `run-fleet.sh` reads `RUNNER_STATE`/`SESSIONS_FILE` and resolves the host-level
+  owner directory that `local-down.sh` now checks.
+- Suite on `82da050`: `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py --ignore-glob='*test_v2_beam*'`
+  → 1142 passed, 2 skipped. The Beam test modules from #87 need `jsonschema`, which the
+  local venv lacks and CI installs. *Correction:* the merge commit message of `82da050`
+  quotes "3 errors"; that run's `--ignore` flags did not exclude the Beam modules, so
+  their import errors were counted. The result above is the corrected run.
