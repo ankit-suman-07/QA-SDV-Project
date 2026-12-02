@@ -32,6 +32,8 @@ class EpisodeHistory:
         self.recovery_start = None
 
     def mark_uncertain(self):
+        for fault in sorted(self.active):
+            self._finish(fault, "GAP")
         self.interrupt_recovery()
         self.previous = None
 
@@ -73,8 +75,8 @@ class EpisodeHistory:
                 and elapsed is not None and previous_elapsed is not None
                 and 0 <= elapsed - previous_elapsed <= MAX_RECOVERY_GAP
             )
-        if not contiguous:
-            self.interrupt_recovery()
+        if self.previous is not None and not contiguous:
+            self.mark_uncertain()
 
         faults = set(event["faults"])
         recovered = (

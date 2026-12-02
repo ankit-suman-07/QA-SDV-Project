@@ -511,8 +511,10 @@ class BeamEpisodeContractTest(unittest.TestCase):
         summary = self.run_episode_capture("episode-boundaries", drop_event="vehicle-002-s1-0.5")
         self.assertIsNotNone(summary["episodes"], "Keep the known onset when continuity is missing.")
         episodes = summary["episodes"]
-        self.assertEqual(len(episodes), 2)
-        incomplete, subsequent = episodes
+        self.assertEqual(len(episodes), 3)
+        post_gap, incomplete, subsequent = episodes
+        self.assertEqual(post_gap["state"], "GAP")
+        self.assertIsNone(post_gap["onsetSourceTimestamp"])
         self.assertEqual(incomplete["state"], "GAP")
         self.assertEqual(incomplete["onsetSourceTimestamp"], "2026-01-01T00:00:00.250Z")
         self.assertEqual(subsequent["state"], "RIGHT_CENSORED")
@@ -609,7 +611,13 @@ class BeamEpisodeContractTest(unittest.TestCase):
                 self.assertEqual(summary["observedUniqueHealth"], observed)
                 self.assertEqual(summary["confirmedUniqueHealth"], confirmed)
                 self.assertEqual(summary["evidence"]["statusReadback"], "NOT_CAPTURED")
-                episode, = summary["episodes"]
+                if state == "GAP":
+                    post_gap, episode = summary["episodes"]
+                    self.assertEqual(post_gap["state"], "GAP")
+                    self.assertIsNone(post_gap["onsetSourceTimestamp"])
+                    self.assertIsNone(post_gap["observedDurationSeconds"])
+                else:
+                    episode, = summary["episodes"]
                 self.assertEqual(episode["state"], state)
                 self.assertEqual(episode["onsetSourceTimestamp"], "2026-01-01T00:00:00.250Z")
                 if state == "COMPLETED":

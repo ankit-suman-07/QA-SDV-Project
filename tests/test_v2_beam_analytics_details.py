@@ -119,7 +119,7 @@ def shift(timestamp):
                                           parser=1, reasons={"MALFORMED_JSON": 1}), fleet(0)),
     ("episode-boundaries", input_counts(14, (13, 1, 0)), fleet(2, 1, 2100, RIGHT_CENSORED=1)),
     ("interrupted-and-censored", input_counts(7, (6, 1, 0)), fleet(2, BOTH_CENSORED=1, RIGHT_CENSORED=2)),
-    ("gap", input_counts(13, (12, 1, 0)), fleet(2, GAP=1, RIGHT_CENSORED=1)),
+    ("gap", input_counts(13, (12, 1, 0)), fleet(2, GAP=2, RIGHT_CENSORED=1)),
     ("numeric-and-conflicts", input_counts(
         7, (1, 0, 0), (1, 0, 0), parser=2, semantic=1, conflicts=2,
         reasons={"MALFORMED_JSON": 2, "NUMERIC_UNDERFLOW": 1, "EVENT_ID_CONFLICT": 2}),

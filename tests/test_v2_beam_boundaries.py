@@ -238,3 +238,28 @@ def test_authorized_generations_isolate_observations_receipts_status_and_episode
     assert episode["state"] == "RIGHT_CENSORED"
     assert episode["completedSourceTimestamp"] is None
     assert details["fleetRecovery"]["eligibleCompletedSamples"] == 0
+
+
+def test_recovery_after_observer_gap_excludes_both_intervals_from_average(tmp_path):
+    manifest, rows = fixture("episode-boundaries")
+    rows = [row for row in rows if row["payload"]["vehicleId"] == "vehicle-002"][:8]
+    manifest["evidence"]["status"] = "NOT_CAPTURED"
+    for row in rows[2:]:
+        row["observerElapsedSeconds"] = round(row["observerElapsedSeconds"] + 0.6, 2)
+
+    context, capture = prepare(tmp_path, manifest, rows)
+    output = tmp_path / "out"
+    result = run_cli(context, capture, output)
+    assert result.returncode == 0, result.stderr
+    summary, details = load_outputs(output)
+    episodes = {episode["state"]: episode for episode in summary["episodes"]}
+    assert set(episodes) == {"GAP", "LEFT_CENSORED"}
+    assert episodes["GAP"]["onsetSourceTimestamp"] == "2026-01-01T00:00:00.250Z"
+    assert episodes["GAP"]["completedSourceTimestamp"] is None
+    assert episodes["LEFT_CENSORED"]["onsetSourceTimestamp"] is None
+    assert episodes["LEFT_CENSORED"]["completedSourceTimestamp"] == "2026-01-01T00:00:02.350Z"
+    assert all(episode["observedDurationSeconds"] is None for episode in episodes.values())
+    recovery = details["fleetRecovery"]
+    assert recovery["eligibleCompletedSamples"] == 0
+    assert recovery["observedDurationMeanMs"] is None
+    assert recovery["exclusionsByReason"] == {"GAP": 1, "LEFT_CENSORED": 1}
