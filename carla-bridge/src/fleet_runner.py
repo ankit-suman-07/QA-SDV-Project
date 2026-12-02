@@ -143,7 +143,9 @@ class ScenarioWorld:
         self.vehicles = {vid: (actor, sensor) for vid, actor, sensor, _ in vehicles}
         self.mounts = mounts
         self.props, self.dropout, self.degraded = {}, set(), {}
-        self.obstacles = {}  # vid -> {"manual": bool, "braking": bool, "stopped": bool}
+        self.obstacles = {}  # vid -> {"manual", "braking", "stopped", "confirmed", "expected"}
+        self.pending_clears = {}  # vid -> (prop, expected) until its CLEARED tick is verified
+        self._unsettled = []  # reaction flags set this tick, kept only if the tick is verified
         self.last_target = None  # last vehicle an inject/clear named (SPECTATOR=auto)
 
     def active(self, vid):
@@ -165,10 +167,20 @@ class ScenarioWorld:
         return gap_to_face((sensor.x, sensor.y), t.rotation.yaw, (p.x, p.y),
                            prop.bounding_box.extent.x)
 
-    def confirm(self, vid):
-        """The tick that recorded this vehicle's INJECTED line was verified."""
-        if vid in self.obstacles:
+    def confirm(self, vid, event):
+        """The tick that recorded this vehicle's INJECTED or CLEARED line was verified."""
+        if event == "INJECTED" and vid in self.obstacles:
             self.obstacles[vid]["confirmed"] = True
+        elif event == "CLEARED":
+            self.pending_clears.pop(vid, None)
+
+    def settle_reactions(self, verified):
+        """After the tick: keep this tick's TAKEOVER/BRAKING/STOPPED flags only if it was
+        verified; otherwise clear them so the reactions are recorded again next tick."""
+        if not verified:
+            for state, key in self._unsettled:
+                state[key] = False
+        self._unsettled = []
 
     def control(self, vid, distance, frame, simulation_seconds):
         """Slow and stop an obstructed car from its own measured distance and speed.
@@ -196,13 +208,16 @@ class ScenarioWorld:
         if not state["manual"]:
             actor.set_autopilot(False)
             state["manual"] = True
+            self._unsettled.append((state, "manual"))
             lines.append(line("TAKEOVER"))
         actor.apply_control(carla.VehicleControl(throttle=throttle, brake=brake))
         if brake == 1.0 and not state["braking"]:
             state["braking"] = True
+            self._unsettled.append((state, "braking"))
             lines.append(line("BRAKING"))
         if state["braking"] and not state["stopped"] and speed < 0.1:
             state["stopped"] = True
+            self._unsettled.append((state, "stopped"))
             lines.append(line("STOPPED"))
         return lines
 
@@ -238,8 +253,14 @@ class ScenarioWorld:
                 if state is not None:
                     # Placed, but its tick was never verified: record it again so the
                     # evidence lands on a confirmed frame instead of claiming a no-op.
-                    return True, line("LIDAR_OBSTRUCTION", "INJECTED", state["expected"],
-                                      prop=self.props[vid])
+                    # Placement is kept; the car's pose and gap are measured now.
+                    car = actor.get_transform()
+                    again = dict(state["expected"], distanceMeters=self._gap(vid),
+                                 vehicle={"x": round(car.location.x, 2),
+                                          "y": round(car.location.y, 2),
+                                          "yaw": round(car.rotation.yaw, 1)})
+                    return True, line("LIDAR_OBSTRUCTION", "INJECTED", again, prop=self.props[vid])
+                self.pending_clears.pop(vid, None)
                 lane = self.world.get_map().get_waypoint(actor.get_location())
                 # Place the obstacle on the straight part of the lane ahead (up to
                 # APPROACH_METERS): the runner brakes without steering near the end.
@@ -286,16 +307,22 @@ class ScenarioWorld:
             if action in ("CLEAR_SCENARIO", "CLEAR_OBSTRUCTION"):
                 prop = self.props.get(vid)
                 if vid not in self.obstacles or prop is None:
+                    if vid in self.pending_clears:
+                        # Removed, but its tick was never verified: record it again.
+                        removed, expected = self.pending_clears[vid]
+                        return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=removed)
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
                 if not prop.destroy():
                     return False, line("LIDAR_OBSTRUCTION", "CLEAR_FAILED", {}, prop=prop)
+                expected = {"obstructionRemoved": True,
+                            "injectionConfirmed": self.obstacles[vid]["confirmed"]}
+                self.pending_clears[vid] = (prop, expected)
                 del self.props[vid], self.obstacles[vid]
                 traffic = self.traffic()
                 actor.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0))
                 actor.set_autopilot(True, traffic.get_port())
                 traffic.set_desired_speed(actor, CRUISE_KMH)
-                return True, line("LIDAR_OBSTRUCTION", "CLEARED", {"obstructionRemoved": True},
-                                  prop=prop)
+                return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=prop)
             if action == "DROPOUT_START":
                 self.dropout.add(vid)
                 return True, line("DROPOUT", "DROPOUT_STARTED", {"observations": "none"})
@@ -342,8 +369,9 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     a raised error propagates. Returns the frame the tick produced.
 
     `vehicle_lines` are the vehicles' own reactions computed for this tick (TAKEOVER,
-    BRAKING, STOPPED); they are written under the same rule. A verified INJECTED line
-    confirms that obstruction, so a later repeat is a true no-op.
+    BRAKING, STOPPED); they are written under the same rule, and if the tick is not
+    verified they are produced again next tick. A verified INJECTED or CLEARED line
+    confirms that change, so only then is a repeat a true no-op.
     """
     touched = {step.vehicle_id for step in steps}
     applied = []  # (vehicle, control or None, change or None, ok, ground line)
@@ -361,15 +389,20 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
                                               (change.action_id, change.trace_id),
                                               next_frame, next_seconds)
             applied.append((vid, control, change, ok, ground))
+    settle = getattr(scenario_world, "settle_reactions", None)
     try:
         wanted = world.tick()
     except BaseException:
+        if settle is not None:
+            settle(False)
         for vid, control, change, _, ground in applied:
             if control is not None:
                 control.complete(change, False, json.loads(ground),
                                  world_active=scenario_world.active(vid))
         raise
     verified = wanted == next_frame
+    if settle is not None:
+        settle(verified)
     confirm = getattr(scenario_world, "confirm", None)
     if verified:
         for ground in vehicle_lines:
@@ -377,8 +410,9 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     for vid, control, change, ok, ground in applied:
         if ok and verified:
             truth.write(ground)
-            if confirm is not None and json.loads(ground).get("event") == "INJECTED":
-                confirm(vid)
+            event = json.loads(ground).get("event")
+            if confirm is not None and event in ("INJECTED", "CLEARED"):
+                confirm(vid, event)
         if control is not None:
             control.complete(change, ok and verified, json.loads(ground),
                              world_active=scenario_world.active(vid))

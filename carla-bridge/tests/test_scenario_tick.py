@@ -128,14 +128,17 @@ def test_timeline_step_ground_truth_waits_for_the_verified_tick():
 class ConfirmingWorld(FakeScenarioWorld):
     def __init__(self):
         super().__init__()
-        self.confirmed = []
+        self.confirmed, self.settled = [], []
 
     def apply(self, vid, action, trigger, ids, frame, seconds):
         self.props.add(vid)
         return True, json.dumps({"vehicleId": vid, "event": "INJECTED"})
 
-    def confirm(self, vid):
-        self.confirmed.append(vid)
+    def confirm(self, vid, event):
+        self.confirmed.append((vid, event))
+
+    def settle_reactions(self, verified):
+        self.settled.append(verified)
 
 
 class PlainWorld:
@@ -160,4 +163,5 @@ def test_vehicle_events_and_inject_confirmation_wait_for_the_verified_tick(world
     except RuntimeError:
         pass
     assert (len(truth) == 2) is written and (braking in truth) is written
-    assert scenario_world.confirmed == (["vehicle-002"] if written else [])
+    assert scenario_world.confirmed == ([("vehicle-002", "INJECTED")] if written else [])
+    assert scenario_world.settled == [written]   # reactions kept only after a verified tick

@@ -223,3 +223,20 @@ and braking/takeover evidence must correspond to confirmed simulator frames.
 - Suite in a fresh worktree of this branch:
   `python -m pytest -q --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
   → 1122 passed, 2 skipped. Not re-run live in CARLA.
+- Pre-push review of the above (2026-12-02) found three gaps, now fixed:
+  - Reaction flags were set before the tick, so an unverified tick lost TAKEOVER /
+    BRAKING / STOPPED for good. `apply_and_tick` now calls `settle_reactions(verified)`;
+    on an unverified or failed tick the flags are cleared and the reactions are
+    produced again on the next tick. Test:
+    `test_vehicle_reactions_return_after_an_unverified_tick`.
+  - A re-recorded INJECTED reused the old frame's car pose and gap. It now keeps the
+    placement and measures the car and gap at its own frame. Test:
+    `test_a_re_recorded_inject_measures_the_car_at_its_own_frame`.
+  - CLEAR now follows the same rule: a clear whose tick was not verified is kept as
+    pending, so a retry records CLEARED again instead of NOOP; only a verified CLEARED
+    makes a repeat a no-op. CLEARED states `injectionConfirmed` (false when the inject
+    was never confirmed). Tests: `test_an_unconfirmed_clear_is_recorded_again_instead_of_a_noop`,
+    `test_clearing_an_inject_that_was_never_confirmed_says_so`; the tick test now also
+    checks `settle_reactions` and `confirm(vehicle, event)`.
+  - All new tests failed before the change. Suite → see the next line.
+- Suite after the pre-push fixes, same command: 1126 passed, 2 skipped. Not re-run live in CARLA.

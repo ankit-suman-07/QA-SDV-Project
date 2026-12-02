@@ -188,7 +188,7 @@ def test_only_the_target_car_is_steered(sw):
 
 def test_repeat_inject_and_clear_without_obstacle_are_noops(sw):
     sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
-    sw.confirm("vehicle-002")  # the inject's tick was verified
+    sw.confirm("vehicle-002", "INJECTED")  # the inject's tick was verified
     assert event(sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)[1])["event"] == "NOOP"
     assert event(sw.apply("vehicle-003", "CLEAR_SCENARIO", "ACTION", ("c", "t"), 2, 10.1)[1])["event"] == "NOOP"
     assert len(sw.world.spawned) == 1
@@ -250,5 +250,39 @@ def test_an_unconfirmed_inject_is_recorded_again_instead_of_a_noop(sw):
     sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)  # tick not verified
     ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)
     assert ok and event(raw)["event"] == "INJECTED" and len(sw.world.spawned) == 1
-    sw.confirm("vehicle-002")
+    sw.confirm("vehicle-002", "INJECTED")
     assert event(sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("c", "t"), 3, 10.2)[1])["event"] == "NOOP"
+
+
+def test_vehicle_reactions_return_after_an_unverified_tick(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    sw.confirm("vehicle-002", "INJECTED")
+    assert [event(l)["event"] for l in sw.control("vehicle-002", 12.0, 2, 10.1)] == ["TAKEOVER"]
+    sw.settle_reactions(False)                       # that tick was not verified
+    assert [event(l)["event"] for l in sw.control("vehicle-002", 12.0, 3, 10.2)] == ["TAKEOVER"]
+    sw.settle_reactions(True)
+    assert sw.control("vehicle-002", 12.0, 4, 10.3) == []
+
+
+def test_a_re_recorded_inject_measures_the_car_at_its_own_frame(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    sw.car["vehicle-002"].tf.location.x = 210.0
+    expected = event(sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)[1])["expected"]
+    assert expected["vehicle"]["x"] == 210.0 and expected["obstacle"]["x"] == 230.0
+    assert expected["distanceMeters"] == pytest.approx(230 - 1.19 - 212.4)
+
+
+def test_an_unconfirmed_clear_is_recorded_again_instead_of_a_noop(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    sw.confirm("vehicle-002", "INJECTED")
+    assert event(sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)[1])["event"] == "CLEARED"
+    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("c", "t"), 3, 10.2)  # tick not verified
+    assert ok and event(raw)["event"] == "CLEARED" and not sw.active("vehicle-002")
+    sw.confirm("vehicle-002", "CLEARED")
+    assert event(sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("d", "t"), 4, 10.3)[1])["event"] == "NOOP"
+
+
+def test_clearing_an_inject_that_was_never_confirmed_says_so(sw):
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    cleared = event(sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)[1])
+    assert cleared["event"] == "CLEARED" and cleared["expected"]["injectionConfirmed"] is False
