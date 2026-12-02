@@ -327,7 +327,7 @@ fifth-review fixes; each is fixed with a test that failed first.
   `TOLERANCE` is removed. `carla-bridge/README.md` describes the road obstruction and the
   reaction-line fields; the design spec and `carla-bridge/replay/README.md` mark the
   attached-prop design and recordings as superseded.
-- **Tested revision:** the commit that adds this section (parent `c4e6cc2`), fresh
+- **Tested revision:** `e0cabdc`, fresh
   worktree of this branch, macOS, project venv (Python 3.12):
   `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
   → 1147 passed, 2 skipped, 9 deselected, 468 subtests passed. The ignored modules need protobuf code CI generates. Not re-run
@@ -348,3 +348,34 @@ fifth-review fixes; each is fixed with a test that failed first.
 3. A dropout (source pause) stops the runner receiving readings, so an obstructed car
    stops after 0.3 s (fail-safe). Is dropout a publishing pause only (the car should keep
    using its sensor), or a sensor-side pause (current behaviour)?
+
+## Seventh review: fixes to the sixth-review fixes (2026-12-02)
+
+The re-review found three problems introduced or left by the sixth-review fixes:
+
+- **Only inject and clear override a reaction.** Dropping every changed vehicle's
+  reaction also dropped it on a tick with a degrade or dropout change, which do not
+  touch the car's control: the flags were reset while the car stayed braked with the
+  autopilot off, and no TAKEOVER/BRAKING was ever recorded. Now only INJECTED and CLEARED
+  (which set or hand back the car's control after `control()` ran) drop that tick's
+  reaction. Test with the real `ScenarioWorld` and `apply_and_tick`:
+  `test_a_non_overriding_change_on_the_same_tick_keeps_the_reaction` (fails with the
+  previous rule, checked by restoring it).
+- **Teardown survives a sensor that cannot stop.** Teardown stopped every sensor before
+  the destroy batch; one failing `stop()` (for example an orphaned sensor) skipped the
+  batch and left the whole fleet in the world. `destroy_actors` records a failing stop
+  and still destroys everything in one batch. Test:
+  `test_teardown_destroys_everything_even_when_a_sensor_cannot_stop`.
+- **A parked fleet can rerun the scenario.** Inject records the car's start pose; on a
+  parked fleet, clear puts the car back there before parking it, so the next inject
+  has the same straight lane ahead (task 13: rerun without rebuilding the fleet). A
+  driving fleet keeps cruising from where it is. Test:
+  `test_a_parked_clear_returns_the_car_to_where_the_scenario_started`.
+- Noted, not changed: after a short dropout of a car already stopped before the
+  obstacle, SENSOR_RESTORED resets braking/stopped, so BRAKING and STOPPED are recorded
+  a second time (the checker uses the first STOPPED). On a failed inject while driving,
+  the Traffic Manager path and desired speed stay set (they match the lane the
+  autopilot follows).
+- **Tested revision:** the commit that adds this section (parent `e0cabdc`), same
+  command → 1150 passed, 2 skipped, 9 deselected, 468 subtests passed. Not re-run live in CARLA; the pose reset and teardown
+  path are unit-tested against fakes only.

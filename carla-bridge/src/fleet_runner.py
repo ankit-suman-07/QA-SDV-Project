@@ -145,7 +145,7 @@ class ScenarioWorld:
         self.mounts = mounts
         self.props, self.dropout, self.degraded = {}, set(), {}
         self.obstacles = {}  # vid -> {"manual", "braking", "stopped", "confirmed", "expected"}
-        self.pending_clears = {}  # vid -> (prop, expected, handed back) until CLEARED is verified
+        self.pending_clears = {}  # vid -> (prop, expected, handed back, home) until CLEARED verified
         self._unsettled = []  # (vid, state, key, previous) changed this tick; kept if verified
         self._unconfirmed = {}  # vid -> {"DEGRADATION"|"DROPOUT": event not yet verified}
         self.orphans = []  # actors a rollback could not destroy; teardown still removes them
@@ -295,9 +295,11 @@ class ScenarioWorld:
             self._rollback_errors.append(repr(error))
             self.orphans.append(actor)
 
-    def _hand_back(self, actor):
+    def _hand_back(self, actor, home=None):
         """Return the car to its mode before the scenario: cruising on the autopilot
-        (DRIVE=1) or parked (autopilot off, brake on)."""
+        (DRIVE=1) or parked (autopilot off, brake on). A parked car is also put back
+        where the scenario started (`home`), so the scenario can be rerun on the same
+        straight lane without rebuilding the fleet."""
         if self.driving:
             traffic = self.traffic()
             actor.apply_control(carla.VehicleControl(throttle=0.0, brake=0.0))
@@ -305,6 +307,8 @@ class ScenarioWorld:
             traffic.set_desired_speed(actor, CRUISE_KMH)
         else:
             actor.set_autopilot(False)
+            if home is not None:
+                actor.set_transform(home)
             actor.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0))
 
     def _restore_after_failure(self, actor):
@@ -365,6 +369,11 @@ class ScenarioWorld:
                     self.blueprints.find(PROP_BLUEPRINT),
                     carla.Transform(spot.location, carla.Rotation(yaw=spot.rotation.yaw)))
                 self.props[vid] = prop
+                start = actor.get_transform()  # a copy: the actor's transform object moves
+                home = carla.Transform(
+                    carla.Location(x=start.location.x, y=start.location.y, z=start.location.z),
+                    carla.Rotation(pitch=start.rotation.pitch, yaw=start.rotation.yaw,
+                                   roll=start.rotation.roll))
                 try:
                     traffic = self.traffic()
                     actor.set_autopilot(True, traffic.get_port())
@@ -391,7 +400,7 @@ class ScenarioWorld:
                     self._restore_after_failure(actor)
                     raise
                 self.obstacles[vid] = {"manual": False, "braking": False, "stopped": False,
-                                       "confirmed": False, "expected": expected}
+                                       "confirmed": False, "expected": expected, "home": home}
                 return True, line("LIDAR_OBSTRUCTION", "INJECTED", expected, prop=prop)
             if action in ("CLEAR_SCENARIO", "CLEAR_OBSTRUCTION"):
                 prop = self.props.get(vid)
@@ -400,10 +409,10 @@ class ScenarioWorld:
                     if pending is not None:
                         # Removed, but the car was not yet handed back to the autopilot
                         # or the tick was never verified: finish it and record it again.
-                        removed, expected, resumed = pending
+                        removed, expected, resumed, home = pending
                         if not resumed:
-                            self._hand_back(actor)
-                            self.pending_clears[vid] = (removed, expected, True)
+                            self._hand_back(actor, home)
+                            self.pending_clears[vid] = (removed, expected, True, home)
                         return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=removed)
                     return True, line("LIDAR_OBSTRUCTION", "NOOP", {"active": False})
                 if not prop.destroy():
@@ -412,10 +421,11 @@ class ScenarioWorld:
                             "injectionConfirmed": self.obstacles[vid]["confirmed"]}
                 # The sign is gone: from here a failure leaves a pending clear that a
                 # retry completes (hands the car back) instead of reporting a no-op.
-                self.pending_clears[vid] = (prop, expected, False)
+                home = self.obstacles[vid].get("home")
+                self.pending_clears[vid] = (prop, expected, False, home)
                 del self.props[vid], self.obstacles[vid]
-                self._hand_back(actor)
-                self.pending_clears[vid] = (prop, expected, True)
+                self._hand_back(actor, home)
+                self.pending_clears[vid] = (prop, expected, True, home)
                 return True, line("LIDAR_OBSTRUCTION", "CLEARED", expected, prop=prop)
             if action == "DROPOUT_START":
                 if vid in self.dropout:
@@ -475,6 +485,7 @@ class ScenarioWorld:
 MAX_READING_AGE_FRAMES = 3  # 0.3 s at 10 Hz: older readings are not trusted
 CREEP_THROTTLE = 0.3  # after a takeover, far from the obstacle: approach slowly
 CREEP_MAX_MPS = 5.0
+OVERRIDING_EVENTS = ("INJECTED", "CLEARED")  # changes that take over the car's control
 UNCONFIRMED_KIND = {"DEGRADE_STARTED": "DEGRADATION", "DEGRADE_ENDED": "DEGRADATION",
                     "DROPOUT_STARTED": "DROPOUT", "DROPOUT_ENDED": "DROPOUT"}
 
@@ -488,6 +499,20 @@ def reading_status(distance, measured_frame, frame):
     if frame - measured_frame > MAX_READING_AGE_FRAMES:
         return "stale"
     return "valid"
+
+
+def destroy_actors(client, to_stop, everything):
+    """Stop each sensor (a failing stop is recorded, not raised), then destroy every
+    actor in one batch, so one bad sensor cannot leave the fleet in the world.
+    Returns the error messages."""
+    errors = []
+    for sensor in to_stop:
+        try:
+            sensor.stop()
+        except Exception as error:
+            errors.append(f"stop {sensor.id}: {error!r}")
+    destroyed = client.apply_batch_sync([carla.command.DestroyActor(a.id) for a in everything], True)
+    return errors + [r.error for r in destroyed if r.error]
 
 
 def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds,
@@ -534,11 +559,12 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
                                  world_active=scenario_world.active(vid))
         raise
     verified = wanted == next_frame
-    # A scenario change to a vehicle on this tick overrides that vehicle's reaction
-    # (for example CLEAR hands the car back after control() braked it), so the
-    # reaction did not run on this frame: drop it and produce it again next tick.
+    # An inject or clear on this tick takes over the car's control after control()
+    # ran (CLEAR hands it back, INJECT sets the autopilot and path), so that
+    # vehicle's reaction did not run on this frame: drop it and produce it again
+    # next tick. Other changes (degrade, dropout) leave the car's control alone.
     changed = {vid for vid, _, _, ok, ground in applied
-               if ok and json.loads(ground).get("event") != "NOOP"}
+               if ok and json.loads(ground).get("event") in OVERRIDING_EVENTS}
     if settle is not None:
         settle(verified, changed)
     confirm = getattr(scenario_world, "confirm", None)
@@ -803,12 +829,11 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
         # restored, and the caller always releases ownership.
         everything = scenario_owned + sensors + owned
         try:
-            for sensor in sensors + [a for a in scenario_owned if a.type_id.startswith("sensor.")]:
-                sensor.stop()
-            destroyed = client.apply_batch_sync(
-                [carla.command.DestroyActor(a.id) for a in everything], True)
+            errors = destroy_actors(
+                client, sensors + [a for a in scenario_owned if a.type_id.startswith("sensor.")],
+                everything)
             summary["cleanup"] = {"owned": len(everything), "scenarioActors": len(scenario_owned),
-                                  "errors": [r.error for r in destroyed if r.error]}
+                                  "errors": errors}
         except Exception as error:
             summary["cleanup"] = {"owned": len(everything), "scenarioActors": len(scenario_owned),
                                   "errors": [repr(error)]}

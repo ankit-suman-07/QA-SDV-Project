@@ -61,6 +61,9 @@ class Car:
     def apply_control(self, control):
         self.controls.append(control)
 
+    def set_transform(self, tf):
+        self.tf = tf
+
 
 class Prop:
     def __init__(self, actor_id, tf):
@@ -438,3 +441,60 @@ def test_a_car_stopped_before_the_obstacle_stays_stopped(sw):
     sw.control("vehicle-002", 3.8, 11, 11.1)                 # STOPPED
     sw.control("vehicle-002", 4.05, 12, 11.2)                # reading noise just above 4 m
     assert car.controls[-1].brake == 1.0 and car.controls[-1].throttle == 0.0
+
+
+
+def test_a_non_overriding_change_on_the_same_tick_keeps_the_reaction(sw):
+    from scenario_timeline import Step
+    car = _obstructed(sw)
+    sw.apply("vehicle-002", "DROPOUT_START", "DASHBOARD", (None, None), 2, 10.1)
+    sw.confirm("vehicle-002", "DROPOUT_STARTED")
+    reactions = sw.control("vehicle-002", None, 10, 11.0)        # untrusted: takeover + brake
+    truth = []
+
+    class World:
+        def tick(self):
+            return 10
+    fleet_runner.apply_and_tick(World(), sw, {}, [Step(0.0, "vehicle-002", "DROPOUT_END")],
+                                types.SimpleNamespace(write=truth.append), 10, 11.0,
+                                vehicle_lines=reactions)
+    events = [event(l)["event"] for l in truth]
+    assert {"TAKEOVER", "BRAKING", "DROPOUT_ENDED"} <= set(events)
+    assert sw.obstacles["vehicle-002"]["manual"] and not car.autopilot   # flags match the car
+
+
+def test_a_parked_clear_returns_the_car_to_where_the_scenario_started(sw):
+    sw.driving = False
+    car = sw.car["vehicle-002"]
+    car.autopilot = False
+    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
+    car.tf.location.x = 226.0                                    # approached and stopped
+    sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)
+    assert car.tf.location.x == 200.0 and not car.autopilot     # ready to run again
+    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("c", "t"), 3, 10.2)
+    assert ok and event(raw)["expected"]["placedAheadMeters"] == APPROACH_METERS
+
+
+def test_teardown_destroys_everything_even_when_a_sensor_cannot_stop(monkeypatch):
+    monkeypatch.setattr(fleet_runner, "carla", types.SimpleNamespace(
+        command=types.SimpleNamespace(DestroyActor=lambda actor_id: actor_id)))
+
+    class Stuck:
+        id = 7
+        def stop(self):
+            raise RuntimeError("stop failed")
+
+    class Ok:
+        id = 8
+        def stop(self):
+            pass
+
+    batches = []
+
+    class Client:
+        def apply_batch_sync(self, commands, sync):
+            batches.append(list(commands))
+            return [types.SimpleNamespace(error="") for _ in commands]
+
+    errors = fleet_runner.destroy_actors(Client(), [Stuck(), Ok()], [Stuck(), Ok(), types.SimpleNamespace(id=9)])
+    assert batches == [[7, 8, 9]] and any("stop failed" in e for e in errors)
