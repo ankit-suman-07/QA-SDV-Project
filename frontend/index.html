@@ -77,7 +77,19 @@
             <button type="button" id="inject" class="btn btn--primary" disabled>Inject obstruction</button>
             <button type="button" id="clear" class="btn btn--outline" disabled>Clear obstruction</button>
             <button type="button" id="restart" class="btn btn--outline" data-v2 hidden disabled>Restart app</button>
+            <button type="button" id="view-vehicle" class="btn btn--outline" data-carla-demo hidden disabled>View vehicle</button>
           </div>
+          <div data-carla-demo hidden>
+            <h3>CARLA demo faults</h3>
+            <p class="fleet-help">Sent straight to CARLA, not through the backend: they do not appear in Recent actions. Watch health change below.</p>
+            <div class="fleet-actions">
+              <button type="button" class="btn btn--outline" data-fault="SENSOR_FAILURE" data-fault-action="INJECT" disabled>Inject sensor fault</button>
+              <button type="button" class="btn btn--outline" data-fault="SENSOR_FAILURE" data-fault-action="CLEAR" disabled>Clear sensor fault</button>
+              <button type="button" class="btn btn--outline" data-fault="SOURCE_PAUSE" data-fault-action="INJECT" disabled>Pause source</button>
+              <button type="button" class="btn btn--outline" data-fault="SOURCE_PAUSE" data-fault-action="CLEAR" disabled>Resume source</button>
+            </div>
+          </div>
+          <p id="carla-status" class="fleet-help" role="status" hidden></p>
           <p id="action-status" role="status"></p>
           <p id="action-error" class="fleet-notice fleet-notice--error" role="alert" hidden></p>
           <div data-v2 hidden>

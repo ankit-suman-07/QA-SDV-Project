@@ -27,6 +27,7 @@ class Step:
     at_seconds: float
     vehicle_id: str
     action: str
+    trigger: str = "TIMELINE"  # "DASHBOARD" for demo faults requested over HTTP
 
 
 def load_timeline(path):
@@ -52,6 +53,16 @@ def due(steps, elapsed_seconds):
     ready = [step for step in steps if step.at_seconds <= elapsed_seconds]
     del steps[:len(ready)]
     return ready
+
+
+def queue_due(steps, new, elapsed_seconds):
+    """Queue `new` (already due) after every step that is due by now, oldest first.
+
+    Keeps the timeline sorted and keeps a step deferred last tick ahead of a newer
+    request for the same vehicle (first in, first out).
+    """
+    index = sum(1 for step in steps if step.at_seconds <= elapsed_seconds)
+    steps[index:index] = new
 
 
 def one_per_vehicle(steps):

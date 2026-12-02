@@ -94,3 +94,14 @@ def test_degrade_records_temporary_sensor_and_end_removes_it():
     assert (truth["sensorId"], truth["expected"]["sensorAvailable"]) == (temporary.id, False)
     sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.2)
     assert temporary.destroyed and "vehicle-001" not in sw.degraded
+
+
+def test_repeated_or_unmatched_dropout_changes_are_recorded_as_noop():
+    sw = scenario_world()
+    event = lambda action, frame: json.loads(
+        sw.apply("vehicle-001", action, "DASHBOARD", (None, None), frame, 10.0 + frame / 10)[1])["event"]
+    assert event("DROPOUT_END", 1) == "NOOP"          # resume while not paused
+    assert event("DROPOUT_START", 2) == "DROPOUT_STARTED"
+    assert event("DROPOUT_START", 3) == "NOOP"        # pause twice
+    assert event("DROPOUT_END", 4) == "DROPOUT_ENDED"
+    assert "vehicle-001" not in sw.dropout

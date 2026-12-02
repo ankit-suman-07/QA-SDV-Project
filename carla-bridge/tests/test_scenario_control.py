@@ -221,3 +221,31 @@ def test_drain_hands_over_one_change_per_tick_so_reversals_get_their_own_frame()
     assert [ch.action for ch in second] == ["CLEAR_SCENARIO"]
     c.complete(second[0], True, {}, world_active=False)
     assert c.drain() == []
+
+
+def test_view_request_is_taken_once_and_changes_nothing_else():
+    control = ScenarioControl("vehicle-002", clock=lambda: T0)
+    assert control.take_view() is False
+    control.request_view()
+    assert control.take_view() is True
+    assert control.take_view() is False
+    assert control.active is False
+    assert control.drain() == []
+
+
+def test_demo_faults_are_queued_in_order_and_taken_once():
+    control = ScenarioControl("vehicle-002", clock=lambda: T0)
+    control.request_fault("SENSOR_FAILURE", "INJECT")
+    control.request_fault("SOURCE_PAUSE", "CLEAR")
+    assert control.take_faults() == ["DEGRADE_START", "DROPOUT_END"]
+    assert control.take_faults() == []
+    assert control.drain() == [] and control.active is False
+
+
+@pytest.mark.parametrize("fault,action", [("LIDAR_OBSTRUCTION", "INJECT"), ("SENSOR_FAILURE", "START"),
+                                          (None, "INJECT"), ("SOURCE_PAUSE", 1)])
+def test_unknown_demo_faults_are_refused(fault, action):
+    control = ScenarioControl("vehicle-002", clock=lambda: T0)
+    with pytest.raises(ValueError):
+        control.request_fault(fault, action)
+    assert control.take_faults() == []

@@ -9,7 +9,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import pytest
 
-from scripts.v2_e2e_gateway import Gateway, needs_token
+from scripts.v2_e2e_gateway import Gateway, carla_target, needs_token
 
 
 def test_only_v2_diagnostics_paths_get_the_token():
@@ -80,3 +80,41 @@ def test_cross_origin_and_rebinding_requests_are_refused_without_reaching_the_ba
                                   headers={"Content-Type": "application/x-www-form-urlencoded"})
     assert [_status(r) for r in (evil, rebound, form)] == [403, 403, 415]
     assert seen == []
+
+
+def test_carla_paths_map_only_to_the_three_carla_providers():
+    providers = Gateway.carla_providers
+    assert carla_target("/carla/view/vehicle-002", providers) == "http://127.0.0.1:8192/api/v1/view"
+    assert carla_target("/carla/view/vehicle-001", providers) == "http://127.0.0.1:8191/api/v1/view"
+    assert carla_target("/carla/fault/vehicle-003", providers) == "http://127.0.0.1:8193/api/v1/fault"
+    for path in ("/carla/view/vehicle-004", "/carla/view/../api", "/carla/view/vehicle-002/x",
+                 "/carla/view/vehicle-002?x=1", "/carla/view/", "/carla/views/vehicle-001",
+                 "/carla/fault/vehicle-004", "/carla/scenarios/vehicle-001", "/carla/vehicle-001"):
+        assert carla_target(path, providers) is None
+
+
+def test_view_is_forwarded_to_that_vehicles_carla_provider_without_the_token(servers, monkeypatch):
+    base, seen = servers
+    monkeypatch.setattr(Gateway, "carla_providers", {"vehicle-002": Gateway.backend})
+    view = urllib.request.Request(base + "/carla/view/vehicle-002", data=b"{}", method="POST",
+                                  headers={"Content-Type": "application/json"})
+    assert _status(view) == 200
+    unknown = urllib.request.Request(base + "/carla/view/vehicle-003", data=b"{}", method="POST",
+                                     headers={"Content-Type": "application/json"})
+    evil = urllib.request.Request(base + "/carla/view/vehicle-002", data=b"{}", method="POST",
+                                  headers={"Content-Type": "application/json",
+                                           "Origin": "http://evil.example"})
+    assert [_status(r) for r in (unknown, evil)] == [404, 403]
+    assert seen == [("POST", "/api/v1/view", None)]
+
+
+def test_fault_body_is_forwarded_to_the_carla_provider(servers, monkeypatch):
+    base, seen = servers
+    monkeypatch.setattr(Gateway, "carla_providers", {"vehicle-002": Gateway.backend})
+    fault = urllib.request.Request(base + "/carla/fault/vehicle-002", method="POST",
+                                   data=b'{"fault":"SENSOR_FAILURE","action":"INJECT"}',
+                                   headers={"Content-Type": "application/json"})
+    form = urllib.request.Request(base + "/carla/fault/vehicle-002", method="POST", data=b"a=1",
+                                  headers={"Content-Type": "application/x-www-form-urlencoded"})
+    assert [_status(r) for r in (fault, form)] == [200, 415]
+    assert seen == [("POST", "/api/v1/fault", None)]

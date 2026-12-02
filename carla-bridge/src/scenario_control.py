@@ -18,6 +18,11 @@ MAX_BODY = 65536
 SCENARIO = "LIDAR_OBSTRUCTION"
 ACTIONS = ("INJECT_SCENARIO", "CLEAR_SCENARIO")
 FIELDS = ("vehicleId", "action", "scenario", "actionId", "traceId")
+# Demo only (no backend contract yet): dashboard fault buttons -> timeline actions.
+DEMO_FAULTS = {
+    ("SENSOR_FAILURE", "INJECT"): "DEGRADE_START", ("SENSOR_FAILURE", "CLEAR"): "DEGRADE_END",
+    ("SOURCE_PAUSE", "INJECT"): "DROPOUT_START", ("SOURCE_PAUSE", "CLEAR"): "DROPOUT_END",
+}
 
 
 @dataclass
@@ -55,6 +60,8 @@ class ScenarioControl:
         self._records = {}   # actionId -> {"request", "reply", "status", "started", "done"}
         self._active = False
         self._stopped = False
+        self._view = False   # demo: CARLA window camera should follow this vehicle
+        self._faults = []    # demo: timeline actions requested from the dashboard
 
     @property
     def active(self):
@@ -153,6 +160,32 @@ class ScenarioControl:
             reply = {**record["request"], "active": self._active} if ok else {"error": "apply failed"}
             record["reply"] = (status, reply)
             self._lock.notify_all()
+
+    def request_view(self):
+        """Ask the runner to point CARLA's window camera at this vehicle (no world change)."""
+        with self._lock:
+            self._view = True
+
+    def take_view(self):
+        """Runner: True once per view request."""
+        with self._lock:
+            wanted, self._view = self._view, False
+            return wanted
+
+    def request_fault(self, fault, action):
+        """Queue a demo fault ("SENSOR_FAILURE"/"SOURCE_PAUSE", "INJECT"/"CLEAR")."""
+        try:
+            timeline_action = DEMO_FAULTS[(fault, action)]
+        except (KeyError, TypeError):
+            raise ValueError(f"unknown demo fault {fault!r} {action!r}") from None
+        with self._lock:
+            self._faults.append(timeline_action)
+
+    def take_faults(self):
+        """Runner: the queued timeline actions, oldest first, each returned once."""
+        with self._lock:
+            faults, self._faults = self._faults, []
+            return faults
 
     def stop(self):
         with self._lock:

@@ -2,7 +2,10 @@
 
 Serves the dashboard files and forwards /api/* to the backend. Only V2 diagnostics
 requests get the backend's action token as a Bearer header, read from a secret file;
-the token never reaches the browser. Binds 127.0.0.1 only.
+the token never reaches the browser. Demo only: POST /carla/view/vehicle-00N and
+POST /carla/fault/vehicle-00N go to that vehicle's CARLA provider (/api/v1/view: the
+window camera follows it; /api/v1/fault: sensor fault / source pause), without the
+token. Binds 127.0.0.1 only.
 
     python scripts/v2_e2e_gateway.py <static-dir> <token-file> [--port 3000] [--backend http://127.0.0.1:8082]
 """
@@ -14,6 +17,7 @@ import urllib.request
 from functools import partial
 
 DIAGNOSTICS = "/api/v2/diagnostics/"
+CARLA_ROUTES = {"/carla/view/": "/api/v1/view", "/carla/fault/": "/api/v1/fault"}
 MAX_BODY = 65536
 
 
@@ -21,10 +25,20 @@ def needs_token(path):
     return path.split("?", 1)[0].startswith(DIAGNOSTICS)
 
 
+def carla_target(path, providers):
+    """CARLA provider URL for /carla/{view,fault}/<vehicle>, or None for anything else."""
+    for prefix, route in CARLA_ROUTES.items():
+        if path.startswith(prefix):
+            provider = providers.get(path[len(prefix):])
+            return provider + route if provider else None
+    return None
+
+
 class Gateway(http.server.SimpleHTTPRequestHandler):
     backend = "http://127.0.0.1:8082"
     token = ""
     port = 3000
+    carla_providers = {f"vehicle-00{n}": f"http://127.0.0.1:819{n}" for n in (1, 2, 3)}
 
     def _same_origin(self):
         """Refuse other sites' pages and DNS rebinding: Host must be this loopback
@@ -35,7 +49,7 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
         origin = self.headers.get("Origin")
         return origin is None or origin in {"http://" + a for a in allowed}
 
-    def _proxy(self, method):
+    def _proxy(self, method, target=None):
         if not self._same_origin():
             self.send_error(403, "cross-origin request refused")
             return
@@ -47,11 +61,14 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
             self.send_error(413)
             return
         body = self.rfile.read(length) if length else None
-        request = urllib.request.Request(self.backend + self.path, data=body, method=method)
+        url = target or self.backend + self.path
+        if target and body is None:
+            body = b""
+        request = urllib.request.Request(url, data=body, method=method)
         if self.headers.get("Content-Type"):
             request.add_header("Content-Type", self.headers["Content-Type"])
         request.add_header("Accept", self.headers.get("Accept", "application/json"))
-        if needs_token(self.path):
+        if target is None and needs_token(self.path):
             request.add_header("Authorization", "Bearer " + self.token)
         try:
             with urllib.request.urlopen(request, timeout=10) as response:
@@ -75,7 +92,13 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
             super().do_GET()
 
     def do_POST(self):
-        if self.path.startswith("/api/"):
+        if self.path.startswith("/carla/"):
+            target = carla_target(self.path, self.carla_providers)
+            if target is None:
+                self.send_error(404, "unknown vehicle")
+            else:
+                self._proxy("POST", target)
+        elif self.path.startswith("/api/"):
             self._proxy("POST")
         else:
             self.send_error(405)

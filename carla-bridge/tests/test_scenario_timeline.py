@@ -80,3 +80,16 @@ def test_one_change_per_vehicle_per_tick_defers_the_rest_in_order():
              Step(5.05, "vehicle-002", "CLEAR_OBSTRUCTION")]
     now, later = one_per_vehicle(steps)
     assert now == steps[:2] and later == [steps[2]]
+
+
+def test_dashboard_steps_queue_after_steps_that_are_already_due():
+    from scenario_timeline import queue_due
+
+    held = Step(0.0, "vehicle-003", "DROPOUT_END", "DASHBOARD")      # deferred last tick
+    future = Step(20.0, "vehicle-001", "DEGRADE_START")
+    timeline = [held, future]
+    queue_due(timeline, [Step(0.0, "vehicle-003", "DROPOUT_START", "DASHBOARD")], 10.0)
+    assert [(s.action, s.at_seconds) for s in timeline] == [
+        ("DROPOUT_END", 0.0), ("DROPOUT_START", 0.0), ("DEGRADE_START", 20.0)]
+    now, later = one_per_vehicle(due(timeline, 10.0))
+    assert [s.action for s in now] == ["DROPOUT_END"] and [s.action for s in later] == ["DROPOUT_START"]

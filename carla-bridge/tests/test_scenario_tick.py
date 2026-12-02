@@ -123,3 +123,21 @@ def test_timeline_step_ground_truth_waits_for_the_verified_tick():
         apply_and_tick(world, FakeScenarioWorld(), {}, [step],
                        types.SimpleNamespace(write=truth.append), FRAME, 50.0)
     assert truth == []
+
+
+def test_a_dashboard_fault_step_is_applied_with_its_own_trigger():
+    from scenario_timeline import Step
+
+    class RecordingWorld(FakeScenarioWorld):
+        def apply(self, vid, action, trigger, ids, frame, seconds):
+            return True, json.dumps({"vehicleId": vid, "action": action, "trigger": trigger})
+
+    class World:
+        def tick(self):
+            return FRAME
+
+    truth = []
+    apply_and_tick(World(), RecordingWorld(), {}, [Step(0.0, "vehicle-001", "DEGRADE_START", "DASHBOARD")],
+                   types.SimpleNamespace(write=truth.append), FRAME, 50.0)
+    assert [json.loads(line) for line in truth] == [
+        {"vehicleId": "vehicle-001", "action": "DEGRADE_START", "trigger": "DASHBOARD"}]

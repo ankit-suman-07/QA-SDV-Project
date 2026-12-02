@@ -2,6 +2,8 @@
 
 POST /api/v1/scenarios/actions  -> ScenarioControl.handle_post
 GET  /actions/{actionId}        -> ScenarioControl.handle_result
+POST /api/v1/view               -> ScenarioControl.request_view (demo: window camera only)
+POST /api/v1/fault              -> ScenarioControl.request_fault (demo: sensor fault / source pause)
 Loopback-only mock boundary (V2-C7): no authentication, bodies capped at 64 KiB.
 """
 
@@ -13,6 +15,8 @@ from scenario_control import MAX_BODY
 
 ACTIONS_PATH = "/api/v1/scenarios/actions"
 RESULT_PREFIX = "/actions/"
+VIEW_PATH = "/api/v1/view"
+FAULT_PATH = "/api/v1/fault"
 
 
 def _handler(control):
@@ -26,6 +30,19 @@ def _handler(control):
             self.wfile.write(data)
 
         def do_POST(self):
+            if self.path == VIEW_PATH:
+                self.close_connection = True
+                if self.headers.get("Origin") is not None:
+                    # Only the demo gateway (server side, no Origin) may move the camera,
+                    # not a web page in the presenter's browser.
+                    self._send(403, {"error": "browser origin refused"})
+                    return
+                control.request_view()
+                self._send(202, {"vehicleId": control.vehicle_id, "view": "requested"})
+                return
+            if self.path == FAULT_PATH:
+                self._fault()
+                return
             if self.path != ACTIONS_PATH:
                 self._send(404, {"error": "not found"})
                 return
@@ -39,6 +56,30 @@ def _handler(control):
                 self._send(400, {"error": "body too large"})
                 return
             self._send(*control.handle_post(self.rfile.read(length)))
+
+        def _fault(self):
+            if self.headers.get("Origin") is not None:  # only the demo gateway, server side
+                self.close_connection = True
+                self._send(403, {"error": "browser origin refused"})
+                return
+            try:
+                length = int(self.headers.get("Content-Length", ""))
+            except ValueError:
+                length = -1
+            if length < 0 or length > MAX_BODY:
+                self.close_connection = True
+                self._send(400, {"error": "bad Content-Length"})
+                return
+            try:
+                data = json.loads(self.rfile.read(length))
+                if not isinstance(data, dict):
+                    raise ValueError("expected an object")
+                control.request_fault(data.get("fault"), data.get("action"))
+            except ValueError as error:  # JSONDecodeError and UnicodeDecodeError included
+                self._send(400, {"error": str(error)})
+                return
+            self._send(202, {"vehicleId": control.vehicle_id, "fault": data["fault"],
+                             "action": data["action"]})
 
         def do_GET(self):
             action_id = self.path[len(RESULT_PREFIX):] if self.path.startswith(RESULT_PREFIX) else ""

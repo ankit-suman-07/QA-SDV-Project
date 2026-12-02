@@ -4,6 +4,7 @@ import { createHttpDiagnosticApi } from './diagnostic-api.js';
 import { FleetDashboard } from './fleet-model.js';
 import { createV2FleetApi } from './v2-fleet-api.js';
 import { V2FleetDashboard, V2_VEHICLES } from './v2-fleet-model.js';
+import { createCarlaView } from './carla-view.js';
 
 const v2 = typeof CONFIG.V2_API_BASE_URL === 'string';
 const preview = CONFIG.FLEET_PREVIEW || (!v2 && /:19082\/?$/.test(CONFIG.API_BASE_URL));
@@ -78,6 +79,9 @@ function render(state) {
   text('last-event', observed(vehicle?.lastEventId, lastKnown));
   for (const id of ['inject', 'clear', 'restart']) {
     element(id).disabled = !state.selectedId || state.submitting || Boolean(state.actionActive);
+  }
+  for (const button of [element('view-vehicle'), ...document.querySelectorAll('[data-fault]')]) {
+    button.disabled = !state.selectedId;
   }
   const action = state.action;
   text('action-status', state.submitting ? (v2 ? 'Submitting action…' : 'Submitting scenario…') : v2
@@ -174,6 +178,34 @@ element('vehicle-select').addEventListener('change', event => model.selectVehicl
 element('inject').addEventListener('click', () => model.submit('INJECT_SCENARIO'));
 element('clear').addEventListener('click', () => model.submit('CLEAR_SCENARIO'));
 element('restart').addEventListener('click', () => { if (v2) model.submit('RESTART_APP'); });
+if (typeof CONFIG.CARLA_DEMO_URL === 'string') {
+  const carla = createCarlaView(CONFIG.CARLA_DEMO_URL);
+  const carlaStatus = element('carla-status');
+  for (const field of document.querySelectorAll('[data-carla-demo]')) field.hidden = false;
+  const run = async (pending, done, call) => {
+    const vehicleId = element('vehicle-select').value;
+    if (!vehicleId) return;
+    carlaStatus.hidden = false;
+    carlaStatus.textContent = pending(vehicleId);
+    try {
+      await call(vehicleId);
+      carlaStatus.textContent = done(vehicleId);
+    } catch (error) {
+      carlaStatus.textContent = error.message;
+    }
+  };
+  element('view-vehicle').addEventListener('click', () => run(
+    id => `Moving the CARLA camera to ${id}…`, id => `CARLA camera following ${id}.`, id => carla.view(id)));
+  const labels = { SENSOR_FAILURE: 'sensor fault', SOURCE_PAUSE: 'source pause' };
+  for (const button of document.querySelectorAll('[data-fault]')) {
+    const { fault, faultAction } = button.dataset;
+    const what = `${faultAction === 'INJECT' ? 'Inject' : 'Clear'} ${labels[fault]}`;
+    button.addEventListener('click', () => run(
+      id => `${what} on ${id}…`,
+      id => `${what} sent to CARLA for ${id}. Health updates with the next observations.`,
+      id => carla.fault(id, fault, faultAction)));
+  }
+}
 async function refresh() {
   await Promise.all([model.refreshFleet(), model.refreshVehicle(),
     ...(v2 ? [model.refreshAction(), model.refreshHistory()] : [])]);

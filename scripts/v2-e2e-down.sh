@@ -53,8 +53,14 @@ if docker info >/dev/null 2>&1; then
         export V2_RUNTIME="$(cat "$RUN_DIR/runtime")" V2_UID="$(id -u)" V2_GID="$(id -g)" DITTO_VERSION=3.8.4
         docker compose -p qa-sdv-v2-e2e-mqtt -f "$ROOT/integration/v2/mqtt.compose.yaml" stop >/dev/null 2>&1 &&
             say "[stopped] V2 MQTT broker"
-        docker compose -p qa-sdv-v2-e2e-ditto -f "$DITTO_SOURCE/deployment/docker/docker-compose.yml" \
-            -f "$ROOT/integration/v2/ditto.override.yaml" stop >/dev/null 2>&1 && say "[stopped] V2 Ditto"
+        demo_override=()   # absent for sessions started before the demo override existed
+        [ -f "$RUN_DIR/ditto-demo.override.yaml" ] && demo_override=(-f "$RUN_DIR/ditto-demo.override.yaml")
+        if docker compose -p qa-sdv-v2-e2e-ditto -f "$DITTO_SOURCE/deployment/docker/docker-compose.yml" \
+            -f "$ROOT/integration/v2/ditto.override.yaml" ${demo_override[@]+"${demo_override[@]}"} stop >/dev/null 2>&1; then
+            say "[stopped] V2 Ditto"
+        else
+            echo "[warning] could not stop V2 Ditto (project qa-sdv-v2-e2e-ditto); check docker ps" >&2
+        fi
     fi
 fi
 

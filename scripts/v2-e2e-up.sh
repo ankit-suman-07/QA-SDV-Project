@@ -8,8 +8,16 @@
 #
 # Every start is a NEW isolated session: new generated credentials, a new isolated
 # Ditto volume (project qa-sdv-v2-e2e only), new generation-1 session IDs and outboxes.
-# The initial C5 scope keeps each twin under Ditto's 100 kB Thing limit for about
-# 180 s at 10 Hz; after that Ditto refuses writes (413) until session rollover exists.
+# Each twin keeps every accepted observation ID of the session, so it grows until the
+# ingress cap (SDV_V2_MAX_OBSERVATIONS=4000 here) or Ditto's Thing size limit is hit;
+# then writes stop until session rollover exists (contract: a session is bounded).
+# DEMO_SEND_EVERY=2 (default) forwards every 2nd CARLA frame (5 Hz, 0.2 s gap, inside
+# the 0.5 s silence limit) plus every frame whose LiDAR is unavailable, so explicit
+# invalid input is never dropped. Demo only: not V2-C2 10 Hz evidence. 1 = every frame.
+# Capacity 4,000 observations is about 13 minutes at 5 Hz, but measured (evidence
+# v2/emmanuel/e2e-demo): twins stay current about 3.5 minutes with the dashboard in
+# use; without it the ingress falls behind at about 9.5 minutes. Saves grow with the
+# twin, so a session ends STALE/UNAVAILABLE before capacity. Re-run for a new session.
 # Nothing here touches the V1 deployment, its Ditto volume or its credentials.
 set -euo pipefail
 set +x
@@ -40,7 +48,32 @@ start_bg() {  # start_bg <name> <marker> <command...>: pid file holds "pid marke
 mqtt_stack() { docker compose -p "$V2_PROJECT-mqtt" -f integration/v2/mqtt.compose.yaml "$@"; }
 ditto_stack() {
     docker compose -p "$V2_PROJECT-ditto" -f "$DITTO_SOURCE/deployment/docker/docker-compose.yml" \
-        -f integration/v2/ditto.override.yaml "$@"
+        -f integration/v2/ditto.override.yaml -f "$RUN_DIR/ditto-demo.override.yaml" "$@"
+}
+write_ditto_override() {
+    # DEMO ONLY (runtime file, the committed #73 override is unchanged): at 512 MiB the
+    # Ditto things/gateway JVMs sit at their limit and each write is slow, so the
+    # ingress falls ~1 minute behind; and the 100 kB Thing limit ends a session after
+    # about 3.5 minutes. More memory and a 1 MB limit keep the demo current and longer.
+    # MongoDB (256m), policies (512m) and connectivity (768m) also sat at their limits
+    # once the twins grew, so writes slowed further after a few minutes.
+    cat > "$RUN_DIR/ditto-demo.override.yaml" <<'YAML'
+services:
+  things:
+    deploy: {resources: {limits: {memory: 1536m}}}
+    environment: [LIMITS_THINGS_MAX_SIZE=1m]
+  gateway:
+    deploy: {resources: {limits: {memory: 1536m}}}
+    environment: [LIMITS_THINGS_MAX_SIZE=1m]
+  things-search:
+    deploy: {resources: {limits: {memory: 1536m}}}
+  mongodb:
+    deploy: {resources: {limits: {memory: 1g}}}
+  policies:
+    deploy: {resources: {limits: {memory: 1g}}}
+  connectivity:
+    deploy: {resources: {limits: {memory: 1g}}}
+YAML
 }
 secret() { cat "$V2_RUNTIME/secrets/$1"; }
 ditto_ok() {
@@ -81,6 +114,7 @@ say "[created] isolated runtime $(basename "$V2_RUNTIME")"
 
 mqtt_stack up -d >/dev/null 2>&1
 wait_until 30 "MQTT broker (TLS) on $V2_MQTT_PORT" nc -z 127.0.0.1 "$V2_MQTT_PORT"
+write_ditto_override
 ditto_stack down -v >/dev/null 2>&1 || true   # isolated demo volume only
 ditto_stack up -d >/dev/null 2>&1
 wait_until 240 "isolated V2 Ditto on $V2_DITTO_PORT" ditto_ok
@@ -110,7 +144,7 @@ export SDV_V2_SESSIONS_FILE="$V2_RUNTIME/sessions.json"
 export SDV_MQTT_HOST=127.0.0.1 SDV_MQTT_PORT=$V2_MQTT_PORT SDV_MQTT_TLS_CA="$V2_RUNTIME/mqtt/server.crt"
 SDV_MQTT_CLIENT_ID=c5-ingress SDV_MQTT_USERNAME=c5-ingress SDV_MQTT_PASSWORD="$(secret c5-ingress)" \
     SDV_DITTO_BASE_URL="http://127.0.0.1:$V2_DITTO_PORT" SDV_DITTO_USERNAME=c5-ditto \
-    SDV_DITTO_PASSWORD="$(secret c5-ditto)" SDV_V2_MAX_OBSERVATIONS=2400 SDV_V2_MAX_METADATA_BYTES=307200 \
+    SDV_DITTO_PASSWORD="$(secret c5-ditto)" SDV_V2_MAX_OBSERVATIONS=4000 SDV_V2_MAX_METADATA_BYTES=921600 \
     SDV_MQTT_QUEUE_SIZE=6000 \
     start_bg ingress "c5_acceptance ingress" "$PY" -B -m scripts.v2_dev.c5_acceptance ingress
 wait_until 30 "C5 ingress subscribed" grep -q "v2/status" "$RUN_DIR/ingress.log"
@@ -153,7 +187,7 @@ import sys
 p = sys.argv[1]; s = open(p).read()
 tag = '<script type="module" src="js/fleet-dashboard.js"></script>'
 assert tag in s, "dashboard entry script not found"
-open(p, "w").write(s.replace(tag, '<script>globalThis.SDV_CONFIG = { V2_API_BASE_URL: "http://localhost:3000" };</script>\n  ' + tag))
+open(p, "w").write(s.replace(tag, '<script>globalThis.SDV_CONFIG = { V2_API_BASE_URL: "http://localhost:3000", CARLA_DEMO_URL: "http://localhost:3000" };</script>\n  ' + tag))
 PYEOF
 # Loopback gateway: serves the dashboard and forwards /api to the backend, adding the
 # action token only to V2 diagnostics requests (the browser never holds it).
@@ -177,14 +211,16 @@ wait_until 240 "CARLA fleet and scenario provider (8191-8193)" nc -z 127.0.0.1 8
 wait_until 30 "CARLA observations" test -s "$OUT/vehicle-001.jsonl"
 
 # --- adapters (Ankit's observation_publisher) ---------------------------------------
+SEND_EVERY="${DEMO_SEND_EVERY:-2}"
+case "$SEND_EVERY" in 1|2) ;; *) echo "DEMO_SEND_EVERY must be 1 or 2 (0.5 s silence limit)" >&2; exit 1 ;; esac
 mkdir -p "$V2_RUNTIME/publisher-state"
 for n in 1 2 3; do
     v=vehicle-00$n
     SDV_MQTT_PASSWORD="$(secret adapter-$v)" start_bg "adapter-$v" "adapter-$v" bash -c \
-        'tail -n 0 -f "$1/$2.jsonl" | exec "$3" -B -m scripts.v2_dev.observation_publisher --vehicle "$2" \
+        'tail -n 0 -f "$1/$2.jsonl" | awk -v n="$6" "index(\$0, \"\\\"sensorAvailable\\\":false\") || (NR - 1) % n == 0 { print; fflush() }" | exec "$3" -B -m scripts.v2_dev.observation_publisher --vehicle "$2" \
            --manifest "$1/manifest.json" --state-dir "$4/publisher-state" --mqtt-host 127.0.0.1 \
            --mqtt-port "$5" --mqtt-ca "$4/mqtt/server.crt" --mqtt-user "adapter-$2"' \
-        "adapter-$v" "$OUT" "$v" "$PY" "$V2_RUNTIME" "$V2_MQTT_PORT"
+        "adapter-$v" "$OUT" "$v" "$PY" "$V2_RUNTIME" "$V2_MQTT_PORT" "$SEND_EVERY"
 done
 wait_until 60 "health persisted in Ditto" grep -q "event_persisted" "$RUN_DIR/ingress.log"
 
@@ -192,5 +228,5 @@ say ""
 say "Dashboard: http://localhost:3000  (V2 view: vehicle-001..003, inject/clear goes to CARLA)"
 say "Cars drive on autopilot; an injected obstruction or sensor fault stops that car."
 say "CARLA camera follows the vehicle that last received an action."
-say "Data window: about 3 minutes per session (Ditto 100 kB Thing limit). Re-run this script for a new session."
+say "Data window: twins stay current about 3.5 minutes with the dashboard open (measured). Re-run this script for a new session."
 say "Stop: scripts/v2-e2e-down.sh   Logs: .local-run/v2/"

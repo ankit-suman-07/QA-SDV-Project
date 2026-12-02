@@ -43,7 +43,7 @@ from ground_truth import ground_truth_line
 from line_sink import LineSink
 from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints, session_of
 from scenario_control import ScenarioControl
-from scenario_timeline import due, load_timeline, one_per_vehicle
+from scenario_timeline import Step, due, load_timeline, one_per_vehicle, queue_due
 from session_state import claim_session, claim_vehicle_sessions, ensure_fresh_state, world_lock
 from sessions_file import load_sessions
 from approach import (APPROACH_METERS, CRUISE_KMH, MIN_APPROACH_METERS, gap_to_face,
@@ -280,9 +280,13 @@ class ScenarioWorld:
                 return True, line("LIDAR_OBSTRUCTION", "CLEARED", {"obstructionRemoved": True},
                                   prop=prop)
             if action == "DROPOUT_START":
+                if vid in self.dropout:
+                    return True, line("DROPOUT", "NOOP", {"observations": "none"})
                 self.dropout.add(vid)
                 return True, line("DROPOUT", "DROPOUT_STARTED", {"observations": "none"})
             if action == "DROPOUT_END":
+                if vid not in self.dropout:
+                    return True, line("DROPOUT", "NOOP", {"observations": "resume"})
                 self.dropout.discard(vid)
                 return True, line("DROPOUT", "DROPOUT_ENDED", {"observations": "resume"})
             if action == "DEGRADE_START":
@@ -336,7 +340,8 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
     for ok, ground in scenario_world.advance(next_frame, next_seconds):
         applied.append((json.loads(ground)["vehicleId"], None, None, ok, ground))
     for step in steps:
-        ok, ground = scenario_world.apply(step.vehicle_id, step.action, "TIMELINE",
+        ok, ground = scenario_world.apply(step.vehicle_id, step.action,
+                                          getattr(step, "trigger", "TIMELINE"),
                                           (None, None), next_frame, next_seconds)
         applied.append((step.vehicle_id, None, None, ok, ground))
     for vid, control in controls.items():
@@ -547,9 +552,17 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                 # frame, which is the frame recorded in ground truth.
                 next_frame = world.get_snapshot().frame + 1
                 next_seconds = simulation_origin + next_simulation
+                # Demo faults from the dashboard join the timeline as due now, after
+                # any step already waiting (first in, first out).
+                queue_due(timeline, [Step(0.0, vid, action, "DASHBOARD")
+                                     for vid, control in controls.items()
+                                     for action in control.take_faults()], next_simulation)
                 # At most one change per vehicle per tick: the rest wait a tick.
                 now, later = one_per_vehicle(due(timeline, next_simulation))
                 timeline[:0] = later
+                for vid, control in controls.items():  # dashboard "View vehicle"
+                    if control.take_view():
+                        scenario_world.last_target = vid
                 for vid in VEHICLE_IDS:  # an obstructed car slows/stops from its own reading
                     for ground in scenario_world.control(vid, measured[vid], next_frame,
                                                          next_seconds):
