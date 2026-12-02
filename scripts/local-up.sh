@@ -242,7 +242,7 @@ if [ "$WANT_CARLA" = 1 ]; then
         # Record the runner only if this launch is still running and the container exists:
         # Docker refuses a second container with this name, so it is the one we started.
         read -r fleet_pid _ < "$RUN_DIR/carla-fleet.pid" || true
-        if kill -0 "${fleet_pid:-0}" 2>/dev/null && docker container inspect "$RUNNER_NAME" >/dev/null 2>&1; then
+        if [ -n "${fleet_pid:-}" ] && kill -0 "$fleet_pid" 2>/dev/null && docker container inspect "$RUNNER_NAME" >/dev/null 2>&1; then
             echo "$RUNNER_NAME" > "$RUN_DIR/runner-container"   # local-down.sh stops only this one
         else
             fail "the CARLA fleet run did not start (see .local-run/carla-fleet.log)"
