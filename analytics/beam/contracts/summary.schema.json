@@ -1,0 +1,502 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "runId",
+    "scope",
+    "implementationSha",
+    "windowStart",
+    "windowEnd",
+    "captureSha256",
+    "evidence",
+    "captureDurationSeconds",
+    "observedHealthByVehicle",
+    "confirmedHealthByVehicle",
+    "observedVehicleCoverage",
+    "confirmedVehicleCoverage",
+    "observedUniqueHealth",
+    "confirmedUniqueHealth",
+    "observedUniqueHealthPerSecond",
+    "acceptedUniqueHealthPerSecond",
+    "observedUniqueStatus",
+    "duplicateHealthDeliveries",
+    "duplicateStatusDeliveries",
+    "conflictingDeliveries",
+    "analyticsParserRejectedLines",
+    "analyticsValidationRejectedLines",
+    "ingressRejectedDeliveries",
+    "episodes",
+    "limitations"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "scope": {
+      "enum": [
+        "SYNTHETIC_CHECK",
+        "RECORDED_MQTT"
+      ]
+    },
+    "implementationSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "windowStart": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "windowEnd": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "captureSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "health",
+        "status",
+        "healthReceipts",
+        "statusReadback",
+        "ingressDispositions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "health": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        },
+        "healthReceipts": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        },
+        "statusReadback": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        },
+        "ingressDispositions": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        }
+      }
+    },
+    "captureDurationSeconds": {
+      "type": "number",
+      "minimum": 0
+    },
+    "observedHealthByVehicle": {
+      "type": "object",
+      "required": [
+        "vehicle-001",
+        "vehicle-002",
+        "vehicle-003"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "vehicle-001": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle-002": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle-003": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "confirmedHealthByVehicle": {
+      "type": "object",
+      "required": [
+        "vehicle-001",
+        "vehicle-002",
+        "vehicle-003"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "vehicle-001": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle-002": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "vehicle-003": {
+          "anyOf": [
+            {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 9007199254740991
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      }
+    },
+    "observedVehicleCoverage": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "seen",
+            "expected"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "seen": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "expected": {
+              "const": 3
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "confirmedVehicleCoverage": {
+      "anyOf": [
+        {
+          "type": "object",
+          "required": [
+            "seen",
+            "expected"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "seen": {
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 3
+            },
+            "expected": {
+              "const": 3
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "observedUniqueHealth": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "confirmedUniqueHealth": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "observedUniqueHealthPerSecond": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "acceptedUniqueHealthPerSecond": {
+      "anyOf": [
+        {
+          "type": "number",
+          "minimum": 0
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "observedUniqueStatus": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "duplicateHealthDeliveries": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "duplicateStatusDeliveries": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "conflictingDeliveries": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "analyticsParserRejectedLines": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "analyticsValidationRejectedLines": {
+      "type": "integer",
+      "minimum": 0,
+      "maximum": 9007199254740991
+    },
+    "ingressRejectedDeliveries": {
+      "anyOf": [
+        {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "episodes": {
+      "anyOf": [
+        {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "vehicleId",
+              "sessionId",
+              "sessionGeneration",
+              "faultCode",
+              "onsetSourceTimestamp",
+              "completedSourceTimestamp",
+              "observedDurationSeconds",
+              "confirmedDurationSeconds",
+              "clearToRecoverySeconds",
+              "state"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "vehicleId": {
+                "enum": [
+                  "vehicle-001",
+                  "vehicle-002",
+                  "vehicle-003"
+                ]
+              },
+              "sessionId": {
+                "type": "string",
+                "pattern": "^\\S(?:.*\\S)?$"
+              },
+              "sessionGeneration": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              },
+              "faultCode": {
+                "type": "string",
+                "pattern": "^\\S(?:.*\\S)?$"
+              },
+              "onsetSourceTimestamp": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "completedSourceTimestamp": {
+                "anyOf": [
+                  {
+                    "type": "string",
+                    "format": "date-time",
+                    "pattern": "Z$"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "observedDurationSeconds": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "confirmedDurationSeconds": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "clearToRecoverySeconds": {
+                "anyOf": [
+                  {
+                    "type": "number",
+                    "minimum": 0
+                  },
+                  {
+                    "type": "null"
+                  }
+                ]
+              },
+              "state": {
+                "enum": [
+                  "COMPLETED",
+                  "LEFT_CENSORED",
+                  "RIGHT_CENSORED",
+                  "BOTH_CENSORED",
+                  "GAP"
+                ]
+              }
+            }
+          }
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "limitations": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^\\S(?:.*\\S)?$"
+      }
+    }
+  }
+}

@@ -1,0 +1,458 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "oneOf": [
+    {
+      "type": "object",
+      "required": [
+        "boundary",
+        "topic",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "boundary": {
+          "const": "health"
+        },
+        "topic": {
+          "pattern": "^sdv/vehicle-00[1-3]/v2/health$",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/health"
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+]00:00)$"
+        },
+        "observerElapsedSeconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "boundary",
+        "topic",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "boundary": {
+          "const": "status"
+        },
+        "topic": {
+          "pattern": "^sdv/vehicle-00[1-3]/v2/status$",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/status"
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+]00:00)$"
+        },
+        "observerElapsedSeconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    },
+    {
+      "type": "object",
+      "required": [
+        "boundary",
+        "topic",
+        "payload"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "boundary": {
+          "const": "healthReceipt"
+        },
+        "topic": {
+          "pattern": "^sdv/vehicle-00[1-3]/v2/health/receipt$",
+          "type": "string"
+        },
+        "payload": {
+          "$ref": "#/$defs/healthReceipt"
+        },
+        "observedAt": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+]00:00)$"
+        },
+        "observerElapsedSeconds": {
+          "type": "number",
+          "minimum": 0
+        }
+      }
+    }
+  ],
+  "$defs": {
+    "health": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "vehicleId",
+        "sessionId",
+        "sessionGeneration",
+        "eventId",
+        "sequence",
+        "frame",
+        "sourceTimestamp",
+        "health",
+        "faults",
+        "sourceSilent",
+        "simulationSeconds",
+        "processingTimestamp",
+        "provenance",
+        "lidar",
+        "recoveryState",
+        "recoveryStartedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "2.0.0"
+        },
+        "vehicleId": {
+          "enum": [
+            "vehicle-001",
+            "vehicle-002",
+            "vehicle-003"
+          ]
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "sessionGeneration": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "eventId": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+]00:00)$"
+        },
+        "health": {
+          "enum": [
+            "HEALTHY",
+            "WARNING",
+            "CRITICAL"
+          ]
+        },
+        "faults": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^\\S(?:.*\\S)?$"
+          }
+        },
+        "sourceSilent": {
+          "type": "boolean"
+        },
+        "simulationSeconds": {
+          "type": "number",
+          "minimum": 0
+        },
+        "processingTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+]00:00)$"
+        },
+        "provenance": {
+          "enum": [
+            "CARLA",
+            "SYNTHETIC"
+          ]
+        },
+        "lidar": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": [
+                "sensorAvailable",
+                "distanceMeters"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sensorAvailable": {
+                  "const": true
+                },
+                "distanceMeters": {
+                  "type": "number",
+                  "minimum": 0
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": [
+                "sensorAvailable",
+                "distanceMeters"
+              ],
+              "additionalProperties": false,
+              "properties": {
+                "sensorAvailable": {
+                  "const": false
+                },
+                "distanceMeters": {
+                  "type": "null"
+                }
+              }
+            }
+          ]
+        },
+        "recoveryState": {
+          "enum": [
+            "NONE",
+            "IN_PROGRESS"
+          ]
+        },
+        "recoveryStartedAt": {
+          "anyOf": [
+            {
+              "type": "string",
+              "format": "date-time",
+              "pattern": "(?:Z|[+]00:00)$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "actionId": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "traceId": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "velocityMetersPerSecond": {
+          "type": "object",
+          "required": [
+            "x",
+            "y",
+            "z"
+          ],
+          "additionalProperties": false,
+          "properties": {
+            "x": {
+              "type": "number"
+            },
+            "y": {
+              "type": "number"
+            },
+            "z": {
+              "type": "number"
+            }
+          }
+        }
+      },
+      "dependentRequired": {
+        "actionId": [
+          "traceId"
+        ],
+        "traceId": [
+          "actionId"
+        ]
+      },
+      "allOf": [
+        {
+          "if": {
+            "properties": {
+              "recoveryState": {
+                "const": "NONE"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "recoveryStartedAt": {
+                "type": "null"
+              }
+            }
+          },
+          "else": {
+            "properties": {
+              "recoveryStartedAt": {
+                "type": "string",
+                "format": "date-time",
+                "pattern": "(?:Z|[+]00:00)$"
+              }
+            }
+          }
+        }
+      ]
+    },
+    "status": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "vehicleId",
+        "sessionId",
+        "sessionGeneration",
+        "health",
+        "faults",
+        "sourceSilent",
+        "statusEventId",
+        "statusRevision",
+        "evaluationTimestamp",
+        "observationRef",
+        "recoveryState",
+        "recoveryStartedAt"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "2.0.0"
+        },
+        "vehicleId": {
+          "enum": [
+            "vehicle-001",
+            "vehicle-002",
+            "vehicle-003"
+          ]
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "sessionGeneration": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "health": {
+          "enum": [
+            "HEALTHY",
+            "WARNING",
+            "CRITICAL"
+          ]
+        },
+        "faults": {
+          "type": "array",
+          "uniqueItems": true,
+          "items": {
+            "type": "string",
+            "pattern": "^\\S(?:.*\\S)?$"
+          }
+        },
+        "sourceSilent": {
+          "type": "boolean"
+        },
+        "statusEventId": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "statusRevision": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "evaluationTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+]00:00)$"
+        },
+        "observationRef": {
+          "$ref": "#/$defs/observationReference"
+        },
+        "recoveryState": {
+          "const": "NONE"
+        },
+        "recoveryStartedAt": {
+          "type": "null"
+        }
+      }
+    },
+    "healthReceipt": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "vehicleId",
+        "sessionId",
+        "sessionGeneration",
+        "observationRef"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "2.0.0"
+        },
+        "vehicleId": {
+          "enum": [
+            "vehicle-001",
+            "vehicle-002",
+            "vehicle-003"
+          ]
+        },
+        "sessionId": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "sessionGeneration": {
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 9007199254740991
+        },
+        "observationRef": {
+          "$ref": "#/$defs/observationReference"
+        }
+      }
+    },
+    "observationReference": {
+      "type": "object",
+      "required": [
+        "eventId",
+        "sequence",
+        "frame",
+        "sourceTimestamp"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "eventId": {
+          "type": "string",
+          "pattern": "^\\S(?:.*\\S)?$"
+        },
+        "sequence": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "frame": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991
+        },
+        "sourceTimestamp": {
+          "type": "string",
+          "format": "date-time",
+          "pattern": "(?:Z|[+]00:00)$"
+        }
+      }
+    }
+  }
+}
