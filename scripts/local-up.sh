@@ -162,14 +162,20 @@ fi
 if [ "$WANT_V1" = 1 ]; then
     [ -x "$PYTHON" ] || fail "missing $PYTHON (docs/local-setup.md section 3)"
     [ -f "$V1_RUNTIME/ditto-local.yaml" ] || fail "missing $V1_RUNTIME/ditto-local.yaml (docs/local-setup.md section 5)"
-    /usr/libexec/java_home -v 21 >/dev/null 2>&1 || fail "Java 21 not found"
-    export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+    if [ -n "${V1_JAVA_HOME:-}" ]; then  # optional override, like V1_PYTHON / V1_RUNTIME
+        [ -x "$V1_JAVA_HOME/bin/java" ] || fail "no java in V1_JAVA_HOME=$V1_JAVA_HOME"
+        export JAVA_HOME="$V1_JAVA_HOME"
+    else
+        /usr/libexec/java_home -v 21 >/dev/null 2>&1 || fail "Java 21 not found"
+        export JAVA_HOME="$(/usr/libexec/java_home -v 21)"
+    fi
 
     if running ditto_stack; then
         say "[running] Ditto (left as it is)"
     else
-        ditto_stack up -d >/dev/null 2>&1
+        # Recorded before `up`: if it fails halfway, local-down.sh still stops what started.
         touch "$RUN_DIR/started-ditto"
+        ditto_stack up -d >/dev/null 2>&1
     fi
     wait_until 180 "Ditto (authenticated read)" ditto_ok
 
@@ -178,8 +184,8 @@ if [ "$WANT_V1" = 1 ]; then
     if running edge; then
         say "[running] V1 edge (left as it is; apps not restarted)"
     else
+        touch "$RUN_DIR/started-edge"  # before `up`, as for Ditto
         edge up -d --no-build mqtt kuksa-001 kuksa-002 provider-001 provider-002 >/dev/null 2>&1
-        touch "$RUN_DIR/started-edge"
         EDGE_STARTED=1
     fi
     wait_until 60 "simulator vehicle-001" curl -sf --max-time 3 http://127.0.0.1:8091/health

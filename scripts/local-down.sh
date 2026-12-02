@@ -66,6 +66,14 @@ if [ "$KEEP_CARLA" = 0 ] && [ -f "$RUN_DIR/started-carla" ]; then
     fi
     rm -f "$RUN_DIR/started-carla"
 fi
-leftover=$(ls "$ROOT/carla-bridge/owners/" 2>/dev/null)
-[ -n "$leftover" ] && echo "NOTE: carla-bridge/owners/ still has: $leftover (delete it if no runner is active)"
+# World owner files live in the host-level directory run-fleet.sh uses (same rule).
+if [ -n "${CARLA_OWNER_DIR:-}" ]; then
+    OWNERS="$CARLA_OWNER_DIR"
+elif [ "$(uname -s)" = "Darwin" ]; then
+    OWNERS="$HOME/Library/Application Support/qa-sdv-carla/owners"
+else
+    OWNERS="${XDG_STATE_HOME:-$HOME/.local/state}/qa-sdv-carla/owners"
+fi
+leftover=$(ls "$OWNERS" 2>/dev/null)
+[ -n "$leftover" ] && echo "NOTE: $OWNERS still has: $leftover (delete it if no CARLA runner is active)"
 exit 0

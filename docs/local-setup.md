@@ -681,6 +681,8 @@ section 10 restart and stop, plus CARLA:
    as they are, and the apps are not restarted then.
    `CARLA_SPECTATOR` (`vehicle-00N` or `auto`) is passed only when set and needs the
    runner from #80/#81; unset, the CARLA window camera is not moved.
+   Optional environment overrides: `V1_RUNTIME`, `V1_PYTHON` and `V1_JAVA_HOME` (a
+   Java 21 home; default from `/usr/libexec/java_home -v 21`).
 
 The scripts do not provision, build images or create Ditto deployments; they stop with
 the missing step's section instead.

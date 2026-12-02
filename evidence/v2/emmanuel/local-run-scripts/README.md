@@ -57,3 +57,22 @@ existing workloads; the spectator setting depended on #81.
 
 - `local-up.sh` was not run live after these changes (no test drives it end to end);
   its new bookkeeping is covered only by reading and by the down-script tests.
+
+## Pre-merge review fixes (2026-12-02)
+
+- **Leftover-owner note checks the right directory.** `local-down.sh` warned about
+  files in `carla-bridge/owners/`, but with #76 world owner files live in the
+  host-level directory. It now resolves the directory with the same rule as
+  `run-fleet.sh` (`CARLA_OWNER_DIR`, else `~/Library/Application Support/qa-sdv-carla/owners`
+  on macOS, else XDG state). Correct once #76 is merged (this PR merges after it).
+  Test: `test_the_leftover_note_checks_the_host_level_owner_directory`.
+- **A failed start is still recorded.** `started-ditto` / `started-edge` were written
+  after `docker compose up`; if `up` failed halfway, `set -e` exited first and the
+  containers that did start were never stopped by `local-down.sh`. The marker is now
+  written just before `up`. Test (stub docker whose `up` fails):
+  `tests/test_local_up_markers.py`. `V1_JAVA_HOME` (optional Java 21 home, like
+  `V1_PYTHON`/`V1_RUNTIME`) is added and lets the test run without `java_home`.
+- Both tests failed before the change.
+- Tested revision: the commit that adds this section (parent `ab158e8`), fresh
+  worktree, project venv: `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
+  → 1086 passed, 2 skipped, 9 deselected, 481 subtests passed. Not run live.

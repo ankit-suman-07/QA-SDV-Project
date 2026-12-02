@@ -94,3 +94,23 @@ def test_keep_carla_leaves_a_carla_we_started_running(tree):
     run_dir, run, _ = tree
     (run_dir / "started-carla").touch()
     assert not any(c.startswith("pkill") for c in run("--keep-carla"))
+
+
+def test_the_leftover_note_checks_the_host_level_owner_directory(tmp_path):
+    root = tmp_path / "checkout"
+    (root / "scripts").mkdir(parents=True)
+    shutil.copy(SCRIPT, root / "scripts" / "local-down.sh")
+    (root / ".local-run").mkdir()
+    owners = tmp_path / "host owners"                         # CARLA_OWNER_DIR, as run-fleet.sh uses it
+    owners.mkdir()
+    (owners / "world-42.owner").write_text("{}")
+    bin_dir = tmp_path / "bin"
+    bin_dir.mkdir()
+    stub(bin_dir, "docker", "exit 0\n")
+    stub(bin_dir, "pgrep", "exit 1\n")
+    result = subprocess.run(["bash", str(root / "scripts" / "local-down.sh")], capture_output=True,
+                            text=True, timeout=60,
+                            env={"PATH": f"{bin_dir}:{os.environ['PATH']}", "HOME": str(tmp_path / "home"),
+                                 "CARLA_OWNER_DIR": str(owners), "V1_RUNTIME": str(tmp_path / "rt")})
+    assert result.returncode == 0, result.stderr
+    assert "world-42.owner" in result.stdout and str(owners) in result.stdout
