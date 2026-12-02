@@ -151,6 +151,7 @@ class ScenarioWorld:
         self._unsettled = []  # (vid, state, key, previous) changed this tick; kept if verified
         self._unconfirmed = {}  # vid -> {"DEGRADATION"|"DROPOUT": event not yet verified}
         self.orphans = []  # actors a rollback could not destroy; teardown still removes them
+        self.pending_resume = set()  # sensor recovered, car not yet handed back (retry finishes)
         self.driving = driving  # DRIVE=1: cars cruise on autopilot; otherwise parked
         self.last_target = None  # last vehicle an inject/clear named (SPECTATOR=auto)
 
@@ -313,6 +314,13 @@ class ScenarioWorld:
                 actor.set_transform(home)
             actor.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0))
 
+    def _restore_driving(self, actor):
+        """Best effort during a rollback: hand the car back, recording any error."""
+        try:
+            self._hand_back(actor)
+        except Exception as error:
+            self._rollback_errors.append(repr(error))
+
     def _restore_after_failure(self, actor):
         try:
             if not self.driving:
@@ -447,7 +455,8 @@ class ScenarioWorld:
                 if vid in self.degraded:
                     return True, self._again_or_noop(vid, "DEGRADATION", "DEGRADE_STARTED", line,
                                                      {"sensorAvailable": False,
-                                                      "distanceMeters": None})
+                                                      "distanceMeters": None,
+                                                      "vehicleStopped": True})
                 blueprint = self.blueprints.find("sensor.lidar.ray_cast")
                 for key, value in {**LIDAR_ATTRIBUTES, "range": DEGRADED_RANGE_METERS}.items():
                     blueprint.set_attribute(key, value)
@@ -457,24 +466,39 @@ class ScenarioWorld:
                 try:
                     frames = queue.Queue()
                     temporary.listen(frames.put)
+                    # A car whose front sensor has failed stops until the sensor recovers.
+                    actor.set_autopilot(False)
+                    actor.apply_control(carla.VehicleControl(throttle=0.0, brake=1.0))
                 except BaseException:
                     self._discard(temporary)  # a partial degrade leaves no sensor behind
+                    if vid not in self.obstacles:
+                        self._restore_driving(actor)
                     raise
                 self.degraded[vid] = (temporary, frames)
                 self._unconfirmed.setdefault(vid, {})["DEGRADATION"] = "DEGRADE_STARTED"
                 return True, line("DEGRADATION", "DEGRADE_STARTED",
-                                  {"sensorAvailable": False, "distanceMeters": None})
+                                  {"sensorAvailable": False, "distanceMeters": None,
+                                   "vehicleStopped": True})
             if action == "DEGRADE_END":
+                resumed = {"sensorAvailable": True, "vehicleResumed": vid not in self.obstacles}
                 entry = self.degraded.get(vid)
                 if entry is None:
+                    if vid in self.pending_resume:  # sensor gone, car not yet handed back
+                        self._hand_back(actor)
+                        self.pending_resume.discard(vid)
+                        return True, line("DEGRADATION", "DEGRADE_ENDED", resumed)
                     return True, self._again_or_noop(vid, "DEGRADATION", "DEGRADE_ENDED", line,
-                                                     {"sensorAvailable": True})
-                ground = line("DEGRADATION", "DEGRADE_ENDED", {"sensorAvailable": True})
+                                                     resumed)
+                ground = line("DEGRADATION", "DEGRADE_ENDED", resumed)
                 entry[0].stop()
                 if entry[0].destroy() is False:
                     raise RuntimeError(f"destroy returned False for sensor {entry[0].id}")
                 del self.degraded[vid]  # only once the sensor is gone, so a retry can finish
                 self._unconfirmed.setdefault(vid, {})["DEGRADATION"] = "DEGRADE_ENDED"
+                if vid not in self.obstacles:  # an obstructed car stays with the runner
+                    self.pending_resume.add(vid)
+                    self._hand_back(actor)  # cruising (DRIVE=1) or parked again
+                    self.pending_resume.discard(vid)
                 return True, ground
         except RuntimeError as error:
             failed = {"error": str(error)}

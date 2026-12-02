@@ -77,6 +77,12 @@ class Prop:
         self.destroyed = True
         return True
 
+    def listen(self, callback):  # the degraded LiDAR is spawned by the same world
+        pass
+
+    def stop(self):
+        pass
+
 
 class Waypoint:
     bend_at = None  # metres from the car where the lane turns 90 degrees
@@ -498,3 +504,43 @@ def test_teardown_destroys_everything_even_when_a_sensor_cannot_stop(monkeypatch
 
     errors = fleet_runner.destroy_actors(Client(), [Stuck(), Ok()], [Stuck(), Ok(), types.SimpleNamespace(id=9)])
     assert batches == [[7, 8, 9]] and any("stop failed" in e for e in errors)
+
+
+
+# --- a sensor fault stops the car; recovery lets it continue in its own mode ---
+
+def test_a_sensor_fault_stops_the_car_and_recovery_lets_it_drive_on(sw):
+    car = sw.car["vehicle-002"]
+    ok, raw = sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
+    assert ok and event(raw)["expected"]["vehicleStopped"] is True
+    assert not car.autopilot and car.controls[-1].brake == 1.0
+    ok, raw = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.1)
+    assert ok and car.autopilot and sw.tm.speeds[2] == CRUISE_KMH
+
+
+def test_a_parked_car_stays_parked_after_a_sensor_fault(sw):
+    sw.driving = False
+    car = sw.car["vehicle-002"]
+    car.autopilot = False
+    sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
+    sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.1)
+    assert not car.autopilot and car.controls[-1].brake == 1.0
+
+
+def test_sensor_recovery_leaves_an_obstructed_car_with_the_runner(sw):
+    car = _obstructed(sw)
+    sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 2, 10.1)
+    sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 3, 10.2)
+    assert not car.autopilot          # the obstruction still holds; control() drives it
+
+
+def test_a_failed_hand_back_after_sensor_recovery_is_finished_by_the_retry(sw):
+    car = sw.car["vehicle-002"]
+    sw.apply("vehicle-002", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.0)
+    working, sw.traffic = sw.traffic, lambda: BrokenSpeed()
+    ok, _ = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.1)
+    assert not ok and "vehicle-002" not in sw.degraded          # the sensor is gone
+    sw.traffic = working
+    ok, raw = sw.apply("vehicle-002", "DEGRADE_END", "TIMELINE", (None, None), 3, 10.2)
+    assert ok and event(raw)["event"] == "DEGRADE_ENDED" and car.autopilot
+    assert sw.tm.speeds[2] == CRUISE_KMH          # the hand-back was completed by the retry

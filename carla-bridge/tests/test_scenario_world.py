@@ -14,6 +14,9 @@ fake_carla = sys.modules.setdefault("carla", types.ModuleType("carla"))
 if not hasattr(fake_carla, "Transform"):
     fake_carla.Transform = lambda location, rotation=None: ("T", location)
     fake_carla.Location = lambda x=0.0, y=0.0, z=0.0: (x, y, z)
+if not hasattr(fake_carla, "VehicleControl"):
+    fake_carla.VehicleControl = lambda throttle=0.0, brake=0.0, steer=0.0: types.SimpleNamespace(
+        throttle=throttle, brake=brake, steer=steer)
 
 from fleet_runner import ScenarioWorld  # noqa: E402
 from run_manifest import build_manifest  # noqa: E402
@@ -40,6 +43,12 @@ class Actor:
         self.destroyed = True
         return True
 
+    def set_autopilot(self, on, port=None):
+        self.autopilot = on
+
+    def apply_control(self, control):
+        self.control = control
+
     def listen(self, callback):
         pass
 
@@ -65,7 +74,7 @@ class Blueprints:
 def scenario_world():
     vehicles = [(f"vehicle-00{n}", Actor(n), Actor(n + 3, type_id="sensor"), None) for n in (1, 2, 3)]
     mounts = {vid: {"x": 2.4} for vid, *_ in vehicles}
-    return ScenarioWorld(World(), Blueprints(), MANIFEST, vehicles, mounts)
+    return ScenarioWorld(World(), Blueprints(), MANIFEST, vehicles, mounts, driving=False)
 
 
 # Obstruction inject/clear: see test_obstruction_road.py.
