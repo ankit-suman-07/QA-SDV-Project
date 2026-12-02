@@ -1,3 +1,4 @@
+import { beamEvidenceChannels } from './beam-summary.js';
 import { CONFIG } from './config.js';
 import { coverage, coverageBoundaries, createPerformanceApi } from './performance-api.js';
 import { formatLatencyCard, formatLatencyTable, formatSuccessRate, formatThroughputCard, formatThroughputTable } from './units.js';
@@ -16,11 +17,12 @@ const bytes = value => fmt(value, value => value >= 1024 ** 3
 const sampleCount = distribution => Number.isSafeInteger(distribution?.n) && distribution.n > 0 ? distribution.n : null;
 const median = distribution => sampleCount(distribution) && Number.isFinite(distribution.median) ? distribution.median : null;
 const summaryUrl = CONFIG.V2_MEASUREMENT_SUMMARY_URL;
-const api = createPerformanceApi(summaryUrl);
+const beamUrl = CONFIG.V2_BEAM_SUMMARY_URL;
+const api = createPerformanceApi(summaryUrl, beamUrl);
 const stageSelect = el('stage-select');
 const runSelect = el('run-select');
 const coverageSelect = el('coverage-select');
-if (typeof CONFIG.V2_API_BASE_URL === 'string' || summaryUrl) stageSelect.value = 'v2';
+if (typeof CONFIG.V2_API_BASE_URL === 'string' || summaryUrl || beamUrl) stageSelect.value = 'v2';
 coverageSelect.replaceChildren(...coverageBoundaries.map(([key, label]) => new Option(label, key)));
 coverageSelect.value = 'health';
 
@@ -40,20 +42,30 @@ const cardFields = [
   ['summary-coverage', 'Update coverage', 'lavender'],
   ['summary-timeouts', 'Trial timeouts', 'rose'],
 ];
-for (const [id, title, tone] of cardFields) {
-  const card = document.createElement('div');
-  const label = document.createElement('dt');
-  const value = document.createElement('dd');
-  card.className = `fleet-tone--${tone}`;
-  label.textContent = title;
-  value.id = id;
-  value.textContent = unknown;
-  card.append(label, value);
-  el('performance-metrics').append(card);
+function cards(container, fields) {
+  for (const [id, title, tone] of fields) {
+    const card = document.createElement('div');
+    const label = document.createElement('dt');
+    const value = document.createElement('dd');
+    card.className = `fleet-tone--${tone}`;
+    label.textContent = title;
+    value.id = id;
+    value.textContent = unknown;
+    card.append(label, value);
+    el(container).append(card);
+  }
 }
+cards('performance-metrics', cardFields);
+cards('beam-metrics', [
+  ['beam-observed-rate', 'Observed MQTT throughput', 'blue'],
+  ['beam-confirmed-rate', 'Ditto-confirmed throughput', 'sage'],
+  ['beam-observed-coverage', 'Observed vehicle coverage', 'blue'],
+  ['beam-confirmed-coverage', 'Confirmed vehicle coverage', 'sage'],
+]);
 
 function table(id, rows, labels) {
-  el(id).replaceChildren(...rows.map(([heading, ...values]) => {
+  const fragment = document.createDocumentFragment();
+  for (const [heading, ...values] of rows) {
     const row = document.createElement('tr');
     row.setAttribute('role', 'row');
     const header = document.createElement('th');
@@ -67,12 +79,14 @@ function table(id, rows, labels) {
       cell.dataset.label = labels[index];
       cell.textContent = value ?? unknown;
     }
-    return row;
-  }));
+    fragment.append(row);
+  }
+  el(id).replaceChildren(fragment);
 }
 
-function bars(id, values, format) {
-  const max = Math.max(1, ...values.map(([, value]) => Number.isFinite(value) ? value : 0));
+const barMax = values => Math.max(1, ...values.map(([, value]) => Number.isFinite(value) ? value : 0));
+
+function bars(id, values, format, max = barMax(values)) {
   el(id).replaceChildren(...values.map(([label, value]) => {
     const row = document.createElement('div');
     const caption = document.createElement('span');
@@ -90,6 +104,101 @@ function bars(id, values, format) {
     row.append(caption, track, result);
     return row;
   }));
+}
+
+const beamDeliveryFields = [
+  ['observedUniqueHealth', 'Observed unique MQTT health'],
+  ['confirmedUniqueHealth', 'Persistence-confirmed unique health'],
+  ['observedUniqueStatus', 'Observed unique MQTT status'],
+  ['duplicateHealthDeliveries', 'Duplicate health deliveries'],
+  ['duplicateStatusDeliveries', 'Duplicate status deliveries'],
+  ['analyticsParserRejectedLines', 'Beam parser rejects'],
+  ['analyticsValidationRejectedLines', 'Beam validation rejects (includes conflicts)'],
+  ['conflictingDeliveries', 'Conflicting deliveries'],
+  ['ingressRejectedDeliveries', 'Ingress rejects'],
+];
+const beamCount = value => fmt(value, number => number.toLocaleString());
+const beamRate = value => fmt(value, number => `${number.toLocaleString(undefined, {
+  maximumSignificantDigits: 6,
+})} events/s`);
+const beamSeconds = value => fmt(value, number => `${number} s`);
+const beamCoverage = value => value ? `${value.seen} / ${value.expected}` : unknown;
+const beamLimitations = {
+  SYNTHETIC_ONLY: 'Synthetic inputs only.',
+  HEALTH_PERSISTENCE_UNAVAILABLE: 'Health persistence evidence unavailable.',
+  STATUS_UNAVAILABLE: 'Status MQTT evidence unavailable.',
+  STATUS_PERSISTENCE_UNAVAILABLE: 'Status persistence evidence unavailable.',
+  INGRESS_DISPOSITIONS_UNAVAILABLE: 'Ingress dispositions unavailable.',
+  FAULT_EPISODES_UNAVAILABLE: 'Fault episode history unavailable.',
+};
+let beamRequested = false;
+
+async function renderBeam() {
+  const visible = stageSelect.value === 'v2';
+  el('beam-panel').hidden = !visible;
+  if (!visible || beamRequested) return;
+  beamRequested = true;
+  text('beam-status', 'Loading Beam summary…');
+  let beam;
+  try {
+    beam = await api.getBeamSummary();
+  } catch {
+    text('beam-status', 'Beam summary unavailable, malformed or unsupported.');
+    return;
+  }
+  if (!beam) {
+    text('beam-status', 'Pending configuration of a Beam summary URL.');
+    return;
+  }
+
+  text('beam-status', beam.scope === 'SYNTHETIC_CHECK' ? 'Synthetic capture' : 'Recorded MQTT capture');
+  text('beam-observed-rate', beamRate(beam.observedUniqueHealthPerSecond));
+  text('beam-confirmed-rate', beamRate(beam.acceptedUniqueHealthPerSecond));
+  text('beam-observed-coverage', beamCoverage(beam.observedVehicleCoverage));
+  text('beam-confirmed-coverage', beamCoverage(beam.confirmedVehicleCoverage));
+  const observed = V2_VEHICLES.map(id => [id, beam.observedHealthByVehicle[id]]);
+  const confirmed = V2_VEHICLES.map(id => [id, beam.confirmedHealthByVehicle[id]]);
+  const max = barMax([...observed, ...confirmed]);
+  bars('beam-observed-chart', observed, beamCount, max);
+  bars('beam-confirmed-chart', confirmed, beamCount, max);
+  table('beam-deliveries', beamDeliveryFields.map(([key, label]) => [label, beamCount(beam[key])]), ['Count']);
+
+  const episodes = beam.episodes ?? [];
+  el('beam-episode-table').hidden = episodes.length === 0;
+  el('beam-episode-status').hidden = episodes.length > 0;
+  text('beam-episode-status', beam.episodes === null ? 'Unknown · episode history unavailable.'
+    : 'No fault episodes found in this capture.');
+  table('beam-episodes', episodes.map(row => [
+    `${row.vehicleId} · ${row.faultCode}`, `${row.sessionId} · generation ${row.sessionGeneration}`,
+    row.state.replaceAll('_', ' '),
+    `${row.onsetSourceTimestamp ?? unknown} → ${row.completedSourceTimestamp ?? unknown}`,
+    beamSeconds(row.observedDurationSeconds), beamSeconds(row.confirmedDurationSeconds),
+    beamSeconds(row.clearToRecoverySeconds),
+  ]), ['Session', 'State', 'Source endpoints', 'Observed', 'Confirmed', 'Clear to recovery']);
+
+  for (const [label, value] of [
+    ['Run', beam.runId], ['Schema', beam.schemaVersion], ['Capture start (UTC)', beam.windowStart],
+    ['Capture end (UTC, exclusive)', beam.windowEnd],
+    ['Capture duration', beamSeconds(beam.captureDurationSeconds)], ['Capture SHA-256', beam.captureSha256],
+    ['Capture implementation SHA', beam.implementationSha],
+    ...beamEvidenceChannels.map(([key, label]) => [
+      label, beam.evidence[key] === 'CAPTURED' ? 'Captured' : 'Not captured',
+    ]),
+  ]) {
+    const group = document.createElement('div');
+    const term = document.createElement('dt');
+    const definition = document.createElement('dd');
+    term.textContent = label;
+    definition.textContent = value ?? unknown;
+    group.append(term, definition);
+    el('beam-evidence').append(group);
+  }
+  for (const limitation of beam.limitations) {
+    const item = document.createElement('li');
+    item.textContent = Object.hasOwn(beamLimitations, limitation) ? beamLimitations[limitation] : limitation;
+    el('beam-limitations').append(item);
+  }
+  el('beam-results').hidden = false;
 }
 
 let legacy, history, summary;
@@ -250,11 +359,12 @@ function render() {
   ], ['CPU median', 'Memory', 'Samples']);
 }
 
-stageSelect.addEventListener('change', () => { selectRuns(); render(); });
+stageSelect.addEventListener('change', () => { selectRuns(); render(); void renderBeam(); });
 runSelect.addEventListener('change', render);
 coverageSelect.addEventListener('change', render);
 selectRuns();
 render();
+void renderBeam();
 const [legacyResult, historyResult, summaryResult] = await Promise.allSettled([
   api.getResults(), api.getHistorical(), api.getMeasurementSummary(),
 ]);
