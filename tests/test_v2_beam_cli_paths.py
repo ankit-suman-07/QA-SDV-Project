@@ -34,6 +34,10 @@ def cli_files(tmp_path):
 def run_cli(cwd, inputs, output, overrides=None):
     paths = {**inputs, **(overrides or {})}
     sidecar_hash = hashlib.sha256(inputs["sidecar"].read_bytes()).hexdigest()
+    repo_root = Path(__file__).resolve().parents[1]
+    env = os.environ.copy()
+    pythonpath = env.get("PYTHONPATH")
+    env["PYTHONPATH"] = os.pathsep.join((str(repo_root), pythonpath)) if pythonpath else str(repo_root)
     return subprocess.run(
         [
             sys.executable, "-B", "-m", "analytics.beam.pipeline",
@@ -42,7 +46,7 @@ def run_cli(cwd, inputs, output, overrides=None):
             "--output-dir", str(output),
             "--sidecar", "synthetic-provenance", str(paths["sidecar"]), sidecar_hash,
         ],
-        cwd=cwd, capture_output=True, text=True, timeout=90, check=False,
+        cwd=cwd, env=env, capture_output=True, text=True, timeout=90, check=False,
     )
 
 
