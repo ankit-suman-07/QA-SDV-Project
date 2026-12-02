@@ -11,6 +11,7 @@
 #   CARLA_OWNER_DIR=<dir>  host-level world-ownership directory (default: per user, outside
 #                          every checkout; see README)
 #   SPECTATOR=vehicle-00N  CARLA's window camera follows that vehicle
+#   SPECTATOR=auto         ...follows whichever vehicle last got an inject/clear
 #   RUNNER_STATE=<dir>   runner state directory (default carla-bridge/state); use a fresh
 #                        one for an approved generation-1 run
 #   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193
@@ -86,7 +87,7 @@ docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} \
     -e CARLA_HOST="${CARLA_HOST:-host.docker.internal}" \
     -e CARLA_PORT="${CARLA_PORT:-2000}" \
     -e DURATION_SECONDS="${DURATION_SECONDS:-30}" \
-    -e SPAWN_POINTS="${SPAWN_POINTS:-1,2,3}" \
+    -e SPAWN_POINTS="${SPAWN_POINTS:-1,88,105}" \
     -e DRIVE="${DRIVE:-0}" \
     -e SEED="${SEED:-7}" \
     -e SESSION_ID="${SESSION_ID:-}" \

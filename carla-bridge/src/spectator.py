@@ -12,14 +12,24 @@ from run_manifest import VEHICLE_IDS
 BEHIND_METERS = 8.0
 ABOVE_METERS = 4.0
 PITCH_DEGREES = -20.0
+AUTO = "auto"  # follow whichever vehicle last received an inject or clear
 
 
 def parse_spectator(value):
     if not value:
         return None
+    if value == AUTO:
+        return AUTO
     if value not in VEHICLE_IDS:
         raise ValueError(f"SPECTATOR must be one of {', '.join(VEHICLE_IDS)}, not {value!r}")
     return value
+
+
+def camera_target(spectator, last_target):
+    """Vehicle the window camera should follow this tick (None: leave the camera)."""
+    if spectator == AUTO:
+        return last_target or VEHICLE_IDS[0]
+    return spectator
 
 
 def chase_pose(x, y, z, yaw):
