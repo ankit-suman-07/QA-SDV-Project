@@ -180,7 +180,7 @@ on macOS, `${XDG_STATE_HOME:-~/.local/state}/qa-sdv-carla/owners` elsewhere,
   guards cleanup. `test_used_state_directory_is_refused_before_carla` now uses the
   current file name `session-state-vehicles.json` (it named the obsolete per-vehicle file).
   The 8-process `test_concurrent_claims_never_share_a_generation` passes with the claim file.
-- Tested revision: the commit that adds this section (parent `11401b3`), fresh worktree
+- Tested revision: `ce95ef7`, fresh worktree
   of this branch, macOS, project venv (Python 3.12):
   `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
   → 1107 passed, 2 skipped, 9 deselected, 481 subtests passed. The three ignored modules import protobuf code that CI
