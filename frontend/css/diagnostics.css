@@ -1,0 +1,76 @@
+.diagnostics-page #v2-counts { margin-bottom: 8px; }
+
+.diagnostics-page .diagnostic-target {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+  background: #fcf1e8;
+}
+
+.diagnostics-page .diagnostic-target label { font-weight: 700; }
+.diagnostics-page .diagnostic-target select { min-width: 10rem; font-weight: 650; }
+.diagnostics-page #v2-vehicle-status { flex-basis: 100%; margin: 0; }
+
+.diagnostics-page .diagnostic-workspace {
+  display: grid;
+  grid-template-columns: minmax(0, 0.85fr) repeat(2, minmax(0, 1.25fr));
+  grid-template-areas: "controls current recovery" "controls history history" "observation rpc dtc";
+  gap: 9px;
+}
+
+.diagnostics-page .diagnostic-controls { grid-area: controls; }
+.diagnostics-page .diagnostic-current { grid-area: current; }
+.diagnostics-page .diagnostic-recovery { grid-area: recovery; }
+.diagnostics-page .diagnostic-history { grid-area: history; padding: 12px; }
+.diagnostics-page .diagnostic-observation { grid-area: observation; }
+.diagnostics-page .diagnostic-rpc { grid-area: rpc; }
+.diagnostics-page .diagnostic-dtc { grid-area: dtc; }
+
+.diagnostics-page .diagnostic-buttons { display: grid; gap: 7px; }
+.diagnostics-page #v2-inject { background: #fbeadb; color: #763c10; }
+.diagnostics-page #v2-clear { background: #e3efe2; color: #244d31; }
+.diagnostics-page .diagnostic-buttons button:disabled { opacity: 0.55; }
+.diagnostics-page #v2-confirmation p { margin: 0; }
+.diagnostics-page #v2-action-status { margin: 0 0 8px; overflow-wrap: anywhere; }
+.diagnostics-page #v2-action-status[data-tone="sage"] { background: #e3efe2; color: #244d31; }
+.diagnostics-page #v2-action-status[data-tone="orange"] { background: #fbeadb; color: #763c10; }
+.diagnostics-page #v2-action-status[data-tone="rose"] { background: #f8e7eb; color: #802f43; }
+.diagnostics-page #v2-action-status[data-tone]:not([data-tone=""]) { padding: 7px 9px; border-radius: 6px; }
+.diagnostics-page .diagnostic-history .fleet-status-chip { white-space: nowrap; }
+.diagnostics-page .diagnostic-current .fleet-notice { margin-bottom: 8px; }
+.diagnostics-page .fleet-fields > div + div { border-top: 1px solid var(--fleet-line); }
+
+.diagnostics-page :is(.diagnostic-rpc, .diagnostic-dtc) header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 7px;
+}
+
+.diagnostics-page :is(.diagnostic-rpc, .diagnostic-dtc) h2 { margin: 0; }
+.diagnostics-page #v2-dtc-items { margin: 4px 0 0; padding-inline-start: 20px; overflow-wrap: anywhere; }
+.diagnostics-page #v2-dtc-items:empty { display: none; }
+.diagnostics-page .diagnostic-history :is(th, td) { vertical-align: top; }
+
+@media (max-width: 960px) {
+  .diagnostics-page #v2-counts.metric-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .diagnostics-page .diagnostic-workspace {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-areas: "controls current" "recovery observation" "history history" "rpc dtc";
+  }
+}
+
+@media (max-width: 680px) {
+  .diagnostics-page #v2-counts.metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .diagnostics-page .diagnostic-workspace {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "controls" "current" "recovery" "history" "observation" "rpc" "dtc";
+  }
+  .diagnostics-page .diagnostic-history td:last-child { grid-column: 1 / -1; }
+}
+
+@media (max-width: 370px) {
+  .diagnostics-page .diagnostic-history tr { grid-template-columns: minmax(0, 1fr); }
+}

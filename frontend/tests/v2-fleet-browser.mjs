@@ -101,6 +101,7 @@ try {
   await page.selectOption('#vehicle-select', 'vehicle-002');
   await page.selectOption('#vehicle-select', 'vehicle-003');
   await see('vehicle-availability', 'UNAVAILABLE');
+  assert.equal(await page.locator('#vehicle-details-link').getAttribute('href'), 'vehicle.html?vehicle=vehicle-003');
   const deadline = Date.now() + 5000;
   while (!releaseDelayedReply && Date.now() < deadline) await new Promise(resolve => setTimeout(resolve, 10));
   assert.ok(releaseDelayedReply, 'Delayed request reached the synthetic route');

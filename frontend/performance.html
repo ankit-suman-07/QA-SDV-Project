@@ -1,178 +1,138 @@
 <!doctype html>
 <html lang="en">
-  <head>
-    <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>Performance &amp; Testing &mdash; SDV Control</title>
-    <link rel="stylesheet" href="css/tokens.css" />
-    <link rel="stylesheet" href="css/layout.css" />
-    <link rel="stylesheet" href="css/components.css" />
-  </head>
-  <body>
-    <button
-      type="button"
-      class="menu-toggle"
-      id="menu-toggle"
-      aria-expanded="false"
-      aria-controls="sidebar"
-    >
-      <span aria-hidden="true">&#9776;</span>
-      <span class="sr-only">Toggle navigation</span>
-    </button>
-
-    <div class="app-shell">
-      <nav class="sidebar" id="sidebar" aria-label="Primary">
-        <div class="sidebar__brand">
-          <span aria-hidden="true">&#9032;</span> SDV Control
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Performance &amp; Testing | SDV Control</title>
+  <link rel="stylesheet" href="css/tokens.css" />
+  <link rel="stylesheet" href="css/layout.css" />
+  <link rel="stylesheet" href="css/components.css" />
+  <link rel="stylesheet" href="css/fleet.css" />
+  <link rel="stylesheet" href="css/performance.css" />
+</head>
+<body class="fleet-page performance-page">
+  <div class="app-shell">
+    <nav class="sidebar" aria-label="Primary">
+      <div class="sidebar__brand">SDV Control</div>
+      <ul class="sidebar__nav-list">
+        <li><a class="sidebar__nav-link" href="index.html">Fleet</a></li>
+        <li><a class="sidebar__nav-link" href="vehicle.html">Vehicles</a></li>
+        <li><a class="sidebar__nav-link" href="diagnostics.html">Diagnostics</a></li>
+        <li><a class="sidebar__nav-link" href="performance.html" aria-current="page">Performance</a></li>
+      </ul>
+    </nav>
+    <main class="content">
+      <header class="page-header">
+        <h1 class="page-header__title">Performance &amp; Testing</h1>
+        <a class="btn btn--outline" href="#stage-comparison">Compare stages</a>
+      </header>
+      <section class="fleet-panel performance-controls" aria-label="Measurement selection">
+        <div class="performance-filter">
+          <label for="stage-select">Stage</label>
+          <select id="stage-select" class="field-select">
+            <option value="mvp">MVP</option><option value="v1" selected>V1</option><option value="v2">V2</option>
+          </select>
         </div>
-        <ul class="sidebar__nav-list">
-          <li><a class="sidebar__nav-link" href="index.html">Fleet dashboard</a></li>
-          <li>
-            <a class="sidebar__nav-link" href="vehicle.html"
-              ><span class="sidebar__nav-icon" aria-hidden="true">&#9096;</span
-              >Legacy vehicle</a
-            >
-          </li>
-          <li>
-            <a class="sidebar__nav-link" href="diagnostics.html"
-              ><span class="sidebar__nav-icon" aria-hidden="true">&#9881;</span
-              >Diagnostics</a
-            >
-          </li>
-          <li>
-            <a
-              class="sidebar__nav-link"
-              href="performance.html"
-              aria-current="page"
-              ><span class="sidebar__nav-icon" aria-hidden="true">&#9651;</span
-              >Performance</a
-            >
-          </li>
-        </ul>
-      </nav>
-
-      <main class="content">
-        <header class="page-header">
-          <h1 class="page-header__title">Performance &amp; Testing</h1>
-          <span id="perf-source" class="page-header__updated"></span>
-        </header>
-
-        <div id="perf-empty-state" class="empty-state" hidden>
-          <div class="empty-state__title">No experiment results available</div>
-          <div class="empty-state__detail">
-            Expected experiments/results/experiment-summary.csv, loaded via
-            performanceApi as a static fixture.
+        <div class="performance-filter">
+          <label for="run-select">Experiment or trial</label>
+          <select id="run-select" class="field-select" disabled><option>Pending</option></select>
+        </div>
+        <span id="measurement-provenance" class="fleet-status-chip fleet-tone--lavender">Loading evidence</span>
+        <p id="measurement-status" class="fleet-help" role="status">Loading measurement sources…</p>
+      </section>
+      <section class="fleet-panel" aria-label="Selected measurement summary">
+        <dl id="performance-metrics" class="performance-metrics"></dl>
+      </section>
+      <div class="performance-workspace">
+        <section class="fleet-panel performance-comparison" id="stage-comparison" aria-labelledby="comparison-title">
+          <h2 id="comparison-title">MVP, V1 and V2 comparison</h2>
+          <p class="fleet-help">Historical command-to-MQTT medians use different workloads. The V2 collector measures from ground truth and source timestamps.</p>
+          <div id="stage-chart" class="performance-chart" aria-label="Historical command-to-MQTT median durations"></div>
+          <div class="fleet-roster">
+            <table role="table">
+              <caption class="sr-only">Evidence and measurement boundaries by stage</caption>
+              <thead role="rowgroup"><tr role="row">
+                <th scope="col" role="columnheader">Stage</th><th scope="col" role="columnheader">Measurement boundary</th>
+                <th scope="col" role="columnheader">Inject or detection</th><th scope="col" role="columnheader">Clear or recovery</th>
+              </tr></thead>
+              <tbody id="comparison-rows" role="rowgroup"></tbody>
+            </table>
           </div>
+        </section>
+        <section class="fleet-panel performance-coverage" aria-labelledby="coverage-title">
+          <h2 id="coverage-title">Update coverage by vehicle</h2>
+          <label for="coverage-select">Capture boundary</label>
+          <select id="coverage-select" class="field-select"></select>
+          <dl id="coverage-chart" class="performance-chart"></dl>
+          <p class="fleet-help">Matched unique updates / eligible source updates at the selected boundary.</p>
+        </section>
+        <section class="fleet-panel performance-details" aria-labelledby="run-details-title">
+          <h2 id="run-details-title">Run details</h2>
+          <p id="run-status" class="fleet-help"></p>
+          <div class="fleet-roster">
+            <table role="table">
+              <caption class="sr-only">Selected run or trial measurements</caption>
+              <thead role="rowgroup"><tr role="row">
+                <th scope="col" role="columnheader">Metric</th><th scope="col" role="columnheader">Result</th>
+                <th scope="col" role="columnheader">Samples</th>
+              </tr></thead>
+              <tbody id="run-rows" role="rowgroup"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="fleet-panel performance-resources" aria-labelledby="resource-title">
+          <h2 id="resource-title">CPU and memory usage</h2>
+          <div class="fleet-roster">
+            <table role="table">
+              <caption class="sr-only">Resource samples by measured target</caption>
+              <thead role="rowgroup"><tr role="row">
+                <th scope="col" role="columnheader">Measured target</th><th scope="col" role="columnheader">CPU median</th>
+                <th scope="col" role="columnheader">Memory</th><th scope="col" role="columnheader">Samples</th>
+              </tr></thead>
+              <tbody id="resource-rows" role="rowgroup"></tbody>
+            </table>
+          </div>
+        </section>
+        <section class="fleet-panel performance-evidence" aria-labelledby="evidence-title">
+          <h2 id="evidence-title">Evidence</h2>
+          <dl class="fleet-fields">
+            <div><dt>Source</dt><dd id="perf-source">Unknown</dd></div>
+            <div><dt>V2 implementation SHA</dt><dd id="measurement-sha">Unknown</dd></div>
+            <div><dt>Pairwise clock uncertainty</dt><dd id="clock-uncertainty">Unknown</dd></div>
+            <div><dt>Apache Beam summary</dt><dd id="beam-status">Pending approved contract and integration</dd></div>
+          </dl>
+          <p class="fleet-help"><a id="evidence-link" href="https://github.com/ankit-suman-07/QA-SDV-Project/blob/a0783d0e8249488af506d6c5e54233fc44f16112/docs/findings/mvp-v1-v2-comparison.md">Stage evidence and limitations</a></p>
+        </section>
+        <section class="fleet-panel performance-tests" aria-labelledby="tests-title">
+          <h2 id="tests-title">Test results</h2>
+          <p class="fleet-help">Recorded legacy fixture results.</p>
+          <dl class="fleet-fields">
+            <div><dt>Backend</dt><dd id="backend-test-count">Unknown</dd><dd id="backend-test-note"></dd></div>
+            <div><dt>Python</dt><dd id="python-test-count">Unknown</dd><dd id="python-test-note"></dd></div>
+          </dl>
+        </section>
+      </div>
+      <section id="v1-experiments" class="fleet-panel" aria-labelledby="experiments-title">
+        <h2 id="experiments-title">Historical pipeline experiments</h2>
+        <p id="legacy-status" class="fleet-help" role="status">Loading experiment records…</p>
+        <div class="performance-legacy-charts">
+          <div><h3>Average latency by publication interval</h3><div id="legacy-latency-chart" class="performance-chart"></div></div>
+          <div><h3>Throughput by publication interval</h3><div id="legacy-throughput-chart" class="performance-chart"></div></div>
         </div>
-
-        <div id="perf-content">
-          <section class="metric-grid" aria-label="Latest run summary">
-            <div class="metric-card">
-              <span class="metric-card__label">Average Latency</span>
-              <div id="summary-avg-latency" class="metric-card__value">
-                &mdash;
-              </div>
-            </div>
-            <div class="metric-card">
-              <span class="metric-card__label">P95 Latency</span>
-              <div id="summary-p95-latency" class="metric-card__value">
-                &mdash;
-              </div>
-            </div>
-            <div class="metric-card">
-              <span class="metric-card__label">Throughput</span>
-              <div id="summary-throughput" class="metric-card__value">
-                &mdash;
-              </div>
-            </div>
-            <div class="metric-card">
-              <span class="metric-card__label">Success Rate</span>
-              <div
-                id="summary-success-rate"
-                class="metric-card__value"
-                style="color: var(--color-green)"
-              >
-                &mdash;
-              </div>
-            </div>
-          </section>
-
-          <section class="lower-grid lower-grid--even">
-            <div class="card">
-              <h2 class="card__title">
-                Pipeline Latency by Publication Interval
-              </h2>
-              <svg
-                id="latency-chart"
-                role="img"
-                aria-label="Average and p95 latency by publication interval"
-                width="100%"
-                height="200"
-              ></svg>
-            </div>
-            <div class="card">
-              <h2 class="card__title">Observed Throughput</h2>
-              <svg
-                id="throughput-chart"
-                role="img"
-                aria-label="Throughput in messages per second by publication interval"
-                width="100%"
-                height="200"
-              ></svg>
-            </div>
-          </section>
-
-          <section class="lower-grid lower-grid--even">
-            <div class="card">
-              <h2 class="card__title">Test Summary</h2>
-              <div class="test-summary">
-                <div class="test-summary__item">
-                  <div class="test-summary__count" id="backend-test-count">
-                    &mdash;
-                  </div>
-                  <div class="test-summary__label">Backend</div>
-                  <div class="test-summary__note" id="backend-test-note"></div>
-                </div>
-                <div class="test-summary__item">
-                  <div class="test-summary__count" id="python-test-count">
-                    &mdash;
-                  </div>
-                  <div class="test-summary__label">Python</div>
-                  <div class="test-summary__note" id="python-test-note"></div>
-                </div>
-              </div>
-            </div>
-
-            <div class="card">
-              <h2 class="card__title">Experiment Runs</h2>
-              <table>
-                <thead>
-                  <tr>
-                    <th scope="col">Interval</th>
-                    <th scope="col">Messages</th>
-                    <th scope="col">Average</th>
-                    <th scope="col">P95</th>
-                    <th scope="col">Throughput</th>
-                    <th scope="col">Success</th>
-                  </tr>
-                </thead>
-                <tbody id="experiment-table-body"></tbody>
-              </table>
-            </div>
-          </section>
+        <div class="fleet-roster">
+          <table role="table">
+            <caption class="sr-only">Legacy message pipeline experiments</caption>
+            <thead role="rowgroup"><tr role="row">
+              <th scope="col" role="columnheader">Interval</th><th scope="col" role="columnheader">Messages</th>
+              <th scope="col" role="columnheader">Average</th><th scope="col" role="columnheader">P95</th>
+              <th scope="col" role="columnheader">Throughput</th><th scope="col" role="columnheader">Success</th>
+            </tr></thead>
+            <tbody id="experiment-table-body" role="rowgroup"></tbody>
+          </table>
         </div>
-      </main>
-    </div>
-
-    <script type="module" src="js/performance.js"></script>
-    <script>
-      document
-        .getElementById("menu-toggle")
-        .addEventListener("click", function () {
-          var sidebar = document.getElementById("sidebar");
-          var open = sidebar.classList.toggle("is-open");
-          this.setAttribute("aria-expanded", String(open));
-        });
-    </script>
-  </body>
+      </section>
+    </main>
+  </div>
+  <script type="module" src="js/performance.js"></script>
+</body>
 </html>

@@ -1,0 +1,80 @@
+.vehicles-page :is(.vehicle-selection, #fixture-controls) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 16px;
+}
+
+.vehicles-page .vehicle-selection > label { font-weight: 650; }
+.vehicles-page .vehicle-selection select { min-width: 10rem; }
+.vehicles-page .vehicle-selection > span { min-width: 0; overflow-wrap: anywhere; }
+.vehicles-page #vehicle-status { margin: 0; flex-basis: 100%; }
+
+.vehicles-page .vehicle-metrics { padding: 9px; }
+.vehicles-page .vehicle-metrics dl {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 8px;
+  margin: 0;
+}
+
+.vehicles-page .vehicle-metric {
+  display: grid;
+  grid-template-rows: minmax(2.5em, auto) 1fr auto;
+  gap: 4px;
+  padding: 12px;
+  border-radius: 8px;
+  overflow-wrap: anywhere;
+}
+
+.vehicles-page .vehicle-metric dt { font-weight: 700; }
+.vehicles-page .vehicle-metric dd { margin: 0; }
+.vehicles-page .vehicle-metric dd:first-of-type {
+  color: var(--fleet-ink);
+  font-size: clamp(1.25rem, 2.7vw, 1.95rem);
+  font-weight: 750;
+  letter-spacing: -0.025em;
+  font-variant-numeric: tabular-nums;
+}
+
+.vehicles-page .vehicle-metric__source { font-size: 0.8rem; }
+
+.vehicles-page .vehicle-details {
+  display: grid;
+  grid-template-columns: minmax(0, 1.55fr) minmax(0, 1fr);
+  grid-template-areas: "observation recovery";
+  gap: 9px;
+}
+
+.vehicles-page .fleet-observation .fleet-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 140px), 1fr));
+}
+
+@media (min-width: 681px) {
+  .vehicles-page .fleet-observation .fleet-fields > div:first-child { grid-column: span 2; }
+}
+
+.vehicles-page .fleet-observation dd { font-variant-numeric: tabular-nums; }
+.vehicles-page .fleet-recovery .fleet-fields > div + div { border-top: 1px solid var(--fleet-line); }
+.vehicles-page .vehicle-links { display: flex; justify-content: flex-end; }
+
+.vehicles-page .status-badge--green { color: #244d31; background: #e3efe2; }
+.vehicles-page .status-badge--amber { color: #763c10; background: #fbeadb; }
+.vehicles-page .status-badge--red { color: #802f43; background: #f8e7eb; }
+.vehicles-page .status-badge--gray { color: #4a3d69; background: #eee8f7; }
+
+@media (max-width: 960px) {
+  .vehicles-page .vehicle-metrics dl { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+
+@media (max-width: 680px) {
+  .vehicles-page .vehicle-details {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas: "recovery" "observation";
+  }
+}
+
+@media (max-width: 480px) {
+  .vehicles-page .vehicle-metrics dl { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

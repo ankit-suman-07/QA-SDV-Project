@@ -1,0 +1,24 @@
+{
+  "mvp": {
+    "evidence": "evidence/v1/mvp-timings-20261108T010116457743Z.csv",
+    "sampleCount": 5,
+    "injectMs": 12075.315,
+    "clearMs": 10063.235
+  },
+  "v1": {
+    "evidence": "evidence/v1/verification-20261115T024001Z/statistics.json",
+    "sampleCount": 5,
+    "injectMs": 3688.0719850000787,
+    "clearMs": 2408.649964999995,
+    "twinInjectMs": 4138.300527000183,
+    "twinClearMs": 2552.397669999891,
+    "resource": {
+      "evidence": "evidence/v1/verification-20261115T024001Z/resource-summary.json",
+      "target": "qa-v1-20261115024001-40525-ditto-connectivity-1",
+      "sampleCount": 35,
+      "cpuPercentMedian": 7.75,
+      "memoryMiBMin": 573.3,
+      "memoryMiBMax": 594.5
+    }
+  }
+}
