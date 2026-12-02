@@ -1,231 +1,225 @@
-import { CONFIG } from "./config.js";
-import {
-  createMockVehicleApi,
-  createHttpVehicleApi,
-  loadFixture,
-} from "./vehicle-api.js";
-import { renderStatusBadge } from "./status-mapping.js";
-import { getFreshness, formatRelativeAge } from "./freshness.js";
-import { formatOneDecimal } from "./units.js";
+import { CONFIG } from './config.js';
+import { createHttpVehicleApi, createMockVehicleApi, loadFixture } from './vehicle-api.js';
+import { createV2FleetApi } from './v2-fleet-api.js';
+import { FleetDashboard } from './fleet-model.js';
+import { V2_VEHICLES } from './v2-fleet-model.js';
+import { getFreshness, formatRelativeAge } from './freshness.js';
+import { renderStatusBadge } from './status-mapping.js';
+import { formatOneDecimal } from './units.js';
 
-const FIXTURE_NAMES = ["normal", "warning", "cooling-critical", "recovered"];
-let currentFixtureName = "normal";
-let currentFixture = null;
-let simulateDisconnected = false;
-let pollTimer = null;
-let samples = []; // { t: secondsAgo, value }
-
-const el = {
-  connectionBadge: document.getElementById("connection-badge"),
-  lastUpdated: document.getElementById("last-updated"),
-  healthBadge: document.getElementById("health-badge-slot"),
-  speed: document.getElementById("metric-speed"),
-  battery: document.getElementById("metric-battery"),
-  temperature: document.getElementById("metric-temperature"),
-  coolant: document.getElementById("metric-coolant"),
-  faultSlot: document.getElementById("fault-slot"),
-  disconnectedBanner: document.getElementById("disconnected-banner"),
-  retryBtn: document.getElementById("retry-btn"),
-  fixtureSwitcher: document.getElementById("fixture-switcher"),
-  disconnectToggle: document.getElementById("disconnect-toggle"),
-  chartSvg: document.getElementById("telemetry-chart"),
-  metricGrid: document.getElementById("metric-grid"),
+const v2 = typeof CONFIG.V2_API_BASE_URL === 'string';
+const mock = !v2 && CONFIG.USE_MOCK_API;
+const ids = v2 ? V2_VEHICLES : [CONFIG.VEHICLE_ID];
+const element = id => document.getElementById(id);
+const unknown = 'Unknown';
+const text = (id, value = unknown) => {
+  const node = element(id);
+  const next = String(value ?? unknown);
+  if (node.textContent !== next) node.textContent = next;
 };
+const label = (value, labels) => Object.hasOwn(labels, value) ? labels[value] : unknown;
+const healthLabels = { HEALTHY: 'Healthy', WARNING: 'Warning', CRITICAL: 'Critical' };
+const availabilityLabels = { AVAILABLE: 'Available', STALE: 'Stale', UNAVAILABLE: 'Unavailable' };
+const availabilityTone = { AVAILABLE: 'CONNECTED', STALE: 'STALE', UNAVAILABLE: 'FAILED' };
+const recoveryLabels = { NONE: 'Not started', IN_PROGRESS: 'Recovering' };
+const provenanceLabels = { CARLA: 'CARLA', SYNTHETIC: 'Synthetic' };
+const booleanLabel = (value, yes, no) => value === true ? yes : value === false ? no : unknown;
+const metrics = [
+  { id: 'speed', title: 'Speed', field: 'speedKmh', unit: 'km/h', tone: 'blue' },
+  { id: 'battery', title: 'Battery level', field: 'batteryPercent', unit: '%', tone: 'sage' },
+  { id: 'temperature', title: 'Coolant temperature', field: 'coolantTemperatureCelsius', unit: '°C', tone: 'orange' },
+  { id: 'tire', title: 'Front-left tire pressure', field: 'frontLeftTirePressureKpa', unit: 'kPa', tone: 'lavender' },
+  { id: 'lidar', title: 'Front LiDAR', field: 'lidar', unit: 'm', tone: 'rose' },
+  { id: 'coolant', title: 'Coolant pressure', field: 'coolantPressureKpa', unit: 'kPa', tone: 'lavender' },
+];
 
-function getVehicleApi() {
-  if (!CONFIG.USE_MOCK_API) return createHttpVehicleApi();
-  return createMockVehicleApi({
-    fixture: currentFixture,
-    simulateDisconnected,
-  });
+function metricMarkup({ id, title, tone }) {
+  return `<div class="vehicle-metric fleet-tone--${tone}">
+    <dt>${title}</dt>
+    <dd id="metric-${id}">Unknown</dd>
+    <dd class="vehicle-metric__source">Provenance <span id="provenance-${id}">Unknown</span></dd>
+  </div>`;
 }
 
-function setMetric(node, value, unit) {
-  if (value === null || value === undefined) {
-    node.innerHTML = `<span aria-hidden="true">\u2014</span><span class="sr-only">Value unavailable</span> <span class="metric-card__badge">Mock</span>`;
-    node.classList.add("metric-card__value--muted");
-  } else {
-    node.classList.remove("metric-card__value--muted");
-    node.innerHTML = `${value}<span class="metric-card__unit">${unit}</span>`;
+function status(node, tone, message) {
+  if (node.dataset.status === `${tone}:${message}`) return;
+  node.dataset.status = `${tone}:${message}`;
+  const badge = renderStatusBadge(tone, message);
+  badge.removeAttribute('role');
+  node.replaceChildren(badge);
+}
+
+function renderHealth(node, health, lastKnown) {
+  const title = label(health, healthLabels);
+  status(node, lastKnown || title === unknown ? null : health,
+    lastKnown && title !== unknown ? `${title} (last known)` : title);
+}
+
+function renderAvailability(node, availability) {
+  const title = label(availability, availabilityLabels);
+  status(node, title === unknown ? null : availabilityTone[availability], title);
+}
+
+const legacyApi = createHttpVehicleApi();
+async function readLegacy(id) {
+  const fixtureName = element('fixture-select').value;
+  const fixture = mock ? await loadFixture(fixtureName) : null;
+  const api = mock ? createMockVehicleApi({
+    fixture, simulateDisconnected: element('disconnect-toggle').checked,
+  }) : legacyApi;
+  const [state, health] = await Promise.all([api.getState(id), api.getHealth(id)]);
+  if (state?.vehicleId !== id || health?.vehicleId !== id) throw new Error('Vehicle response identity mismatch');
+  const telemetry = {
+    coolantTemperatureCelsius: state.temperatureCelsius,
+    coolantPressureKpa: state.coolantPressureKpa,
+  };
+  if (mock) {
+    telemetry.speedKmh = fixture.mockOnly?.speedKph;
+    telemetry.batteryPercent = fixture.mockOnly?.batteryPercent;
+    telemetry.frontLeftTirePressureKpa = Number.isFinite(fixture.mockOnly?.tirePressurePsi)
+      ? fixture.mockOnly.tirePressurePsi * 6.894757293 : null;
+    telemetry.provenance = Object.fromEntries(
+      Object.keys(telemetry).map(field => [field, 'SYNTHETIC']));
+  }
+  return { ...state, healthStatus: health.healthStatus, activeFaults: fixture?.activeFaults, telemetry };
+}
+
+const api = v2 ? createV2FleetApi(CONFIG.V2_API_BASE_URL) : { getState: readLegacy };
+const model = new FleetDashboard(api, null, render);
+const select = element('vehicle-select');
+select.replaceChildren(...ids.map(id => new Option(id, id)));
+select.disabled = ids.length === 1;
+element('vehicle-metrics').innerHTML = metrics.map(metricMarkup).join('');
+element('fixture-controls').hidden = !mock;
+element('vehicle-roster').hidden = !v2;
+element('legacy-trend').hidden = v2;
+
+const rows = new Map();
+if (v2) for (const id of ids) {
+  const row = element('vehicle-rows').insertRow();
+  row.setAttribute('role', 'row');
+  const identity = document.createElement('th');
+  identity.scope = 'row';
+  identity.setAttribute('role', 'rowheader');
+  identity.textContent = id;
+  row.append(identity);
+  for (const title of ['Health', 'Availability', 'Thing ID']) {
+    const cell = row.insertCell();
+    cell.dataset.label = title;
+    cell.setAttribute('role', 'cell');
+  }
+  rows.set(id, row);
+}
+
+const trend = new Map();
+const trendWindowMs = 30_000;
+
+function renderLegacyTrend(vehicle, ageMs, lastKnown) {
+  const time = Date.parse(vehicle?.sourceTimestamp);
+  const value = vehicle?.telemetry?.coolantTemperatureCelsius;
+  const cutoff = Date.now() - trendWindowMs;
+  if (!lastKnown && ageMs !== null && ageMs >= 0 && Number.isFinite(value)) trend.set(time, value);
+  for (const time of trend.keys()) if (time < cutoff) trend.delete(time);
+  const samples = [...trend].sort(([a], [b]) => a - b);
+  const keys = samples.map(([, value]) => value);
+  const low = Math.min(0, ...keys);
+  const high = Math.max(150, ...keys);
+  const points = samples.map(([time, value]) => [
+    Math.round(8 + 544 * (time - cutoff) / trendWindowMs),
+    Math.round(112 - 104 * (value - low) / (high - low)),
+  ]);
+  // Coordinates derive only from finite source timestamps and temperatures.
+  element('telemetry-chart').innerHTML = points.length ? `
+    <line x1="8" y1="112" x2="552" y2="112" stroke="var(--fleet-line)" />
+    <polyline points="${points.map(point => point.join(',')).join(' ')}"
+      fill="none" stroke="#42694d" stroke-width="2" />
+    ${points.map(([x, y]) => `<circle cx="${x}" cy="${y}" r="3" fill="#42694d" />`).join('')}
+  ` : '';
+  text('trend-status', points.length ? `${points.length} · observed in the last 30 seconds`
+    : 'Waiting for a fresh temperature sample.');
+}
+
+function render({ selectedId, vehicle, vehicleLoading, vehicleError, fleet, fleetError }) {
+  const freshness = getFreshness(vehicle?.sourceTimestamp, CONFIG.STALE_AFTER_MS);
+  const availability = vehicle?.availability;
+  const lastKnown = Boolean(vehicleError) || ['STALE', 'UNAVAILABLE'].includes(availability)
+    || (!v2 && freshness.state === 'stale');
+  text('vehicle-status', vehicleError ? (vehicle ? 'Disconnected · showing last known data' : 'Disconnected · no vehicle data')
+    : vehicleLoading && !vehicle ? 'Loading vehicle…'
+      : availability === 'UNAVAILABLE' ? (vehicle?.sourceTimestamp ? 'Unavailable · showing last known data' : 'Unavailable · no trusted observation')
+        : lastKnown ? 'Stale · showing last known data'
+          : availability === 'AVAILABLE' ? 'Available · latest backend observation'
+            : vehicle?.sourceTimestamp ? 'Connected · source observation received' : 'Source freshness unknown');
+  element('preview-label').hidden = !(mock || CONFIG.FLEET_PREVIEW || vehicle?.mock === true || fleet?.mock === true);
+  if (!v2) renderLegacyTrend(vehicle, freshness.ageMs, lastKnown);
+  text('thing-id', vehicle?.thingId);
+  renderHealth(element('vehicle-health'), vehicle?.healthStatus, lastKnown);
+  renderAvailability(element('vehicle-availability'), vehicleError ? null : availability);
+
+  for (const { id, field, unit } of metrics) {
+    const value = field === 'lidar'
+      ? (vehicle?.lidar?.sensorAvailable === true ? vehicle.lidar.distanceMeters : null)
+      : vehicle?.telemetry?.[field];
+    const present = Number.isFinite(value);
+    const formatted = present ? formatOneDecimal(value).replace(/\.0$/, '') : unknown;
+    text(`metric-${id}`, present ? `${formatted}${unit === '%' ? '' : ' '}${unit}` : unknown);
+    text(`provenance-${id}`, label(vehicle?.telemetry?.provenance?.[field], provenanceLabels));
+  }
+
+  const fields = {
+    'active-faults': Array.isArray(vehicle?.activeFaults) ? vehicle.activeFaults.join(', ') || 'None' : null,
+    'recovery-state': label(vehicle?.recoveryState, recoveryLabels),
+    'recovery-start': vehicle?.recoveryStartedAt,
+    'source-silent': booleanLabel(vehicle?.sourceSilent, 'Yes', 'No'),
+    'sensor-validity': booleanLabel(vehicle?.lidar?.sensorAvailable, 'Valid', 'Invalid'),
+    'source-timestamp': vehicle?.sourceTimestamp,
+    'source-age': freshness.ageMs >= 0 && freshness.ageMs !== null ? formatRelativeAge(freshness.ageMs) : null,
+    'last-event': vehicle?.lastEventId,
+    'session-id': vehicle?.sessionId,
+    generation: vehicle?.sessionGeneration,
+    sequence: vehicle?.sequence,
+    frame: vehicle?.frame,
+  };
+  for (const [id, value] of Object.entries(fields)) text(id, value);
+
+  for (const [id, row] of rows) {
+    const entry = fleet?.vehicles.find(item => item?.vehicleId === id);
+    const [ , health, available, thing ] = row.cells;
+    const selected = id === selectedId;
+    row.classList.toggle('fleet-roster__selected', selected);
+    if (selected) row.setAttribute('aria-current', 'true');
+    else row.removeAttribute('aria-current');
+    renderHealth(health, entry?.healthStatus, Boolean(fleetError) || entry?.availability !== 'AVAILABLE');
+    renderAvailability(available, fleetError ? null : entry?.availability);
+    thing.textContent = entry?.thingId ?? unknown;
+  }
+  if (v2) {
+    element('roster-status').hidden = Boolean(fleet && !fleetError);
+    text('roster-status', fleetError ? 'Fleet roster request failed' : 'Loading fleet roster…');
   }
 }
 
-function renderFaultBanner(activeFaults, severity) {
-  el.faultSlot.innerHTML = "";
-  const div = document.createElement("div");
-  if (activeFaults === null || activeFaults === undefined) {
-    div.className = "fault-banner fault-banner--gray";
-    div.setAttribute("role", "status");
-    div.innerHTML = `<span aria-hidden="true">\u25CB</span><div><div class="fault-banner__title">Fault detail unavailable</div><div class="fault-banner__subtitle">The active-fault contract is not yet supplied by the backend.</div></div>`;
-  } else if (activeFaults.length === 0) {
-    div.className = "fault-banner fault-banner--green";
-    div.setAttribute("role", "status");
-    div.innerHTML = `<span aria-hidden="true">\u2713</span><div class="fault-banner__title">No active faults</div>`;
-  } else {
-    div.className = "fault-banner fault-banner--red";
-    div.setAttribute("role", "alert");
-    div.innerHTML = `<span aria-hidden="true">\u26A0</span><div><div class="fault-banner__title">Active Fault: ${activeFaults[0]}</div>${severity ? `<div class="fault-banner__subtitle">Severity: ${severity}</div>` : ""}</div>`;
-  }
-  el.faultSlot.appendChild(div);
+const initial = new URLSearchParams(location.search).get('vehicle');
+function choose(id) {
+  if (!ids.includes(id)) return;
+  select.value = id;
+  return model.selectVehicle(id);
 }
 
-function renderTelemetryChart() {
-  const width = 560,
-    height = 160,
-    padding = 24;
-  if (samples.length === 0) {
-    el.chartSvg.innerHTML = `<text x="${width / 2}" y="${height / 2}" text-anchor="middle" fill="var(--color-text-muted)" font-size="13">Collecting samples\u2026</text>`;
-    return;
-  }
-  const values = samples.map((s) => s.value);
-  const min = 0,
-    max = 150;
-  const maxT = Math.max(...samples.map((s) => s.t), 30);
-
-  const points = samples
-    .slice()
-    .reverse()
-    .map((s) => {
-      const x = padding + ((maxT - s.t) / maxT) * (width - padding * 2);
-      const y =
-        height -
-        padding -
-        ((s.value - min) / (max - min)) * (height - padding * 2);
-      return `${x.toFixed(1)},${y.toFixed(1)}`;
-    })
-    .join(" ");
-
-  el.chartSvg.setAttribute("viewBox", `0 0 ${width} ${height}`);
-  el.chartSvg.innerHTML = `
-    <polyline points="${points}" fill="none" stroke="var(--color-blue)" stroke-width="2" />
-    <line x1="${padding}" y1="${height - padding}" x2="${width - padding}" y2="${height - padding}" stroke="var(--color-border)" />
-  `;
+function refresh() {
+  if (document.hidden) return;
+  if (!model.state.vehicleLoading) model.refreshVehicle();
+  if (v2 && !model.state.fleetLoading) model.refreshFleet();
 }
 
-async function fetchOnce() {
-  const api = getVehicleApi();
-  let state, health;
-  try {
-    [state, health] = await Promise.all([
-      api.getState(CONFIG.VEHICLE_ID),
-      api.getHealth(CONFIG.VEHICLE_ID),
-    ]);
-  } catch {
-    // Section 15: preserve last-known data; only flip the connection badge.
-    el.connectionBadge.replaceChildren(renderStatusBadge("DISCONNECTED"));
-    el.disconnectedBanner.hidden = false;
-    return;
-  }
-
-  // Network succeeded — connection status is settled regardless of what
-  // happens in rendering below, so a display bug can never masquerade as
-  // a disconnect.
-  el.disconnectedBanner.hidden = true;
-  const freshness = getFreshness(state.sourceTimestamp, CONFIG.STALE_AFTER_MS);
-  el.connectionBadge.replaceChildren(
-    renderStatusBadge(freshness.state === "stale" ? "STALE" : "CONNECTED"),
-  );
-  el.lastUpdated.textContent = `Last updated: ${formatRelativeAge(freshness.ageMs)}`;
-  el.lastUpdated.title = state.sourceTimestamp;
-
-  el.healthBadge.replaceChildren(renderStatusBadge(health.healthStatus));
-  setMetric(
-    el.temperature,
-    formatOneDecimal(state.temperatureCelsius),
-    "\u00b0C",
-  );
-  setMetric(el.coolant, formatOneDecimal(state.coolantPressureKpa), "kPa");
-
-  const mockOnly = CONFIG.USE_MOCK_API ? currentFixture.mockOnly : null;
-  setMetric(
-    el.speed,
-    mockOnly ? formatOneDecimal(mockOnly.speedKph) : null,
-    "km/h",
-  );
-  setMetric(
-    el.battery,
-    mockOnly ? formatOneDecimal(mockOnly.batteryPercent) : null,
-    "%",
-  );
-
-  const activeFaults = CONFIG.USE_MOCK_API
-    ? currentFixture.activeFaults
-    : undefined;
-  renderFaultBanner(
-    activeFaults,
-    health.healthStatus === "CRITICAL"
-      ? "CRITICAL"
-      : health.healthStatus === "WARNING"
-        ? "WARNING"
-        : undefined,
-  );
-
-  // Section 5: keep last 30-60 local samples, no persistence.
-  samples = [
-    { t: 0, value: state.temperatureCelsius },
-    ...samples.map((s) => ({ ...s, t: s.t + CONFIG.POLL_INTERVAL_MS / 1000 })),
-  ].slice(0, 30);
-  renderTelemetryChart();
-}
-
-function startPolling() {
-  if (pollTimer) clearInterval(pollTimer);
-  fetchOnce();
-  pollTimer = setInterval(fetchOnce, CONFIG.POLL_INTERVAL_MS);
-}
-
-async function setFixture(name) {
-  currentFixtureName = name;
-  currentFixture = await loadFixture(name);
-  [...el.fixtureSwitcher.children].forEach((btn) => {
-    btn.setAttribute("aria-pressed", String(btn.dataset.fixture === name));
-  });
-  samples = [];
-  startPolling();
-}
-
-function initFixtureSwitcher() {
-  if (!CONFIG.USE_MOCK_API) {
-    document.getElementById("dev-switcher-panel").hidden = true;
-    return;
-  }
-  FIXTURE_NAMES.forEach((name) => {
-    const btn = document.createElement("button");
-    btn.type = "button";
-    btn.className = "dev-switcher__btn";
-    btn.textContent = name;
-    btn.dataset.fixture = name;
-    btn.setAttribute("aria-pressed", String(name === currentFixtureName));
-    btn.addEventListener("click", () => setFixture(name));
-    el.fixtureSwitcher.appendChild(btn);
-  });
-
-  el.disconnectToggle.addEventListener("change", (e) => {
-    simulateDisconnected = e.target.checked;
-    startPolling();
-  });
-}
-
-el.retryBtn.addEventListener("click", fetchOnce);
-
-// Stop polling when the tab is hidden/unloaded so requests never pile up.
-document.addEventListener("visibilitychange", () => {
-  if (document.hidden && pollTimer) {
-    clearInterval(pollTimer);
-    pollTimer = null;
-  } else if (!document.hidden && !pollTimer) {
-    startPolling();
-  }
+select.addEventListener('change', () => choose(select.value));
+element('refresh').addEventListener('click', refresh);
+element('fixture-select').addEventListener('change', () => {
+  trend.clear();
+  choose(select.value);
 });
-window.addEventListener(
-  "beforeunload",
-  () => pollTimer && clearInterval(pollTimer),
-);
-
-(async function init() {
-  initFixtureSwitcher();
-  if (CONFIG.USE_MOCK_API) {
-    currentFixture = await loadFixture(currentFixtureName);
-  }
-  startPolling();
-})();
+element('disconnect-toggle').addEventListener('change', () => choose(select.value));
+document.addEventListener('visibilitychange', refresh);
+choose(ids.includes(initial) ? initial : ids[0]);
+if (v2) model.refreshFleet();
+window.setInterval(refresh, CONFIG.POLL_INTERVAL_MS);

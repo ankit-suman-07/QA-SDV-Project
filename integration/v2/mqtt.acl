@@ -38,3 +38,28 @@ topic read sdv/vehicle-003/v2/observations
 topic read sdv/vehicle-003/v2/health/receipt
 topic write sdv/vehicle-003/v2/health
 topic write sdv/vehicle-003/v2/status
+
+# Native health RPC. Credentials exist only when explicitly provisioned.
+user diag-client-001
+topic write sdv.diagnostics/B001/0/1/0/sdv.diagnostics/A001/0/1/A0
+topic read sdv.diagnostics/A001/0/1/A0/sdv.diagnostics/B001/0/1/0
+
+user diag-server-001
+topic read sdv.diagnostics/B001/0/1/0/sdv.diagnostics/A001/0/1/A0
+topic write sdv.diagnostics/A001/0/1/A0/sdv.diagnostics/B001/0/1/0
+
+user diag-client-002
+topic write sdv.diagnostics/B002/0/1/0/sdv.diagnostics/A002/0/1/A0
+topic read sdv.diagnostics/A002/0/1/A0/sdv.diagnostics/B002/0/1/0
+
+user diag-server-002
+topic read sdv.diagnostics/B002/0/1/0/sdv.diagnostics/A002/0/1/A0
+topic write sdv.diagnostics/A002/0/1/A0/sdv.diagnostics/B002/0/1/0
+
+user diag-client-003
+topic write sdv.diagnostics/B003/0/1/0/sdv.diagnostics/A003/0/1/A0
+topic read sdv.diagnostics/A003/0/1/A0/sdv.diagnostics/B003/0/1/0
+
+user diag-server-003
+topic read sdv.diagnostics/B003/0/1/0/sdv.diagnostics/A003/0/1/A0
+topic write sdv.diagnostics/A003/0/1/A0/sdv.diagnostics/B003/0/1/0

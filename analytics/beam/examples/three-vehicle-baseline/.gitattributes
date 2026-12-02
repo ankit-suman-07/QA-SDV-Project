@@ -1,0 +1,5 @@
+summary.json text eol=lf
+summary.csv text eol=lf
+run-metadata.json text eol=lf
+SHA256SUMS text eol=lf
+analytics-details.json text eol=lf

@@ -21,10 +21,13 @@ class V2ActionController {
     private final V2ActionTracker tracker;
     private final HttpActionExecution executor;
     private final byte[] authorization;
+    private final NativeDiagnosticReads nativeReads;
 
-    V2ActionController(V2ActionTracker tracker, HttpActionExecution executor, ActionSettings settings) {
+    V2ActionController(V2ActionTracker tracker, HttpActionExecution executor, ActionSettings settings,
+            NativeDiagnosticReads nativeReads) {
         this.tracker = tracker;
         this.executor = executor;
+        this.nativeReads = nativeReads;
         authorization = ("Bearer " + settings.token()).getBytes(StandardCharsets.UTF_8);
     }
 
@@ -70,13 +73,15 @@ class V2ActionController {
     @GetMapping("/vehicles/{vehicleId}/health")
     JsonNode health(@RequestHeader(value = "Authorization", required = false) String token, @PathVariable String vehicleId) {
         authorize(token);
-        return executor.diagnostic(vehicleId, HttpActionExecution.Diagnostic.HEALTH);
+        var kind = HttpActionExecution.Diagnostic.HEALTH;
+        return nativeReads.enabled(kind) ? nativeReads.health(vehicleId) : executor.diagnostic(vehicleId, kind);
     }
 
     @GetMapping("/vehicles/{vehicleId}/faults")
     JsonNode faults(@RequestHeader(value = "Authorization", required = false) String token, @PathVariable String vehicleId) {
         authorize(token);
-        return executor.diagnostic(vehicleId, HttpActionExecution.Diagnostic.FAULTS);
+        var kind = HttpActionExecution.Diagnostic.FAULTS;
+        return nativeReads.enabled(kind) ? nativeReads.faults(vehicleId) : executor.diagnostic(vehicleId, kind);
     }
 
     private void authorize(String token) {

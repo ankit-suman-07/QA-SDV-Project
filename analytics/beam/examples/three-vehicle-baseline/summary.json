@@ -1,0 +1,50 @@
+{
+  "acceptedUniqueHealthPerSecond": null,
+  "analyticsParserRejectedLines": 1,
+  "analyticsValidationRejectedLines": 0,
+  "captureDurationSeconds": 4.0,
+  "captureSha256": "cea6d19d3b211f23775aebffb2a896e734f0ad49f1b213c67a192c0919c17f58",
+  "confirmedHealthByVehicle": {
+    "vehicle-001": null,
+    "vehicle-002": null,
+    "vehicle-003": null
+  },
+  "confirmedUniqueHealth": null,
+  "confirmedVehicleCoverage": null,
+  "conflictingDeliveries": 0,
+  "duplicateHealthDeliveries": 1,
+  "duplicateStatusDeliveries": null,
+  "episodes": [],
+  "evidence": {
+    "health": "CAPTURED",
+    "healthReceipts": "NOT_CAPTURED",
+    "ingressDispositions": "NOT_CAPTURED",
+    "status": "NOT_CAPTURED",
+    "statusReadback": "NOT_CAPTURED"
+  },
+  "implementationSha": null,
+  "ingressRejectedDeliveries": null,
+  "limitations": [
+    "SYNTHETIC_ONLY",
+    "HEALTH_PERSISTENCE_UNAVAILABLE",
+    "STATUS_UNAVAILABLE",
+    "INGRESS_DISPOSITIONS_UNAVAILABLE"
+  ],
+  "observedHealthByVehicle": {
+    "vehicle-001": 1,
+    "vehicle-002": 1,
+    "vehicle-003": 1
+  },
+  "observedUniqueHealth": 3,
+  "observedUniqueHealthPerSecond": 0.75,
+  "observedUniqueStatus": null,
+  "observedVehicleCoverage": {
+    "expected": 3,
+    "seen": 3
+  },
+  "runId": "three-vehicle-baseline",
+  "schemaVersion": "1.0.0",
+  "scope": "SYNTHETIC_CHECK",
+  "windowEnd": "2026-01-01T00:00:04.000Z",
+  "windowStart": "2026-01-01T00:00:00.000Z"
+}

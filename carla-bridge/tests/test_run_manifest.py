@@ -32,6 +32,7 @@ def test_maps_each_vehicle_to_its_actor_sensor_and_edge_targets():
         "vehicleId": "vehicle-002", "actorId": 25, "sensorId": 28,
         "provider": "provider-002", "broker": "kuksa-002", "brokerPort": 55555,
         "app": "app-002", "twinId": "sdv:vehicle-002",
+        "sessionId": "carla-20261121T150000Z", "sessionGeneration": 1,
     }
 
 

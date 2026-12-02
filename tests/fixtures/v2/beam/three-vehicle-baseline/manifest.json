@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "three-vehicle-baseline",
+  "scope": "SYNTHETIC_CHECK",
+  "implementationSha": null,
+  "windowStart": "2026-01-01T00:00:00.000Z",
+  "windowEnd": "2026-01-01T00:00:04.000Z",
+  "captureSha256": "cea6d19d3b211f23775aebffb2a896e734f0ad49f1b213c67a192c0919c17f58",
+  "evidence": {
+    "health": "CAPTURED",
+    "status": "NOT_CAPTURED",
+    "healthReceipts": "NOT_CAPTURED",
+    "statusReadback": "NOT_CAPTURED",
+    "ingressDispositions": "NOT_CAPTURED"
+  },
+  "authorizedSessions": {
+    "vehicle-001": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ],
+    "vehicle-002": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ],
+    "vehicle-003": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ]
+  }
+}

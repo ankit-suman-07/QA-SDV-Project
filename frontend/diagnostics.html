@@ -7,6 +7,8 @@
     <link rel="stylesheet" href="css/tokens.css" />
     <link rel="stylesheet" href="css/layout.css" />
     <link rel="stylesheet" href="css/components.css" />
+    <link rel="stylesheet" href="css/fleet.css" />
+    <link rel="stylesheet" href="css/diagnostics.css" />
   </head>
   <body>
     <button
@@ -161,7 +163,140 @@
       </div>
     </div>
 
-    <script type="module" src="js/diagnostics.js"></script>
+    <template id="diagnostics-v2">
+      <div class="app-shell">
+        <nav class="sidebar" aria-label="Primary">
+          <div class="sidebar__brand">SDV Control</div>
+          <ul class="sidebar__nav-list">
+            <li><a class="sidebar__nav-link" href="index.html">Fleet</a></li>
+            <li><a class="sidebar__nav-link" href="vehicle.html">Vehicles</a></li>
+            <li><a class="sidebar__nav-link" href="diagnostics.html" aria-current="page">Diagnostics</a></li>
+            <li><a class="sidebar__nav-link" href="performance.html">Performance</a></li>
+          </ul>
+        </nav>
+        <main class="content">
+          <header class="page-header">
+            <h1 class="page-header__title">Diagnostics &amp; actions</h1>
+            <button id="v2-refresh" class="btn btn--outline" type="button">Refresh</button>
+          </header>
+          <p id="v2-preview" class="fleet-notice" hidden>Development preview · fixture or substitute data</p>
+          <section aria-label="Fleet overview">
+            <div id="v2-counts" class="fleet-panel metric-grid" aria-label="Fleet counts"></div>
+            <div class="fleet-panel fleet-roster">
+              <table role="table">
+                <caption class="sr-only">Registered V2 vehicles</caption>
+                <thead role="rowgroup"><tr role="row">
+                  <th scope="col" role="columnheader">Vehicle ID</th><th scope="col" role="columnheader">Health</th>
+                  <th scope="col" role="columnheader">Availability</th><th scope="col" role="columnheader">Thing ID</th>
+                </tr></thead>
+                <tbody id="v2-roster" role="rowgroup"></tbody>
+              </table>
+              <p id="v2-fleet-status" class="fleet-help" role="status"></p>
+            </div>
+          </section>
+          <section class="fleet-panel diagnostic-target" aria-label="Selected vehicle">
+            <label for="v2-vehicle">Target vehicle</label>
+            <select id="v2-vehicle" class="field-select" disabled></select>
+            <span id="v2-health"></span><span id="v2-availability"></span>
+            <span>Thing ID <strong id="v2-thing">Unknown</strong></span>
+            <p id="v2-vehicle-status" class="fleet-help" role="status">Loading vehicle…</p>
+          </section>
+          <div class="diagnostic-workspace">
+            <section class="fleet-panel diagnostic-controls" aria-labelledby="v2-controls-title">
+              <h2 id="v2-controls-title">Scenario control</h2>
+              <div class="diagnostic-buttons">
+                <button id="v2-inject" type="button" class="btn btn--outline" disabled>Inject LiDAR obstruction</button>
+                <button id="v2-clear" type="button" class="btn btn--outline" disabled>Clear obstruction</button>
+                <button id="v2-restart" type="button" class="btn btn--outline" disabled>Restart application</button>
+              </div>
+              <p id="v2-command-target" class="fleet-help"></p>
+              <div id="v2-confirmation" class="fleet-notice" hidden>
+                <p id="v2-confirmation-text"></p>
+                <div class="fleet-actions">
+                  <button id="v2-cancel" type="button" class="btn btn--outline">Cancel</button>
+                  <button id="v2-confirm" type="button" class="btn btn--outline">Confirm restart</button>
+                </div>
+              </div>
+            </section>
+            <section class="fleet-panel diagnostic-current" aria-labelledby="v2-current-title">
+              <h2 id="v2-current-title">Current action</h2>
+              <p id="v2-action-status" role="status">No action submitted for this vehicle.</p>
+              <p id="v2-action-error" class="fleet-notice fleet-notice--error" role="alert" hidden></p>
+              <dl class="fleet-fields">
+                <div><dt>Action ID</dt><dd id="v2-action-id">Unknown</dd></div>
+                <div><dt>Trace ID</dt><dd id="v2-trace-id">Unknown</dd></div>
+              </dl>
+            </section>
+            <section class="fleet-panel diagnostic-recovery" aria-labelledby="v2-recovery-title">
+              <h2 id="v2-recovery-title">Observed health recovery</h2>
+              <dl class="fleet-fields">
+                <div><dt>Recovery</dt><dd id="v2-recovery">Unknown</dd></div>
+                <div><dt>Active faults</dt><dd id="v2-active-faults">Unknown</dd></div>
+                <div><dt>Recovery start (UTC)</dt><dd id="v2-recovery-start">Unknown</dd></div>
+                <div><dt>Source silent</dt><dd id="v2-silent">Unknown</dd></div>
+              </dl>
+            </section>
+            <section class="fleet-panel fleet-roster diagnostic-history" aria-labelledby="v2-history-title">
+              <h2 id="v2-history-title">Action history</h2>
+              <p id="v2-history-status" class="fleet-help" role="status">Loading action history…</p>
+              <table role="table" id="v2-history" hidden>
+                <thead role="rowgroup"><tr role="row">
+                  <th scope="col" role="columnheader">Action</th><th scope="col" role="columnheader">Status</th>
+                  <th scope="col" role="columnheader">Requested (UTC)</th><th scope="col" role="columnheader">Updated (UTC)</th>
+                  <th scope="col" role="columnheader">Action and trace IDs</th>
+                </tr></thead>
+                <tbody id="v2-history-rows" role="rowgroup"></tbody>
+              </table>
+            </section>
+            <section class="fleet-panel diagnostic-observation" aria-labelledby="v2-observation-title">
+              <h2 id="v2-observation-title">Observation</h2>
+              <dl class="fleet-fields">
+                <div><dt>Source time (UTC)</dt><dd id="v2-source">Unknown</dd></div>
+                <div><dt>Source age</dt><dd id="v2-age">Unknown</dd></div>
+                <div><dt>Event ID</dt><dd id="v2-event">Unknown</dd></div>
+              </dl>
+            </section>
+            <section class="fleet-panel diagnostic-rpc" aria-labelledby="v2-rpc-title">
+              <header><h2 id="v2-rpc-title">uProtocol health RPC</h2>
+                <button id="v2-rpc-read" class="btn btn--outline" type="button">Query health</button></header>
+              <p id="v2-rpc-status" class="fleet-help" role="status"></p>
+              <dl class="fleet-fields" id="v2-rpc-result" hidden>
+                <div><dt>Health</dt><dd id="v2-rpc-health">Unknown</dd></div>
+                <div><dt>Availability</dt><dd id="v2-rpc-availability">Unknown</dd></div>
+                <div><dt>Request ID</dt><dd id="v2-rpc-request">Unknown</dd></div>
+                <div><dt>Response ID</dt><dd id="v2-rpc-response">Unknown</dd></div>
+                <div><dt>Source time (UTC)</dt><dd id="v2-rpc-source">Unknown</dd></div>
+                <div><dt>Event ID</dt><dd id="v2-rpc-event">Unknown</dd></div>
+              </dl>
+            </section>
+            <section class="fleet-panel diagnostic-dtc" aria-labelledby="v2-dtc-title">
+              <header><h2 id="v2-dtc-title">OpenSOVD trouble codes</h2>
+                <button id="v2-dtc-read" class="btn btn--outline" type="button">Read trouble codes</button></header>
+              <p id="v2-dtc-status" class="fleet-help" role="status"></p>
+              <div id="v2-dtc-result" hidden>
+                <dl class="fleet-fields">
+                  <div><dt>Component</dt><dd id="v2-dtc-component">Unknown</dd></div>
+                  <div><dt>Availability</dt><dd id="v2-dtc-availability">Unknown</dd></div>
+                  <div><dt>Source time (UTC)</dt><dd id="v2-dtc-source">Unknown</dd></div>
+                  <div><dt>Event ID</dt><dd id="v2-dtc-event">Unknown</dd></div>
+                </dl>
+                <ul id="v2-dtc-items" aria-label="Reported diagnostic trouble codes"></ul>
+              </div>
+            </section>
+          </div>
+        </main>
+      </div>
+    </template>
+    <script type="module">
+      import { CONFIG } from './js/config.js';
+      if (typeof CONFIG.V2_API_BASE_URL === 'string') {
+        document.body.className = 'fleet-page diagnostics-page';
+        document.body.replaceChildren(document.getElementById('diagnostics-v2').content.cloneNode(true));
+        await import('./js/v2-diagnostics.js');
+      } else {
+        await import('./js/diagnostics.js');
+      }
+    </script>
     <script>
       document
         .getElementById("menu-toggle")
