@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DEMO BRANCH ONLY: stop what scripts/v2-e2e-up.sh started.
+# DEMO ONLY: stop what scripts/v2-e2e-up.sh started.
 #   --keep-carla   leave CARLA running   --close-carla  close CARLA even if it was open
 #                  before v2-e2e-up.sh   --quiet  less output
 # CARLA is closed only if v2-e2e-up.sh opened it (or --close-carla), and only the

@@ -12,7 +12,7 @@
 
 ## Global Constraints
 
-- Demo branch only; no change to backend, contracts or ground truth.
+- Demo-only feature (labelled as such); no change to backend, contracts or ground truth.
 - Gateway keeps loopback binding, same-origin, JSON content-type and 64 KiB checks.
 
 ## Review Focus

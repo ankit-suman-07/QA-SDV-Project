@@ -1,6 +1,7 @@
 # V2 demo: "View vehicle" button (design, approved 2026-12-01)
 
-Demo branch only (`emmanuel/integration/v2-e2e-demo`); not for merge.
+Demo-only feature on `emmanuel/integration/v2-e2e-demo` (merges after #76/#80/#81/#82;
+hidden unless the demo config enables it; not in any contract).
 
 ## Intent
 

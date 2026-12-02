@@ -1,4 +1,4 @@
-"""DEMO BRANCH ONLY: loopback gateway for the V2 dashboard.
+"""DEMO ONLY: loopback gateway for the V2 dashboard (used by scripts/v2-e2e-up.sh).
 
 Serves the dashboard files and forwards /api/* to the backend. Only V2 diagnostics
 requests get the backend's action token as a Bearer header, read from a secret file;

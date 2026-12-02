@@ -1,9 +1,12 @@
 # V2 end-to-end demo branch (2026-12-01)
 
-**Branch `emmanuel/integration/v2-e2e-demo` is a demo/fallback branch. It is not for
-merge.** It combines #76, #80, #81 and #82 with the changes below so the full V2 chain
-runs locally on macOS. Changes in Ankit's and Bayan's areas are listed for them to adopt
-or reject in their own PRs.
+**Branch `emmanuel/integration/v2-e2e-demo` adds a local demo layer on top of #76,
+#80, #81 and #82.** Merge plan (2026-12-02): those PRs merge first, in the order
+#76 → #80 → #81 → #82; this branch is then updated from main so it adds only the demo
+layer. Everything it adds is labelled **demo-only**: the `v2-e2e-*` scripts, the
+gateway, and the CARLA view/fault routes and dashboard buttons (hidden unless the demo
+config enables them; not in any contract). Changes in Ankit's and Bayan's areas are
+listed below for their review; nothing here is merged without it.
 
 ## What runs
 

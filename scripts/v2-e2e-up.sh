@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# DEMO BRANCH ONLY (emmanuel/integration/v2-e2e-demo): start the full V2 chain on macOS
+# DEMO ONLY: start the full V2 chain locally on macOS for a demo (not an acceptance run)
 #   CARLA -> adapter -> KUKSA x3 -> MQTT (TLS) -> Velocitas producers -> C5 ingress
 #   -> isolated V2 Ditto -> backend (V2 API + actions routed to CARLA) -> dashboard
 #
