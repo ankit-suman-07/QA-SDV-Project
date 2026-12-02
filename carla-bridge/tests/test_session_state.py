@@ -64,15 +64,15 @@ from session_state import RunnerBusy, world_lock  # noqa: E402
 
 def test_claim_waits_while_another_claim_holds_the_state_lock(tmp_path):
     path = tmp_path / "state.json"
-    with open(tmp_path / "session-state.lock", "a") as held:  # the directory-level lock
-        fcntl.flock(held, fcntl.LOCK_EX)
-        result = {}
-        worker = threading.Thread(target=lambda: result.update(
-            g=claim_session(path, session_id="a", utc_origin=T0)))
-        worker.start()
-        time.sleep(0.2)
-        blocked = worker.is_alive() and not path.exists()
-        fcntl.flock(held, fcntl.LOCK_UN)
+    held = tmp_path / "session-claim.lock"  # the directory's claim file, held by another claim
+    held.write_text("other")
+    result = {}
+    worker = threading.Thread(target=lambda: result.update(
+        g=claim_session(path, session_id="a", utc_origin=T0)))
+    worker.start()
+    time.sleep(0.2)
+    blocked = worker.is_alive() and not path.exists()
+    held.unlink()
     worker.join(2)
     assert blocked and result == {"g": 1}
 
