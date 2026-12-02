@@ -44,7 +44,8 @@ from line_sink import LineSink
 from run_manifest import VEHICLE_IDS, build_manifest, parse_broker_endpoints, session_of
 from scenario_control import ScenarioControl
 from scenario_timeline import due, load_timeline, one_per_vehicle
-from session_state import claim_session, claim_vehicle_sessions, ensure_fresh_state, world_lock
+from session_state import (claim_session, claim_vehicle_sessions, ensure_fresh_state,
+                           ensure_not_per_vehicle, world_lock)
 from sessions_file import load_sessions
 from spectator import chase_pose, parse_spectator
 from vehicle_stream import VehicleStream, pace_delay
@@ -309,6 +310,8 @@ def main(connect=lambda host, port: carla.Client(host, port)):
     state_path = env("SESSION_STATE", "/state/session-state.json")
     if sessions is not None:
         ensure_fresh_state(os.path.dirname(state_path) or ".")  # before any world change
+    else:
+        ensure_not_per_vehicle(os.path.dirname(state_path) or ".")  # no mixed modes
 
     client = connect(env("CARLA_HOST", "host.docker.internal"), int(env("CARLA_PORT", "2000")))
     client.set_timeout(30.0)

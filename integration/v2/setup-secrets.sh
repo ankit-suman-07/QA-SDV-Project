@@ -19,8 +19,14 @@ fi
 
 mkdir "$runtime"
 mkdir "$runtime/mqtt" "$runtime/broker-data" "$runtime/secrets" "$runtime/outboxes"
-for service in c5-ingress adapter-vehicle-001 adapter-vehicle-002 adapter-vehicle-003 \
-    producer-vehicle-001 producer-vehicle-002 producer-vehicle-003; do
+set -- c5-ingress adapter-vehicle-001 adapter-vehicle-002 adapter-vehicle-003 \
+    producer-vehicle-001 producer-vehicle-002 producer-vehicle-003
+if [ "${SDV_ENABLE_NATIVE_DIAGNOSTICS:-0}" = 1 ]; then
+    for vehicle in 001 002 003; do
+        set -- "$@" "diag-client-$vehicle" "diag-server-$vehicle"
+    done
+fi
+for service do
     openssl rand -hex 24 > "$runtime/secrets/$service"
     printf '%s:%s\n' "$service" "$(cat "$runtime/secrets/$service")" >> "$runtime/mqtt/passwords"
 done

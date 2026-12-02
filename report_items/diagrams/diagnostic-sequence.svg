@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
+<title>V2 diagnostic action sequence</title><desc>Example success path for a targeted CARLA scenario action</desc>
+<rect width="1600" height="900" fill="white"/>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+<g font-family="Liberation Sans, sans-serif" fill="black">
+<text x="65" y="82" font-size="49" text-anchor="start" font-weight="bold">V2 diagnostic action sequence</text>
+<text x="65" y="133" font-size="25" text-anchor="start" font-weight="normal">Example success path for a targeted CARLA scenario action</text>
+<polyline points="215,315 605,315" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="605,385 215,385" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="605,455 995,455" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="995,525 1385,525" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1385,595 995,595" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="215,638 605,638" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="605,679 995,679" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="995,720 605,720" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="605,761 215,761" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<rect x="65" y="183" width="300" height="80" fill="white" stroke="black" stroke-width="3"/>
+<text x="215.0" y="231.0" font-size="26" text-anchor="middle" font-weight="bold">Dashboard</text>
+<rect x="455" y="183" width="300" height="80" fill="white" stroke="black" stroke-width="3"/>
+<text x="605.0" y="231.0" font-size="26" text-anchor="middle" font-weight="bold">Spring Boot</text>
+<rect x="845" y="183" width="300" height="80" fill="white" stroke="black" stroke-width="3"/>
+<text x="995.0" y="231.0" font-size="26" text-anchor="middle" font-weight="bold">Scenario executor</text>
+<rect x="1235" y="183" width="300" height="80" fill="white" stroke="black" stroke-width="3"/>
+<text x="1385.0" y="231.0" font-size="26" text-anchor="middle" font-weight="bold">Selected vehicle</text>
+<line x1="215" y1="263" x2="215" y2="775" stroke="black" stroke-dasharray="6 6"/>
+<line x1="605" y1="263" x2="605" y2="775" stroke="black" stroke-dasharray="6 6"/>
+<line x1="995" y1="263" x2="995" y2="775" stroke="black" stroke-dasharray="6 6"/>
+<line x1="1385" y1="263" x2="1385" y2="775" stroke="black" stroke-dasharray="6 6"/>
+<text x="227" y="303" font-size="22" text-anchor="start" font-weight="normal">Submit action</text>
+<text x="227" y="373" font-size="22" text-anchor="start" font-weight="normal">Return action and acceptance</text>
+<text x="617" y="443" font-size="22" text-anchor="start" font-weight="normal">Dispatch with action and trace IDs</text>
+<text x="1007" y="513" font-size="22" text-anchor="start" font-weight="normal">Apply change to selected target</text>
+<text x="1007" y="583" font-size="22" text-anchor="start" font-weight="normal">Confirm applied change</text>
+<text x="227" y="626" font-size="22" text-anchor="start" font-weight="normal">Poll action status</text>
+<text x="617" y="667" font-size="22" text-anchor="start" font-weight="normal">Read correlated result</text>
+<text x="617" y="708" font-size="22" text-anchor="start" font-weight="normal">Return execution result</text>
+<text x="227" y="749" font-size="22" text-anchor="start" font-weight="normal">Show execution outcome</text>
+<line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
+<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Illustrative sequence · Acceptance and observed health recovery are separate from execution success.</text>
+</g></svg>

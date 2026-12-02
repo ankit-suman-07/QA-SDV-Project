@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
+<title>V2 observation data flow</title><desc>The source clock and observation identity survive downstream processing</desc>
+<rect width="1600" height="900" fill="white"/>
+<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
+<g font-family="Liberation Sans, sans-serif" fill="black">
+<text x="65" y="82" font-size="49" text-anchor="start" font-weight="bold">V2 observation data flow</text>
+<text x="65" y="133" font-size="25" text-anchor="start" font-weight="normal">The source clock and observation identity survive downstream processing</text>
+<polyline points="395,262 445,262" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="775,262 825,262" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1155,262 1205,262" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1370,315 1370,450" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1205,502 1155,502" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="825,502 775,502" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="445,502 395,502" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="610,555 610,660" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
+<polyline points="1155,707 1370,707 1370,555" fill="none" stroke="black" stroke-width="3" stroke-dasharray="11 8" marker-end="url(#tip)"/>
+<rect x="65" y="210" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="230.0" y="253.5" font-size="26" text-anchor="middle" font-weight="bold">CARLA observation</text>
+<text x="230.0" y="287.5" font-size="26" text-anchor="middle" font-weight="normal">vehicle, session, frame</text>
+<rect x="445" y="210" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="610.0" y="253.5" font-size="26" text-anchor="middle" font-weight="bold">Adapter validation</text>
+<text x="610.0" y="287.5" font-size="26" text-anchor="middle" font-weight="normal">original source UTC</text>
+<rect x="825" y="210" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="990.0" y="253.5" font-size="26" text-anchor="middle" font-weight="bold">Matched KUKSA</text>
+<text x="990.0" y="287.5" font-size="26" text-anchor="middle" font-weight="normal">distance, validity, speed</text>
+<rect x="1205" y="210" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="1370.0" y="253.5" font-size="26" text-anchor="middle" font-weight="bold">Observation MQTT</text>
+<text x="1370.0" y="287.5" font-size="26" text-anchor="middle" font-weight="normal">companion envelope</text>
+<rect x="65" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="230.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Ditto readback</text>
+<text x="230.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">accepted state</text>
+<rect x="445" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="610.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">C5 ingress</text>
+<text x="610.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">conditional write</text>
+<rect x="825" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="990.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Health MQTT</text>
+<text x="990.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">fault and recovery</text>
+<rect x="1205" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
+<text x="1370.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Velocitas classifier</text>
+<text x="1370.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">freshness and recovery</text>
+<rect x="445" y="660" width="710" height="95" fill="white" stroke="black" stroke-width="3"/>
+<text x="800.0" y="715.5" font-size="26" text-anchor="middle" font-weight="bold">Persistence receipt gates same-observation status</text>
+<line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
+<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Illustrative contract view · Confirm KUKSA writes before publishing the companion observation.</text>
+<text x="65" y="869" font-size="23" text-anchor="start" font-weight="normal">Ingress issues a persistence receipt after confirmed write or accepted exact retry.</text>
+</g></svg>

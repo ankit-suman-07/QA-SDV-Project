@@ -159,7 +159,7 @@ def test_sessions_file_and_a_single_approved_session_are_exclusive(runner_env, m
     assert connected == []
 
 
-@pytest.mark.parametrize("used", ["session-state.json", "session-state-vehicle-002.json"])
+@pytest.mark.parametrize("used", ["session-state.json", "session-state-vehicles.json"])
 def test_used_state_directory_is_refused_before_carla(runner_env, monkeypatch, used):
     (runner_env / used).write_text('{"sessionGeneration": 1, "sessionId": "old", '
                                    '"utcOrigin": "2026-11-28T00:00:00.000000Z"}')
@@ -170,6 +170,14 @@ def test_used_state_directory_is_refused_before_carla(runner_env, monkeypatch, u
     with pytest.raises(ValueError, match="already used"):
         fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
     assert connected == []  # no world mutation or warmup
+
+
+def test_a_legacy_run_on_per_vehicle_state_is_refused_before_carla(runner_env, monkeypatch):
+    (runner_env / "session-state-vehicles.json").write_text("{}")
+    connected = []
+    with pytest.raises(ValueError, match="per-vehicle"):
+        fleet_runner.main(connect=lambda host, port: connected.append(host) or FakeClient(FakeWorld()))
+    assert connected == []  # refused before any world mutation
 
 
 def test_ownership_does_not_depend_on_the_runner_state_directory(runner_env, tmp_path, monkeypatch):

@@ -8,6 +8,8 @@
 # EXPECT_MAP, CARLA_HOST, CARLA_PORT, CONTROL, SCENARIO, BROKER_ENDPOINTS,
 # SESSION_ID, SESSION_GENERATION, SESSIONS_FILE, RUNNER_STATE.
 #   SESSIONS_FILE=<path> distinct authorized generation-1 sessions per vehicle (#73 sessions.json)
+#   CARLA_OWNER_DIR=<dir>  host-level world-ownership directory (default: per user, outside
+#                          every checkout; see README)
 #   SPECTATOR=vehicle-00N  CARLA's window camera follows that vehicle
 #   RUNNER_STATE=<dir>   runner state directory (default carla-bridge/state); use a fresh
 #                        one for an approved generation-1 run
@@ -21,24 +23,38 @@ BRIDGE=$(CDPATH= cd -- "$(dirname -- "$0")" && pwd)
 OUT=${1:-"${BRIDGE}/runs/$(date -u +%Y%m%dT%H%M%SZ)"}
 IMAGE="qa-sdv-carla-client:0.9.15"
 
+# World ownership is host-level: every checkout (clone or worktree) on this machine
+# uses the same directory, so two checkouts cannot drive one CARLA world.
+if [ -n "${CARLA_OWNER_DIR:-}" ]; then
+    OWNERS="${CARLA_OWNER_DIR}"
+elif [ "$(uname -s)" = "Darwin" ]; then
+    OWNERS="${HOME}/Library/Application Support/qa-sdv-carla/owners"
+else
+    OWNERS="${XDG_STATE_HOME:-${HOME}/.local/state}/qa-sdv-carla/owners"
+fi
+if [ -n "${PRINT_OWNER_DIR:-}" ]; then
+    printf '%s\n' "${OWNERS}"
+    exit 0
+fi
+
 STATE="${RUNNER_STATE:-${BRIDGE}/state}"   # persisted session generation; git-ignored
 mkdir -p "${OUT}" "${STATE}"
 OUT=$(CDPATH= cd -- "${OUT}" && pwd)
 STATE=$(CDPATH= cd -- "${STATE}" && pwd)
-OWNERS="${BRIDGE}/owners"   # world ownership; fixed per host, independent of RUNNER_STATE
 mkdir -p "${OWNERS}"
-SESSIONS_MOUNT=""
+SESSIONS_SRC=""
 SESSIONS_PATH=""
 if [ -n "${SESSIONS_FILE:-}" ]; then
     [ -f "${SESSIONS_FILE}" ] || { echo "SESSIONS_FILE ${SESSIONS_FILE} not found" >&2; exit 64; }
-    SESSIONS_MOUNT="-v $(CDPATH= cd -- "$(dirname -- "${SESSIONS_FILE}")" && pwd)/$(basename -- "${SESSIONS_FILE}"):/sessions.json:ro"
+    SESSIONS_SRC="$(CDPATH= cd -- "$(dirname -- "${SESSIONS_FILE}")" && pwd)/$(basename -- "${SESSIONS_FILE}")"
     SESSIONS_PATH="/sessions.json"
 fi
 docker build --platform linux/amd64 -q -t "${IMAGE}" "${BRIDGE}" >/dev/null
 
 # One runner per CARLA world: Docker refuses a second container with this name,
 # atomically, for same-alias starts. The runner itself owns the world by its
-# episode ID (state/world-<episode>.owner), which covers every host alias.
+# episode ID (world-<episode>.owner in the host-level OWNERS directory), which covers
+# every host alias and every checkout on this host.
 WORLD="${CARLA_HOST:-host.docker.internal}-${CARLA_PORT:-2000}"
 NAME="qa-sdv-carla-runner-$(printf '%s' "${WORLD}" | tr -c 'A-Za-z0-9.-' '_')"
 if docker container inspect "${NAME}" >/dev/null 2>&1; then
@@ -56,7 +72,9 @@ if [ -n "${SCENARIO:-}" ]; then
 fi
 
 # shellcheck disable=SC2086
-docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} ${SESSIONS_MOUNT} \
+# Quoted inside the expansion so a sessions path with spaces stays one argument.
+docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} \
+    ${SESSIONS_SRC:+-v "${SESSIONS_SRC}:/sessions.json:ro"} \
     --add-host host.docker.internal:host-gateway \
     -v "${OUT}:/out" \
     -v "${STATE}:/state" \

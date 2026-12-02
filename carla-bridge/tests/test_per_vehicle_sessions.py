@@ -151,3 +151,66 @@ def test_a_write_failing_partway_commits_no_claim(tmp_path, monkeypatch):
     monkeypatch.setattr(session_state.json, "dump", real_dump)
     assert sorted(p.name for p in tmp_path.iterdir() if not p.name.endswith(".lock")) == []
     claim_vehicle_sessions(tmp_path, SESSIONS, T0)  # the run can still claim afterwards
+
+
+# --- one directory-level lock, no mixed legacy/per-vehicle use (review of #76) ---
+
+def _blocks_while_locked(state_dir, claim):
+    """True if `claim` waits while another claim holds the directory's claim file, then completes."""
+    import threading
+    done = threading.Event()
+    lock = state_dir / "session-claim.lock"
+    lock.write_text("held by another claim")
+    worker = threading.Thread(target=lambda: (claim(), done.set()))
+    worker.start()
+    waited = not done.wait(0.3)
+    lock.unlink()
+    worker.join(5)
+    return waited and done.is_set()
+
+
+def test_legacy_and_per_vehicle_claims_share_one_directory_lock(tmp_path):
+    from session_state import claim_session, claim_vehicle_sessions
+    legacy_dir, vehicles_dir = tmp_path / "legacy", tmp_path / "vehicles"
+    legacy_dir.mkdir(), vehicles_dir.mkdir()
+    assert _blocks_while_locked(legacy_dir, lambda: claim_session(
+        legacy_dir / "session-state.json", session_id="s-a", utc_origin=T0))
+    assert _blocks_while_locked(vehicles_dir, lambda: claim_vehicle_sessions(vehicles_dir, SESSIONS, T0))
+
+
+def test_a_legacy_claim_on_per_vehicle_state_is_refused(tmp_path):
+    from session_state import claim_session, claim_vehicle_sessions
+    claim_vehicle_sessions(tmp_path, SESSIONS, T0)
+    with pytest.raises(ValueError, match="per-vehicle"):
+        claim_session(tmp_path / "session-state.json", session_id="s-legacy",
+                      utc_origin=datetime(2026, 12, 2, tzinfo=timezone.utc))
+    assert not (tmp_path / "session-state.json").exists()
+
+
+def test_a_per_vehicle_claim_on_legacy_state_is_refused(tmp_path):
+    from session_state import claim_session, claim_vehicle_sessions
+    claim_session(tmp_path / "session-state.json", session_id="s-legacy", utc_origin=T0)
+    with pytest.raises(ValueError):
+        claim_vehicle_sessions(tmp_path, SESSIONS, T0)
+    assert not (tmp_path / "session-state-vehicles.json").exists()
+
+
+def test_a_held_claim_file_times_out_with_its_name(tmp_path, monkeypatch):
+    import session_state
+    from session_state import claim_session
+    monkeypatch.setattr(session_state, "CLAIM_TIMEOUT_SECONDS", 0.2)
+    (tmp_path / "session-claim.lock").write_text("left by a crashed claim")
+    with pytest.raises(session_state.ClaimBusy, match="session-claim.lock"):
+        claim_session(tmp_path / "session-state.json", session_id="s", utc_origin=T0)
+    assert not (tmp_path / "session-state.json").exists()
+
+
+def test_a_refused_claim_releases_the_claim_file(tmp_path):
+    from session_state import claim_session, claim_vehicle_sessions
+    claim_vehicle_sessions(tmp_path, SESSIONS, T0)
+    with pytest.raises(ValueError):
+        claim_session(tmp_path / "session-state.json", session_id="s", utc_origin=T0)
+    assert not (tmp_path / "session-claim.lock").exists()
+    with pytest.raises(ValueError):
+        claim_vehicle_sessions(tmp_path, SESSIONS, T0)
+    assert not (tmp_path / "session-claim.lock").exists()
