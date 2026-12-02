@@ -11,8 +11,9 @@ A run contains a UTF-8 JSON manifest and a UTF-8 JSONL capture. Link the origina
 sanitized evidence in the run record. Hash the full JSONL bytes, including
 newlines and malformed records, as captureSha256. Order in the file records
 capture order. Use a positive half-open observer window [windowStart, windowEnd)
-in UTC, with an explicit roster of authorized vehicle/session pairs. Each
-vehicle has unique authorized generation and session IDs, with external
+in UTC, with an explicit roster of authorized vehicle/session pairs. Compare
+window boundaries and calculate duration using all supplied fractional UTC digits
+before converting summary numbers to JSON. Each vehicle has unique authorized generation and session IDs, with external
 authorization for successors. A manifest entry cannot prove a cutover.
 Record the exact producer/ingress revision in the run evidence and set
 implementationSha to the capture's implementation revision for recorded
@@ -94,7 +95,10 @@ completed episode with known boundaries, duration is completed recovery
 source UTC minus fault onset source UTC. Confirmed duration requires
 persistence evidence and a sufficiently complete accepted history. An
 unavailable duration is null. Preserve left/right-censored, doubly censored
-and gap-interrupted episodes without inventing a boundary. Link episodes
+and gap-interrupted episodes without inventing a boundary. Close active
+episodes as GAP when observation continuity breaks. An already-active fault
+in the first post-gap observation has an unknown onset. Neither interval
+supplies a duration sample without both verified endpoints. Link episodes
 across a session change only with authorized continuity evidence. Correlated
 confirmed clear execution may support a separate clear-to-recovery duration.
 An empty sample set supplies no mean. Status-only silence is neither a new

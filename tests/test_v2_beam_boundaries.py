@@ -263,3 +263,23 @@ def test_recovery_after_observer_gap_excludes_both_intervals_from_average(tmp_pa
     assert recovery["eligibleCompletedSamples"] == 0
     assert recovery["observedDurationMeanMs"] is None
     assert recovery["exclusionsByReason"] == {"GAP": 1, "LEFT_CENSORED": 1}
+
+
+def test_capture_window_preserves_sub_microsecond_boundary_precision(tmp_path):
+    manifest, rows = fixture("three-vehicle-baseline")
+    manifest.update(windowStart="2026-01-01T00:00:01.0000001Z",
+                    windowEnd="2026-01-01T00:00:01.0000004Z")
+    for row, observed, elapsed in zip(rows[:3], (1, 3, 4), (0, 0.0000002, 0.0000002), strict=True):
+        row["observedAt"] = f"2026-01-01T00:00:01.000000{observed}Z"
+        row["observerElapsedSeconds"] = elapsed
+
+    at_elapsed_end = dict(rows[0], observerElapsedSeconds=0.0000003)
+    before_start = dict(rows[0], observedAt="2026-01-01T00:00:01.0000000Z")
+    context, capture = prepare(tmp_path, manifest, [*rows[:3], at_elapsed_end, before_start])
+    output = tmp_path / "out"
+    result = run_cli(context, capture, output)
+    assert result.returncode == 0, result.stderr
+    summary, details = load_outputs(output)
+    assert summary["captureDurationSeconds"] == 0.0000003
+    assert summary["observedUniqueHealth"] == 2
+    assert details["inputAccounting"]["rejectionReasons"] == {"OUTSIDE_CAPTURE_WINDOW": 3}

@@ -1,5 +1,6 @@
 """Fault episode tracking for one observed vehicle and session history."""
 
+from decimal import Decimal
 from fractions import Fraction
 
 from ditto.mqtt_ingress import timestamp_key
@@ -10,13 +11,14 @@ MAX_RECOVERY_GAP = Fraction(1, 2)
 MIN_RECOVERY_WINDOW = 2
 
 
-def _source_instant(value):
+def utc_instant(value):
     second, fraction = timestamp_key(value)
-    return second, Fraction(f"0.{fraction}") if fraction else Fraction(0)
+    return second, Fraction(Decimal(f"0.{fraction}")) if fraction else Fraction(0)
 
 
-def _source_delta(end, start):
-    return int((end[0] - start[0]).total_seconds()) + end[1] - start[1]
+def utc_delta(end, start):
+    delta = end[0] - start[0]
+    return delta.days * 86_400 + delta.seconds + end[1] - start[1]
 
 
 class EpisodeHistory:
@@ -41,16 +43,16 @@ class EpisodeHistory:
         onset = self.active.pop(fault)
         duration = None
         if completed is not None:
-            end = _source_instant(completed)
+            end = utc_instant(completed)
             if onset is not None:
-                duration = float(_source_delta(end, _source_instant(onset)))
+                duration = float(utc_delta(end, utc_instant(onset)))
             self.recovery_windows.append({
                 **self.identity,
                 "faultCode": fault,
                 "onsetSourceTimestamp": onset,
                 "recoveryStartedAt": self.recovery_start,
                 "completedSourceTimestamp": completed,
-                "recoveryWindowSeconds": float(_source_delta(end, _source_instant(self.recovery_start))),
+                "recoveryWindowSeconds": float(utc_delta(end, utc_instant(self.recovery_start))),
             })
         self.episodes.append({
             **self.identity,
@@ -65,13 +67,13 @@ class EpisodeHistory:
 
     def observe(self, event, observer_elapsed):
         source = event["sourceTimestamp"]
-        now = _source_instant(source)
+        now = utc_instant(source)
         elapsed = None if observer_elapsed is None else Fraction(str(observer_elapsed))
         contiguous = False
         if self.previous is not None:
             previous_source, previous_elapsed = self.previous
             contiguous = (
-                _source_delta(now, previous_source) <= MAX_RECOVERY_GAP
+                utc_delta(now, previous_source) <= MAX_RECOVERY_GAP
                 and elapsed is not None and previous_elapsed is not None
                 and 0 <= elapsed - previous_elapsed <= MAX_RECOVERY_GAP
             )
@@ -83,7 +85,7 @@ class EpisodeHistory:
             self.recovery_start is not None
             and event["health"] == "HEALTHY" and not faults
             and not event["sourceSilent"]
-            and _source_delta(now, _source_instant(self.recovery_start)) >= MIN_RECOVERY_WINDOW
+            and utc_delta(now, utc_instant(self.recovery_start)) >= MIN_RECOVERY_WINDOW
         )
         previous_faults = set(self.active)
         for fault in previous_faults - faults:
@@ -101,7 +103,7 @@ class EpisodeHistory:
 
         if event["recoveryState"] == "IN_PROGRESS" and not event["sourceSilent"]:
             start = event["recoveryStartedAt"]
-            if _source_instant(start) == now:
+            if utc_instant(start) == now:
                 self.recovery_start = start
             elif self.recovery_start != start:
                 self.interrupt_recovery()
@@ -123,7 +125,7 @@ def _summary_timestamp(value):
 
 
 def _optional_instant(value):
-    return (value is not None, _source_instant(value) if value is not None else None)
+    return (value is not None, utc_instant(value) if value is not None else None)
 
 
 def ordered_episodes(episodes):

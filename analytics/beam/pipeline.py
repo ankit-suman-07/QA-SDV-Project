@@ -4,6 +4,7 @@ import argparse
 import csv
 from collections import Counter
 from decimal import Decimal
+from fractions import Fraction
 import hashlib
 import json
 from itertools import combinations
@@ -16,7 +17,7 @@ from apache_beam.runners.direct.direct_runner import BundleBasedDirectRunner
 from apache_beam.runners.runner import PipelineState
 from jsonschema import Draft202012Validator, FormatChecker, ValidationError
 
-from analytics.beam.episodes import EpisodeHistory, ordered_episodes
+from analytics.beam.episodes import EpisodeHistory, ordered_episodes, utc_delta, utc_instant
 from ditto.c5_fingerprint import (
     _finite_float,
     _reject_nonfinite,
@@ -25,7 +26,6 @@ from ditto.c5_fingerprint import (
     validate_status_reference,
 )
 from ditto.mqtt_ingress import EventError, timestamp_key
-from scripts.v1_dev.contract import parse_timestamp
 
 
 SOURCE_FILES = (Path(__file__), Path(__file__).with_name("episodes.py"))
@@ -79,12 +79,13 @@ def _rejection(category, reason, count=1):
 
 
 class ParseCapture(beam.DoFn):
-    def __init__(self, sessions, start, end, receipts_captured, status_captured):
+    def __init__(self, sessions, start, end, duration, receipts_captured, status_captured):
         self.sessions = sessions
         self.receipts_captured = receipts_captured
         self.status_captured = status_captured
         self.start = start
         self.end = end
+        self.duration = duration
 
     def setup(self):
         self.validator = _validator("capture-row")
@@ -112,10 +113,10 @@ class ParseCapture(beam.DoFn):
             if type(generation) is not int or (session, generation) not in self.sessions[vehicle]:
                 raise EventError("UNAUTHORIZED_SESSION")
             if "observedAt" in row:
-                if not self.start <= parse_timestamp(row["observedAt"]) < self.end:
+                if not self.start <= utc_instant(row["observedAt"]) < self.end:
                     raise EventError("OUTSIDE_CAPTURE_WINDOW")
             if "observerElapsedSeconds" in row:
-                if not 0 <= row["observerElapsedSeconds"] < (self.end - self.start).total_seconds():
+                if not 0 <= Fraction(str(row["observerElapsedSeconds"])) < self.duration:
                     raise EventError("OUTSIDE_CAPTURE_WINDOW")
 
             if boundary == "healthReceipt":
@@ -283,7 +284,7 @@ def _summary(counts, manifest, duration, episodes):
         confirmed_total = sum(confirmed.values())
         confirmed_coverage = {"seen": sum(bool(count) for count in confirmed.values()),
                               "expected": len(confirmed)}
-        confirmed_rate = confirmed_total / duration
+        confirmed_rate = float(confirmed_total / duration)
         limitations.remove("HEALTH_PERSISTENCE_UNAVAILABLE")
 
     status_captured = manifest["evidence"]["status"] == "CAPTURED"
@@ -297,7 +298,7 @@ def _summary(counts, manifest, duration, episodes):
 
     return {
         **{key: value for key, value in manifest.items() if key != "authorizedSessions"},
-        "captureDurationSeconds": duration,
+        "captureDurationSeconds": float(duration),
         "observedHealthByVehicle": observed,
         "confirmedHealthByVehicle": confirmed,
         "observedVehicleCoverage": {"seen": sum(bool(count) for count in observed.values()),
@@ -305,7 +306,7 @@ def _summary(counts, manifest, duration, episodes):
         "confirmedVehicleCoverage": confirmed_coverage,
         "observedUniqueHealth": unique,
         "confirmedUniqueHealth": confirmed_total,
-        "observedUniqueHealthPerSecond": unique / duration,
+        "observedUniqueHealthPerSecond": float(unique / duration),
         "acceptedUniqueHealthPerSecond": confirmed_rate,
         "observedUniqueStatus": counts.get("status_unique", 0) if status_captured else None,
         "duplicateHealthDeliveries": counts.get("duplicates", 0),
@@ -405,9 +406,9 @@ def run_capture(*, manifest_path, capture_path, status_projection_path=None,
                 or any(type(generation) is not int for generation in generations)):
             raise ValueError(f"Ambiguous session authorization for {vehicle}")
         sessions[vehicle] = {(item["sessionId"], item["sessionGeneration"]) for item in authorized}
-    start = parse_timestamp(manifest["windowStart"])
-    end = parse_timestamp(manifest["windowEnd"])
-    duration = (end - start).total_seconds()
+    start = utc_instant(manifest["windowStart"])
+    end = utc_instant(manifest["windowEnd"])
+    duration = utc_delta(end, start)
     if duration <= 0:
         raise ValueError("Capture window must have positive duration.")
 
@@ -420,7 +421,7 @@ def run_capture(*, manifest_path, capture_path, status_projection_path=None,
 
         pipeline = beam.Pipeline(runner=BundleBasedDirectRunner())
         rows = pipeline | beam.Create([str(source)]) | beam.FlatMap(_capture_lines)
-        parsed = (rows | beam.ParDo(ParseCapture(sessions, start, end, receipts_captured, status_captured))
+        parsed = (rows | beam.ParDo(ParseCapture(sessions, start, end, duration, receipts_captured, status_captured))
                   .with_outputs("rejects", "receipts", "status_history", main="health"))
         health = (parsed.health | "Group health identities" >> beam.GroupByKey()
                   | beam.ParDo(DeduplicateHealth()).with_outputs("counts", "status_history", main="eligible"))
