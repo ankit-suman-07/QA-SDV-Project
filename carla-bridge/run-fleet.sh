@@ -10,6 +10,7 @@
 #   SESSIONS_FILE=<path> distinct authorized generation-1 sessions per vehicle (#73 sessions.json)
 #   CARLA_OWNER_DIR=<dir>  host-level world-ownership directory (default: per user, outside
 #                          every checkout; see README)
+#   SPECTATOR=vehicle-00N  CARLA's window camera follows that vehicle
 #   RUNNER_STATE=<dir>   runner state directory (default carla-bridge/state); use a fresh
 #                        one for an approved generation-1 run
 #   CONTROL=1          serve the scenario provider on 127.0.0.1:8191-8193
@@ -91,6 +92,7 @@ docker run --rm --name "${NAME}" --platform linux/amd64 ${PORTS} \
     -e SESSION_ID="${SESSION_ID:-}" \
     -e SESSION_GENERATION="${SESSION_GENERATION:-}" \
     -e SESSIONS_FILE="${SESSIONS_PATH}" \
+    -e SPECTATOR="${SPECTATOR:-}" \
     -e EXPECT_MAP="${EXPECT_MAP:-Town10HD_Opt}" \
     "${IMAGE}"
 
