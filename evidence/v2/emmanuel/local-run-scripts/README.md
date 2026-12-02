@@ -36,6 +36,23 @@ existing workloads; the spectator setting depended on #81.
   → 1081 passed, 2 skipped (ignored modules need generated protobuf files built in CI).
 - `bash -n scripts/local-up.sh`: no syntax errors.
 
+## Pre-push review fixes (2026-12-02)
+
+- The runner record was written right after launching `run-fleet.sh`, so a launch
+  that failed (another runner took the world, a build error) could still name a
+  container this run never created. It is now written only after the scenario
+  provider is up, while this launch's process is still running and the container
+  exists; otherwise `local-up.sh` stops with an error.
+- The runner name was hard-coded for the default world. It is now derived exactly as
+  `run-fleet.sh` derives it, so `CARLA_HOST` / `CARLA_PORT` overrides are honoured.
+  Test: `tests/test_local_up_runner_name.py` (default, host/port override, a host with
+  a space); failed before the change.
+- An empty pid file no longer stops `local-up.sh` under `set -e`.
+- Markers persist until `local-down.sh` runs: a project or CARLA that an earlier
+  `local-up.sh` started is still stopped by the next `local-down.sh`. Pid files in the
+  old format (no marker) are removed without stopping anything.
+- Suite, same command: 1084 passed, 2 skipped.
+
 ## Not checked
 
 - `local-up.sh` was not run live after these changes (no test drives it end to end);

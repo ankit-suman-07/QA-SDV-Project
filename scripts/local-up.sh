@@ -23,7 +23,9 @@ V1_RUNTIME="${V1_RUNTIME:-$HOME/Library/Application Support/qa-sdv-v1/runtime}"
 PYTHON="${V1_PYTHON:-$V1_RUNTIME/venv-3.12/bin/python}"
 CARLA_APP="${CARLA_APP:-$HOME/Applications/Sikarugir/Carla.app}"
 CLIENT_IMAGE="qa-sdv-carla-client:0.9.15"
-RUNNER_NAME="qa-sdv-carla-runner-host.docker.internal-2000"   # run-fleet.sh's name for this world
+# The fleet runner container name, derived exactly as carla-bridge/run-fleet.sh does.
+RUNNER_WORLD="${CARLA_HOST:-host.docker.internal}-${CARLA_PORT:-2000}"
+RUNNER_NAME="qa-sdv-carla-runner-$(printf '%s' "${RUNNER_WORLD}" | tr -c 'A-Za-z0-9.-' '_')"
 ALLOWED_KEYS="SDV_DITTO_USERNAME SDV_DITTO_PASSWORD SDV_V1_FLEET_USERNAME SDV_V1_FLEET_PASSWORD CARLA_SESSIONS_FILE CARLA_SPECTATOR"
 
 WANT_V1=1 WANT_CARLA=1 WANT_FLEET=0 CHECK_ONLY=0
@@ -33,6 +35,7 @@ for arg in "$@"; do
         --no-v1) WANT_V1=0 ;;
         --fleet) WANT_FLEET=1 ;;
         --check-env) CHECK_ONLY=1 ;;
+        --print-runner-name) printf '%s\n' "$RUNNER_NAME"; exit 0 ;;  # for tests
         *) echo "unknown option: $arg" >&2; exit 64 ;;
     esac
 done
@@ -92,7 +95,7 @@ start_bg() {  # start_bg <name> <marker> <command...>; skip if our process is al
     # line still contains the marker, so a reused pid is never killed.
     local name=$1 marker=$2; shift 2
     local pid_file="$RUN_DIR/$name.pid" pid=""
-    [ -f "$pid_file" ] && read -r pid _ < "$pid_file"
+    [ -f "$pid_file" ] && { read -r pid _ < "$pid_file" || true; }
     if [ -n "$pid" ] && ps -p "$pid" -o command= 2>/dev/null | grep -qF -- "$marker"; then
         say "[running] $name (pid $pid)"
         return 0
@@ -235,8 +238,15 @@ if [ "$WANT_CARLA" = 1 ]; then
             ${CARLA_SPECTATOR:+SPECTATOR="$CARLA_SPECTATOR"} CONTROL=1 DURATION_SECONDS=0 \
             RUNNER_STATE="$state" SESSIONS_FILE="${CARLA_SESSIONS_FILE:-}" \
             sh carla-bridge/run-fleet.sh
-        echo "$RUNNER_NAME" > "$RUN_DIR/runner-container"   # local-down.sh stops only this one
         wait_until 240 "CARLA fleet scenario provider" port_open 8191
+        # Record the runner only if this launch is still running and the container exists:
+        # Docker refuses a second container with this name, so it is the one we started.
+        read -r fleet_pid _ < "$RUN_DIR/carla-fleet.pid" || true
+        if kill -0 "${fleet_pid:-0}" 2>/dev/null && docker container inspect "$RUNNER_NAME" >/dev/null 2>&1; then
+            echo "$RUNNER_NAME" > "$RUN_DIR/runner-container"   # local-down.sh stops only this one
+        else
+            fail "the CARLA fleet run did not start (see .local-run/carla-fleet.log)"
+        fi
     fi
 fi
 
