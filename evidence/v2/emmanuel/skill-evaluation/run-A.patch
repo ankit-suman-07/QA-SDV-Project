@@ -1,0 +1,265 @@
+From 581aad74492cd22b085de978b44d9dc6c9a99c83 Mon Sep 17 00:00:00 2001
+From: Emmanuel Adegboye <101560551+Detola12@users.noreply.github.com>
+Date: Wed, 2 Dec 2026 19:21:07 -0500
+Subject: [PATCH] fix: roll back partial obstruction injection and confirm
+ braking evidence by tick
+
+---
+ carla-bridge/src/fleet_runner.py            | 69 ++++++++++++++++-----
+ carla-bridge/tests/test_obstruction_road.py | 54 ++++++++++++++++
+ carla-bridge/tests/test_scenario_tick.py    | 50 +++++++++++++++
+ 3 files changed, 159 insertions(+), 14 deletions(-)
+
+diff --git a/carla-bridge/src/fleet_runner.py b/carla-bridge/src/fleet_runner.py
+index d03917a..0131874 100644
+--- a/carla-bridge/src/fleet_runner.py
++++ b/carla-bridge/src/fleet_runner.py
+@@ -143,12 +143,37 @@ class ScenarioWorld:
+         self.vehicles = {vid: (actor, sensor) for vid, actor, sensor, _ in vehicles}
+         self.mounts = mounts
+         self.props, self.dropout, self.degraded = {}, set(), {}
++        self.stray = []  # props of failed injections that could not be destroyed
+         self.obstacles = {}  # vid -> {"manual": bool, "braking": bool, "stopped": bool}
+         self.last_target = None  # last vehicle an inject/clear named (SPECTATOR=auto)
+ 
+     def active(self, vid):
+         return vid in self.obstacles
+ 
++    def control_flags(self):
++        """Snapshot of the takeover/braking/stopped flags, to undo unconfirmed control()."""
++        return {vid: dict(state) for vid, state in self.obstacles.items()}
++
++    def restore_control_flags(self, snapshot):
++        for vid, flags in snapshot.items():
++            if vid in self.obstacles:
++                self.obstacles[vid].update(flags)
++
++    def _roll_back_injection(self, vid, prop, actor):
++        """Undo a partly applied injection so a retry starts from a clean world."""
++        self.props.pop(vid, None)
++        self.obstacles.pop(vid, None)
++        try:
++            destroyed = prop.destroy()
++        except RuntimeError:
++            destroyed = False
++        if not destroyed:
++            self.stray.append(prop)  # still ours: removed at run-end cleanup
++        try:
++            actor.set_autopilot(False)
++        except RuntimeError:
++            pass
++
+     def advance(self, frame, simulation_seconds):
+         return []  # road obstruction changes come from control(), not a schedule
+ 
+@@ -202,7 +227,7 @@ class ScenarioWorld:
+         return lines
+ 
+     def owned(self):
+-        return list(self.props.values()) + [sensor for sensor, _ in self.degraded.values()]
++        return list(self.props.values()) + self.stray + [sensor for sensor, _ in self.degraded.values()]
+ 
+     def frames_for(self, vid, frames):
+         return self.degraded[vid][1] if vid in self.degraded else frames
+@@ -248,13 +273,17 @@ class ScenarioWorld:
+                     carla.Transform(spot.location, carla.Rotation(yaw=spot.rotation.yaw)))
+                 self.props[vid] = prop
+                 self.obstacles[vid] = {"manual": False, "braking": False, "stopped": False}
+-                traffic = self.traffic()
+-                actor.set_autopilot(True, traffic.get_port())
+-                path = [w[0].transform.location for d in (5.0, 10.0, 15.0, 20.0, 25.0)
+-                        if d < reach and (w := lane.next(d))]
+-                if hasattr(traffic, "set_path"):
+-                    traffic.set_path(actor, path)
+-                traffic.set_desired_speed(actor, CRUISE_KMH)
++                try:
++                    traffic = self.traffic()
++                    actor.set_autopilot(True, traffic.get_port())
++                    path = [w[0].transform.location for d in (5.0, 10.0, 15.0, 20.0, 25.0)
++                            if d < reach and (w := lane.next(d))]
++                    if hasattr(traffic, "set_path"):
++                        traffic.set_path(actor, path)
++                    traffic.set_desired_speed(actor, CRUISE_KMH)
++                except RuntimeError as error:
++                    self._roll_back_injection(vid, prop, actor)
++                    return False, line("LIDAR_OBSTRUCTION", "FAILED", {"error": str(error)})
+                 loc, car = spot.location, actor.get_transform()
+                 return True, line("LIDAR_OBSTRUCTION", "INJECTED",
+                                   {"distanceMeters": self._gap(vid, spot.location),
+@@ -312,7 +341,8 @@ class ScenarioWorld:
+         raise ValueError(f"unknown action {action}")
+ 
+ 
+-def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds):
++def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, next_seconds,
++                   measured=None):
+     """Apply this tick's changes, tick, then confirm them.
+ 
+     Timeline steps go first; a vehicle a step touched takes no HTTP change this
+@@ -321,7 +351,15 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
+     truth and the HTTP actions reported SUCCEEDED. If the tick raises or lands on
+     another frame, nothing is recorded as confirmed and each action is FAILED;
+     a raised error propagates. Returns the frame the tick produced.
++
++    `measured` (vehicle -> last front distance) lets obstructed cars take over and
++    brake first; those TAKEOVER/BRAKING/STOPPED lines are confirmed like the rest.
++    A tick that lands on another frame discards them and restores the control flags
++    so the transitions are reported again.
+     """
++    flags, steering = scenario_world.control_flags() if measured is not None else None, []
++    for vid in VEHICLE_IDS if measured is not None else ():
++        steering.extend(scenario_world.control(vid, measured[vid], next_frame, next_seconds))
+     touched = {step.vehicle_id for step in steps}
+     applied = []  # (vehicle, control or None, change or None, ok, ground line)
+     for ok, ground in scenario_world.advance(next_frame, next_seconds):
+@@ -347,6 +385,11 @@ def apply_and_tick(world, scenario_world, controls, steps, truth, next_frame, ne
+                                  world_active=scenario_world.active(vid))
+         raise
+     verified = wanted == next_frame
++    if verified:
++        for ground in steering:
++            truth.write(ground)
++    elif flags is not None:
++        scenario_world.restore_control_flags(flags)
+     for vid, control, change, ok, ground in applied:
+         if ok and verified:
+             truth.write(ground)
+@@ -538,12 +581,10 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
+                 # At most one change per vehicle per tick: the rest wait a tick.
+                 now, later = one_per_vehicle(due(timeline, next_simulation))
+                 timeline[:0] = later
+-                for vid in VEHICLE_IDS:  # an obstructed car slows/stops from its own reading
+-                    for ground in scenario_world.control(vid, measured[vid], next_frame,
+-                                                         next_seconds):
+-                        truth.write(ground)
++                # An obstructed car slows/stops from its own reading; its evidence is
++                # written only once the tick confirms the frame.
+                 wanted = apply_and_tick(world, scenario_world, controls, now, truth,
+-                                        next_frame, next_seconds)
++                                        next_frame, next_seconds, measured=measured)
+                 watched = camera_target(spectator, scenario_world.last_target)
+                 if watched is not None:
+                     follow(world, next(a for v, a, _, _ in vehicles if v == watched))
+diff --git a/carla-bridge/tests/test_obstruction_road.py b/carla-bridge/tests/test_obstruction_road.py
+index f8f6dff..3dec39a 100644
+--- a/carla-bridge/tests/test_obstruction_road.py
++++ b/carla-bridge/tests/test_obstruction_road.py
+@@ -229,3 +229,57 @@ def test_the_last_targeted_vehicle_is_remembered(sw):
+     assert sw.last_target == "vehicle-003"
+     sw.apply("vehicle-001", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)  # even a no-op
+     assert sw.last_target == "vehicle-001"
++
++
++# Partial injection failure: the prop is spawned before the car is handed to the
++# Traffic Manager, so a failure there must not leave a half-injected obstruction.
++
++def fail_traffic_once(sw, monkeypatch, name):
++    calls = []
++    original = getattr(sw.tm, name)
++
++    def flaky(*args, **kwargs):
++        calls.append(name)
++        if len(calls) == 1:
++            raise RuntimeError(f"{name} failed")
++        return original(*args, **kwargs)
++    monkeypatch.setattr(sw.tm, name, flaky)
++
++
++@pytest.mark.parametrize("step", ["set_path", "set_desired_speed"])
++def test_failed_injection_rolls_back_so_a_retry_is_not_a_false_noop(sw, monkeypatch, step):
++    fail_traffic_once(sw, monkeypatch, step)
++    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
++    assert not ok and event(raw)["event"] == "FAILED"
++    first_prop = sw.world.spawned[0][0]
++    assert first_prop.destroyed                       # no orphan obstruction left in CARLA
++    assert not sw.active("vehicle-002") and sw.owned() == []
++    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("b", "t"), 2, 10.1)
++    assert ok and event(raw)["event"] == "INJECTED"   # the retry really injects
++    assert sw.active("vehicle-002") and len(sw.owned()) == 1
++
++
++def test_failed_injection_whose_prop_cannot_be_destroyed_stays_owned_for_cleanup(sw, monkeypatch):
++    fail_traffic_once(sw, monkeypatch, "set_desired_speed")
++    original = sw.world.spawn_actor
++
++    def stubborn(blueprint, tf, attach_to=None):
++        prop = original(blueprint, tf, attach_to)
++        prop.destroy = lambda: False
++        return prop
++    sw.world.spawn_actor = stubborn
++    ok, _ = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
++    assert not ok and not sw.active("vehicle-002")
++    assert sw.owned() == [sw.world.spawned[0][0]]     # still reported for run-end cleanup
++
++
++# Braking/takeover evidence is only confirmed by the tick that follows control().
++
++def test_control_flags_can_be_restored_so_unconfirmed_transitions_are_reported_again(sw):
++    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.0)
++    snapshot = sw.control_flags()
++    first = sw.control("vehicle-002", 3.8, 2, 10.1)
++    assert [event(l)["event"] for l in first] == ["TAKEOVER", "BRAKING"]
++    sw.restore_control_flags(snapshot)
++    again = sw.control("vehicle-002", 3.8, 3, 10.2)
++    assert [event(l)["event"] for l in again] == ["TAKEOVER", "BRAKING"]
+diff --git a/carla-bridge/tests/test_scenario_tick.py b/carla-bridge/tests/test_scenario_tick.py
+index a213f9f..b6f5f01 100644
+--- a/carla-bridge/tests/test_scenario_tick.py
++++ b/carla-bridge/tests/test_scenario_tick.py
+@@ -123,3 +123,53 @@ def test_timeline_step_ground_truth_waits_for_the_verified_tick():
+         apply_and_tick(world, FakeScenarioWorld(), {}, [step],
+                        types.SimpleNamespace(write=truth.append), FRAME, 50.0)
+     assert truth == []
++
++
++class SteeringWorld(FakeScenarioWorld):
++    """Emits a BRAKING transition from control() and records flag restores."""
++
++    def __init__(self):
++        super().__init__()
++        self.control_calls, self.restored = [], False
++
++    def control_flags(self):
++        return "snapshot"
++
++    def restore_control_flags(self, snapshot):
++        self.restored = snapshot
++
++    def control(self, vid, distance, frame, seconds):
++        self.control_calls.append((vid, distance, frame))
++        return [json.dumps({"vehicleId": vid, "event": "BRAKING", "frame": frame})] \
++            if vid == "vehicle-002" else []
++
++
++def steer_tick(**tick):
++    truth = []
++    scenario = SteeringWorld()
++    world = TickWorld(ScenarioControl("vehicle-002"), **tick)
++    world.control.handle_result = lambda action_id: (404, {})
++    measured = {"vehicle-001": None, "vehicle-002": 3.8, "vehicle-003": None}
++    error = None
++    try:
++        apply_and_tick(world, scenario, {}, [], types.SimpleNamespace(write=truth.append),
++                       FRAME, 50.0, measured=measured)
++    except RuntimeError as raised:
++        error = raised
++    return truth, scenario, error
++
++
++def test_braking_evidence_is_written_only_after_the_frame_is_confirmed():
++    truth, scenario, _ = steer_tick()
++    assert [json.loads(l)["event"] for l in truth] == ["BRAKING"]
++    assert scenario.control_calls[1] == ("vehicle-002", 3.8, FRAME) and not scenario.restored
++
++
++def test_braking_evidence_is_not_written_when_the_tick_fails():
++    truth, _, error = steer_tick(fails=True)
++    assert isinstance(error, RuntimeError) and truth == []
++
++
++def test_braking_evidence_is_withheld_and_state_restored_on_another_frame():
++    truth, scenario, _ = steer_tick(frame=FRAME + 1)
++    assert truth == [] and scenario.restored == "snapshot"
+-- 
+2.54.0 (Apple Git-157)
+
