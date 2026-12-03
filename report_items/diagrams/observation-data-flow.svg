@@ -21,26 +21,26 @@
 <text x="610.0" y="253.5" font-size="26" text-anchor="middle" font-weight="bold">Adapter validation</text>
 <text x="610.0" y="287.5" font-size="26" text-anchor="middle" font-weight="normal">original source UTC</text>
 <rect x="825" y="210" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="990.0" y="253.5" font-size="26" text-anchor="middle" font-weight="bold">Matched KUKSA</text>
+<text x="990.0" y="253.5" font-size="26" text-anchor="middle" font-weight="bold">KUKSA writes confirmed</text>
 <text x="990.0" y="287.5" font-size="26" text-anchor="middle" font-weight="normal">distance, validity, speed</text>
 <rect x="1205" y="210" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
 <text x="1370.0" y="253.5" font-size="26" text-anchor="middle" font-weight="bold">Observation MQTT</text>
-<text x="1370.0" y="287.5" font-size="26" text-anchor="middle" font-weight="normal">companion envelope</text>
+<text x="1370.0" y="287.5" font-size="26" text-anchor="middle" font-weight="normal">adapter publishes it</text>
 <rect x="65" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="230.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Ditto readback</text>
-<text x="230.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">accepted state</text>
+<text x="230.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Ditto individual twin</text>
+<text x="230.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">commit or exact retry</text>
 <rect x="445" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
 <text x="610.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">C5 ingress</text>
 <text x="610.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">conditional write</text>
 <rect x="825" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="990.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Health MQTT</text>
-<text x="990.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">fault and recovery</text>
+<text x="990.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Health and status MQTT</text>
+<text x="990.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">status retains identity</text>
 <rect x="1205" y="450" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
 <text x="1370.0" y="493.5" font-size="26" text-anchor="middle" font-weight="bold">Velocitas classifier</text>
 <text x="1370.0" y="527.5" font-size="26" text-anchor="middle" font-weight="normal">freshness and recovery</text>
 <rect x="445" y="660" width="710" height="95" fill="white" stroke="black" stroke-width="3"/>
-<text x="800.0" y="715.5" font-size="26" text-anchor="middle" font-weight="bold">Persistence receipt gates same-observation status</text>
+<text x="800.0" y="715.5" font-size="26" text-anchor="middle" font-weight="bold">MQTT health receipt unlocks status for that observation</text>
 <line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
-<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Illustrative contract view · Confirm KUKSA writes before publishing the companion observation.</text>
+<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Persistence-gated flow · PUBACK alone gives no evidence of a Ditto write.</text>
 <text x="65" y="869" font-size="23" text-anchor="start" font-weight="normal">Ingress issues a persistence receipt after confirmed write or accepted exact retry.</text>
 </g></svg>

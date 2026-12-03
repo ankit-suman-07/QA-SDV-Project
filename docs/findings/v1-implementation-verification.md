@@ -366,3 +366,14 @@ Original live-wrapper summary FAIL/exit1 is retained and qualified as a gate-cou
 instrumentation error; selected-gate independent review passes. Historical candidate
 results remain candidate evidence. PR47 targets main; temporary PR48 remains unmerged.
 Human decisions/provenance/report-video gates stay open; no full acceptance/tag claim.
+
+## Current main regression reference — December 2, 2026
+
+At `f52271e72a21b844b333adae697af0ea92bb228d`, the real two-vehicle core
+and offline acceptance controls passed, along with the standard checks and
+synthetic integration. The provider and health-app images published. The
+older Linux lifecycle artifacts remain the evidence for the V1 Kanto pilot.
+The current CI runs cover V1 and synthetic integration. Joined V2 and
+CARLA-backed Kanto acceptance remain separate.
+
+[Current CI and publication record](../../report_items/verification/README.md)
