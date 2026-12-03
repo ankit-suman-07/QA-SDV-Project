@@ -679,6 +679,9 @@ section 10 restart and stop, plus CARLA:
    `started-carla` if it opened CARLA, and the name of the one fleet runner container it
    started. Ditto, edge services, CARLA or runners that were already running are left
    as they are, and the apps are not restarted then.
+   After a failed `local-up.sh`, run `local-down.sh` before starting anything by hand:
+   a project is recorded just before `docker compose up`, so the next `local-down.sh`
+   stops it even if it was later started outside the script.
    `CARLA_SPECTATOR` (`vehicle-00N` or `auto`) is passed only when set and needs the
    runner from #80/#81; unset, the CARLA window camera is not moved.
    Optional environment overrides: `V1_RUNTIME`, `V1_PYTHON` and `V1_JAVA_HOME` (a

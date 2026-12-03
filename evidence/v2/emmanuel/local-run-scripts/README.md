@@ -84,7 +84,9 @@ existing workloads; the spectator setting depended on #81.
   `main`, `run-fleet.sh` reads `RUNNER_STATE`/`SESSIONS_FILE` and resolves the host-level
   owner directory that `local-down.sh` now checks.
 - Suite on `82da050`: `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py --ignore-glob='*test_v2_beam*'`
-  → 1142 passed, 2 skipped. The Beam test modules from #87 need `jsonschema`, which the
+  → 1142 passed, 2 skipped, 9 deselected (the `integration` marker). The Beam test modules from #87 need `jsonschema`, which the
   local venv lacks and CI installs. *Correction:* the merge commit message of `82da050`
   quotes "3 errors"; that run's `--ignore` flags did not exclude the Beam modules, so
   their import errors were counted. The result above is the corrected run.
+  The Beam modules were therefore not run locally; the PR's CI run (Python unit tests
+  job) is the check that covers them at this revision.
