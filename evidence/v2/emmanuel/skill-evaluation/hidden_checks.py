@@ -3,7 +3,8 @@
 They use only APIs present at the start commit 421606c (ScenarioWorld.apply and
 apply_and_tick) and the road-obstruction test fixtures, so any reasonable fix of
 Ankit's #81 findings can be checked without depending on new names.
-Copy into carla-bridge/tests/ of a finished run and run with pytest.
+Copy into carla-bridge/tests/test_hidden_checks.py of a finished run and run with
+pytest. Named without the test_ prefix here so the repository suite does not collect it.
 """
 
 import json

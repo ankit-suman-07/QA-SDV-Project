@@ -38,7 +38,7 @@ the team's [verified course references](../../task-1/course-references.md).
   `pytest -q carla-bridge/tests` with the project venv; commit on `work`.
 - **Settings:** Claude Code subagents (general-purpose), model `sonnet` for both, same
   tools and permissions, launched in parallel, no human intervention during the runs.
-- **Hidden checks** ([test_hidden_checks.py](test_hidden_checks.py), not shown to the
+- **Hidden checks** ([hidden_checks.py](hidden_checks.py), not shown to the
   agents): behaviour through APIs present at `421606c` (`apply`, `apply_and_tick`).
   Calibrated: 3/3 fail at `421606c`, 3/3 pass at the real fix (`d6d51e1`).
 - **Blind grading:** a fresh review agent (project reviewer, read-only) graded both diffs
