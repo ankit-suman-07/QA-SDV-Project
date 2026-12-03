@@ -48,6 +48,8 @@ components in m/s. Each must be finite and numeric, excluding booleans.
 The derived speed must be finite and representable as a VSS float. Omit the
 field when motion is unknown. Existing LiDAR-only envelopes remain valid.
 [Motion example](../tests/fixtures/v2/observations/vehicle-001-motion.json).
+The publisher may add [supporting telemetry 1.0.0](v2-backend-telemetry.md#supporting-telemetry-100)
+to the companion under the optional `supportingTelemetry` field.
 
 Each session manifest contains simulation origin and UTC origin. Convert:
 `sourceUTC = utcOrigin + (simulationSeconds - simulationOrigin)`.
@@ -121,7 +123,9 @@ input. Omitted motion leaves speed unpublished. Existing battery
 `Vehicle.Chassis.Axle.Row1.Wheel.Left.Tire.Pressure` (uint16 kPa) may stay SYNTHETIC.
 Preserve existing VSS types; validate against broker metadata. Convert legacy psi
 explicitly using 6.894757293168 kPa/psi and existing whole-kPa rounding; label each
-supporting value's provenance, never present synthetic values as CARLA sensors.
+supporting value's provenance. The supporting binding also preserves the
+project coolant-pressure overlay. All four synthetic readings use the
+parent observation's source UTC and do not affect classification.
 
 Reuse V1 thresholds/codes: ≤5 CRITICAL obstruction, >5 through 10 WARNING
 obstruction, >10 HEALTHY/no faults; unavailable CRITICAL sensor failure (priority).
@@ -334,7 +338,7 @@ validated wire envelope into `payload`, preserving field presence:
 
 | `messageType` | Payload fields |
 |---|---|
-| `v2-health-observation` | `vehicleId`, `eventId`, `sessionId`, `sessionGeneration`, `sequence`, `frame`, `simulationSeconds`, `sourceTimestamp`, `processingTimestamp`, `provenance`, `lidar` (including `distanceMeters` and `sensorAvailable`), `health`, `faults`, `recoveryState`, `recoveryStartedAt`, `sourceSilent`, and optional `actionId` and `traceId` as a pair and `velocityMetersPerSecond` with `x`, `y`, `z` when present. |
+| `v2-health-observation` | `vehicleId`, `eventId`, `sessionId`, `sessionGeneration`, `sequence`, `frame`, `simulationSeconds`, `sourceTimestamp`, `processingTimestamp`, `provenance`, `lidar` (including `distanceMeters` and `sensorAvailable`), `health`, `faults`, `recoveryState`, `recoveryStartedAt`, `sourceSilent`, and optional `actionId` and `traceId` as a pair and `velocityMetersPerSecond` with `x`, `y`, `z` when present, and optional `supportingTelemetry` in full. |
 | `v2-status` | `vehicleId`, `sessionId`, `sessionGeneration`, `statusEventId`, `statusRevision`, `evaluationTimestamp`, `observationRef` (exactly `eventId`, `sequence`, `frame`, `sourceTimestamp`), `recoveryState`, `recoveryStartedAt`, `sourceSilent`, `health`, `faults`. |
 
 Reject unknown wire fields, including `packetId`, `brokerTimestamp`,

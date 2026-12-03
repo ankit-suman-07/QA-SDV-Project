@@ -91,6 +91,12 @@ capture time or fleet generatedAt as observation identity. A browser
 projection must match the corresponding meaning of the API state, including
 availability. Retain original DOM/screenshots separately.
 
+When the companion includes supporting telemetry, capture its confirmed
+non-null VSS writes in the KUKSA signals map, the original block in health
+and Ditto, and the projected values and per-signal provenance in the API.
+The verifier permits that additive companion block while requiring the
+original source fields and timestamps to match. Older captures remain valid.
+
 The owner manifest uses the [session mapping shape](../../tests/fixtures/v2/observations/session-manifest.json),
 with the real UTC anchor and all three broker mappings. In the first phase,
 actorId/sensorId may be null for the inactive vehicles. Use actual assigned

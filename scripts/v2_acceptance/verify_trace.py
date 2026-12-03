@@ -7,6 +7,9 @@ import sys
 from collections import defaultdict
 from pathlib import Path
 
+from ditto.v2_supporting_telemetry import (
+    FIELD as SUPPORTING_TELEMETRY, SIGNALS, valid_supporting_telemetry,
+)
 from scripts.v1_dev.contract import decode_event, parse_timestamp
 from scripts.v2_dev.contract import VEHICLES
 from scripts.v2_dev.observation_mapping import prepare_observation
@@ -40,14 +43,19 @@ def matches_context(source, actual, boundary):
 def check_join(bucket, manifest, synthetic):
     source = bucket["source"]
     expected_origin = "SYNTHETIC" if synthetic else "CARLA"
-    prepared = prepare_observation(json.dumps(source), vehicle_id=source["vehicleId"], manifest=manifest,
-                                   now=parse_timestamp(source["sourceTimestamp"]))
+    companion = bucket["companion"]
+    companion_source = dict(companion)
+    if SUPPORTING_TELEMETRY not in source:
+        companion_source.pop(SUPPORTING_TELEMETRY, None)
     require(source.get("provenance") == expected_origin, "source has incorrect provenance for this run")
-    require(bucket["companion"] == source, "companion changed the source envelope")
+    require(companion_source == source, "companion changed the source envelope")
+    _, expected_signals = prepare_observation(
+        json.dumps(companion), vehicle_id=source["vehicleId"], manifest=manifest,
+        now=parse_timestamp(source["sourceTimestamp"]),
+    )
     for boundary in BOUNDARIES[1:]:
         require(matches_context(source, bucket[boundary], boundary), f"{boundary} changed observation context")
 
-    _, expected_signals = prepared
     kuksa = bucket["kuksa"]
     values = kuksa.get("signals")
     require(kuksa.get("allWritesConfirmed") is True and isinstance(values, dict)
@@ -75,6 +83,25 @@ def check_join(bucket, manifest, synthetic):
                 and type(sample.get("sourceSilent")) is bool
                 and sample["sourceSilent"] is health["sourceSilent"], f"{boundary} recovery/silence mismatch")
     api, browser = bucket["api"], bucket["browser"]
+    supporting = companion.get(SUPPORTING_TELEMETRY)
+    for boundary in ("health", "twin"):
+        sample = bucket[boundary]
+        persisted = sample.get(SUPPORTING_TELEMETRY)
+        matches = (SUPPORTING_TELEMETRY not in sample if supporting is None else
+                   valid_supporting_telemetry(persisted) and persisted == supporting)
+        require(matches, f"{boundary} supporting telemetry mismatch")
+
+    if supporting is not None:
+        telemetry = api.get("telemetry")
+        provenance = telemetry.get("provenance") if isinstance(telemetry, dict) else None
+        require(isinstance(provenance, dict), "api supporting telemetry mismatch")
+        for field in SIGNALS:
+            value = supporting[field]["value"] if api.get("availability") != "UNAVAILABLE" else None
+            origin = supporting[field]["provenance"] if value is not None else "UNKNOWN"
+            actual = telemetry.get(field)
+            require(field in telemetry and (actual is None if value is None else
+                    type(actual) in (int, float) and actual == value)
+                    and provenance.get(field) == origin, f"api supporting telemetry mismatch for {field}")
     require(api.get("availability") in {"AVAILABLE", "STALE", "UNAVAILABLE"}
             and browser.get("availability") == api["availability"]
             and browser.get("healthStatus") == api["healthStatus"]

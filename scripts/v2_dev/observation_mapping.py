@@ -3,6 +3,7 @@
 import json
 from datetime import timedelta
 
+from ditto.v2_supporting_telemetry import FIELD as SUPPORTING_TELEMETRY, SIGNALS
 from scripts.v1_dev.contract import ContractError, decode_event, parse_timestamp, require
 from scripts.v2_dev.contract import VEHICLES, speed_kmh, validate
 
@@ -132,4 +133,10 @@ def prepare_observation(wire, *, vehicle_id, manifest, now, previous=None):
         signals[DISTANCE] = float(distance)
     if "velocityMetersPerSecond" in event:
         signals[SPEED] = speed_kmh(event["velocityMetersPerSecond"])
+    signals.update(supporting_writes(event.get(SUPPORTING_TELEMETRY)))
     return event, signals
+
+
+def supporting_writes(readings):
+    return {SIGNALS[key][0]: reading["value"] for key, reading in (readings or {}).items()
+            if key in SIGNALS and reading["value"] is not None}

@@ -141,4 +141,12 @@ def test_publisher_accepts_consecutive_observations_with_sub_millisecond_anchor(
     publisher = Publisher(sqlite3.connect(":memory:"), "vehicle-001", SUB_MS_MANIFEST,
                           kuksa, mqtt, clock=lambda: now, pause=lambda _: None)
     assert [publisher.accept(line) for line in lines] == ["published"] * 3
-    assert [wire for _, wire in mqtt.calls] == lines
+    assert len(mqtt.calls) == len(kuksa.calls) == len(lines)
+    for raw, (topic, companion), (_, written_at) in zip(lines, mqtt.calls, kuksa.calls, strict=True):
+        original = json.loads(raw)
+        enriched = json.loads(companion)
+        supporting = enriched.pop("supportingTelemetry")
+        assert topic == "sdv/vehicle-001/v2/observations"
+        assert enriched == original
+        assert written_at == parse_timestamp(original["sourceTimestamp"])
+        assert supporting["batteryPercent"]["provenance"] == "SYNTHETIC"
