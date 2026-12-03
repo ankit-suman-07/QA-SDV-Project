@@ -12,10 +12,11 @@ from contextlib import ExitStack, closing
 from datetime import datetime, timezone
 from pathlib import Path
 
+from ditto.v2_supporting_telemetry import FIELD as SUPPORTING_TELEMETRY, SIGNALS, VERSION
 from scripts.v1_dev.contract import ContractError, parse_timestamp
 from scripts.v2_dev.contract import VEHICLES
 from scripts.v2_dev.observation_mapping import (
-    DISTANCE, SPEED, VALIDITY, load_manifest, manifest_sessions, prepare_observation,
+    DISTANCE, SPEED, VALIDITY, load_manifest, manifest_sessions, prepare_observation, supporting_writes,
 )
 
 ATTEMPTS = 3
@@ -37,6 +38,21 @@ def retry(send, *, pause=time.sleep):
             pause(0.25 * 2**attempt)
 
 
+def synthetic_supporting_telemetry(vehicle, frame):
+    """Small deterministic variations with a distinct baseline per vehicle."""
+    index = VEHICLES.index(vehicle)
+    phase = (frame // 10) % 8
+    values = {
+        "batteryPercent": 72.0 + 7 * index - phase,
+        "coolantTemperatureCelsius": 84.0 + 3 * index + 0.5 * phase,
+        "coolantPressureKpa": 188.0 + 9 * index + phase,
+        "frontLeftTirePressureKpa": 218 + 8 * index + phase,
+    }
+    return {"schemaVersion": VERSION, **{
+        key: {"value": value, "provenance": "SYNTHETIC"} for key, value in values.items()
+    }}
+
+
 class Publisher:
     """One vehicle, one durable pending observation, one ordered writer."""
 
@@ -45,10 +61,13 @@ class Publisher:
         self.kuksa, self.mqtt, self.clock, self.pause = kuksa, mqtt, clock, pause
         db.execute("""CREATE TABLE IF NOT EXISTS publication (
             vehicle TEXT PRIMARY KEY, completed TEXT, pending TEXT,
-            kuksa_confirmed INTEGER NOT NULL DEFAULT 0
+            kuksa_confirmed INTEGER NOT NULL DEFAULT 0, companion TEXT
         )""")
         db.execute("CREATE TABLE IF NOT EXISTS event_ids (event_id TEXT PRIMARY KEY)")
         with db:
+            columns = {row[1] for row in db.execute("PRAGMA table_info(publication)")}
+            if "companion" not in columns:
+                db.execute("ALTER TABLE publication ADD COLUMN companion TEXT")
             row = db.execute("SELECT vehicle FROM publication").fetchone()
             if row and row[0] != vehicle:
                 raise ValueError("state database belongs to another vehicle")
@@ -67,20 +86,25 @@ class Publisher:
         )
 
     def resume(self):
-        previous, pending, confirmed = self.state()
+        previous, pending, confirmed, companion = self.db.execute(
+            "SELECT completed, pending, kuksa_confirmed, companion FROM publication WHERE vehicle = ?",
+            (self.vehicle,),
+        ).fetchone()
         if pending is None:
             return
         envelope, values = self.prepare(pending, previous)
         if not confirmed:
+            if companion is not None:
+                values.update(supporting_writes(json.loads(companion)[SUPPORTING_TELEMETRY]))
             source = parse_timestamp(envelope["sourceTimestamp"])
             retry(lambda: self.kuksa.write(values, source), pause=self.pause)
             with self.db:
                 self.db.execute("UPDATE publication SET kuksa_confirmed = 1")
         topic = f"sdv/{self.vehicle}/v2/observations"
-        retry(lambda: self.mqtt.publish(topic, pending), pause=self.pause)
+        retry(lambda: self.mqtt.publish(topic, companion if companion is not None else pending), pause=self.pause)
         with self.db:
             self.db.execute(
-                "UPDATE publication SET completed = pending, pending = NULL, kuksa_confirmed = 0"
+                "UPDATE publication SET completed = pending, pending = NULL, kuksa_confirmed = 0, companion = NULL"
             )
 
     def accept(self, wire):
@@ -96,12 +120,16 @@ class Publisher:
         envelope, _ = prepared
         if isinstance(wire, bytes):
             wire = wire.decode("utf-8")
+        enriched = dict(envelope)
+        enriched.setdefault(SUPPORTING_TELEMETRY,
+                            synthetic_supporting_telemetry(self.vehicle, envelope["frame"]))
+        companion = json.dumps(enriched, separators=(",", ":"), allow_nan=False)
         with self.db:
             try:
                 self.db.execute("INSERT INTO event_ids VALUES (?)", (envelope["eventId"],))
             except sqlite3.IntegrityError as error:
                 raise ContractError("EVENT_ID_CONFLICT", "observation ID already used") from error
-            self.db.execute("UPDATE publication SET pending = ?", (wire,))
+            self.db.execute("UPDATE publication SET pending = ?, companion = ?", (wire, companion))
         self.resume()
         return "published"
 
@@ -125,6 +153,8 @@ class Kuksa:
                 DISTANCE: (DataType.FLOAT, "m"),
                 VALIDITY: (DataType.BOOLEAN, None),
                 SPEED: (DataType.FLOAT, "km/h"),
+                **{path: (getattr(DataType, kind), unit)
+                   for path, kind, unit, _, _ in SIGNALS.values()},
             }
             for path in values:
                 entry = metadata.get(path)

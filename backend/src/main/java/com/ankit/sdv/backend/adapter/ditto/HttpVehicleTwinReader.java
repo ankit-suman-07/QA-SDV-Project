@@ -11,6 +11,7 @@ import tools.jackson.core.JacksonException;
 import tools.jackson.core.StreamReadFeature;
 import tools.jackson.databind.DeserializationFeature;
 import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.node.MissingNode;
 import tools.jackson.databind.json.JsonMapper;
 
 import java.math.BigDecimal;
@@ -176,9 +177,36 @@ public final class HttpVehicleTwinReader {
         return new V2Snapshot(new V2VehicleResponse(vehicleId, thingId, health, null, List.copyOf(faults),
                 new Lidar(distance, sensorAvailable), source, text(props, "lastEventId"), text(props, "sessionId"),
                 integer(props, "sessionGeneration", 1), integer(props, "sequence", 0), integer(props, "frame", 0),
-                recovery, started, silent, V2VehicleResponse.Telemetry.fromObservation(
-                    speedKmh(props.path("velocityMetersPerSecond")),
-                    V2VehicleResponse.Provenance.valueOf(provenance))), epoch);
+                recovery, started, silent, telemetry(props, V2VehicleResponse.Provenance.valueOf(provenance))), epoch);
+    }
+
+    private static V2VehicleResponse.Telemetry telemetry(JsonNode props, V2VehicleResponse.Provenance origin) {
+        Double speed = speedKmh(props.path("velocityMetersPerSecond"));
+        JsonNode supporting = props.path("supportingTelemetry");
+        if (!"1.0.0".equals(supporting.path("schemaVersion").asText())) {
+            return V2VehicleResponse.Telemetry.fromObservation(speed, origin);
+        }
+        JsonNode tire = syntheticValue(supporting, "frontLeftTirePressureKpa");
+        Integer tireKpa = tire.isIntegralNumber() && tire.canConvertToInt()
+                && tire.intValue() >= 0 && tire.intValue() <= 65535 ? tire.intValue() : null;
+        return V2VehicleResponse.Telemetry.fromObservation(speed, origin,
+                supportingNumber(supporting, "batteryPercent", 0, 100),
+                supportingNumber(supporting, "coolantTemperatureCelsius", -Float.MAX_VALUE, Float.MAX_VALUE),
+                supportingNumber(supporting, "coolantPressureKpa", 0, Float.MAX_VALUE), tireKpa);
+    }
+
+    private static JsonNode syntheticValue(JsonNode supporting, String signal) {
+        var reading = supporting.path(signal);
+        return reading.isObject() && reading.size() == 2
+                && "SYNTHETIC".equals(reading.path("provenance").asText())
+                ? reading.path("value") : MissingNode.getInstance();
+    }
+
+    private static Double supportingNumber(JsonNode supporting, String signal, double minimum, double maximum) {
+        var value = syntheticValue(supporting, signal);
+        if (!value.isNumber()) return null;
+        double number = value.doubleValue();
+        return number >= minimum && number <= maximum ? number : null;
     }
 
     private static Double speedKmh(JsonNode velocity) {

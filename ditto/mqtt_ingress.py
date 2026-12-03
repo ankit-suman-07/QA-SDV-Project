@@ -10,6 +10,8 @@ import re
 from threading import Lock
 from typing import Protocol
 
+from .v2_supporting_telemetry import FIELD as SUPPORTING_TELEMETRY, valid_supporting_telemetry
+
 VEHICLES = ('vehicle-001', 'vehicle-002')
 V2_VEHICLES = (*VEHICLES, 'vehicle-003')
 MAX_PAYLOAD_BYTES = 65536
@@ -269,6 +271,9 @@ def validate_v2_health(topic, event):
                      for value in velocity.values()), 'INVALID_TYPE')
         speed = 3.6 * math.hypot(velocity['x'], velocity['y'], velocity['z'])
         _require(speed <= MAX_VSS_FLOAT, 'INVALID_TYPE')
+
+    if SUPPORTING_TELEMETRY in event:
+        _require(valid_supporting_telemetry(event[SUPPORTING_TELEMETRY]), 'INVALID_TYPE')
 
     lidar = event['lidar']
     _require(isinstance(lidar, dict), 'INVALID_TYPE')
