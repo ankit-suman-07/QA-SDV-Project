@@ -5,13 +5,24 @@ const { chromium } = await import(process.env.PLAYWRIGHT_MODULE ?? 'playwright-c
 const root = new URL('../', import.meta.url);
 const { examples } = JSON.parse(await readFile(new URL(
   '../tests/fixtures/v2/telemetry/vehicle-state-responses.json', root)));
+const { samples } = JSON.parse(await readFile(new URL(
+  '../tests/fixtures/v2/telemetry/supporting-telemetry.json', root)));
+const supporting = Object.entries(samples['vehicle-002']).filter(([key]) => key !== 'schemaVersion');
 const recovery = JSON.parse(await readFile(new URL(
   '../tests/fixtures/v2/health-events/recovery-sensor-failure.json', root)));
 const legacy = JSON.parse(await readFile(new URL('mocks/normal.json', root)));
 const one = { ...examples.availableCarla, telemetry: { ...examples.availableCarla.telemetry, speedKmh: 0 } };
 const two = { ...examples.availableSynthetic, lidar: recovery.lidar, healthStatus: recovery.health,
   activeFaults: recovery.faults, recoveryState: recovery.recoveryState,
-  recoveryStartedAt: recovery.recoveryStartedAt, sourceSilent: recovery.sourceSilent };
+  recoveryStartedAt: recovery.recoveryStartedAt, sourceSilent: recovery.sourceSilent,
+  telemetry: {
+    ...examples.availableSynthetic.telemetry,
+    ...Object.fromEntries(supporting.map(([key, reading]) => [key, reading.value])),
+    provenance: {
+      ...examples.availableSynthetic.telemetry.provenance,
+      ...Object.fromEntries(supporting.map(([key, reading]) => [key, reading.provenance])),
+    },
+  } };
 const three = { vehicleId: 'vehicle-003', thingId: 'sdv:vehicle-003', availability: 'UNAVAILABLE' };
 const origin = 'http://localhost:19086';
 const testTime = new Date('2026-01-01T00:00:01.200Z');
@@ -107,6 +118,12 @@ try {
   await page.locator('#vehicle-select').focus();
   await select('vehicle-002');
   await see('provenance-speed', 'Synthetic');
+  for (const [id, value] of [
+    ['battery', '79%'], ['temperature', '87 °C'], ['coolant', '197 kPa'], ['tire', '226 kPa'],
+  ]) {
+    await see(`metric-${id}`, value);
+    await see(`provenance-${id}`, 'Synthetic');
+  }
   await see('recovery-state', 'Recovering');
   await see('active-faults', recovery.faults[0]);
   await see('sensor-validity', 'Valid');

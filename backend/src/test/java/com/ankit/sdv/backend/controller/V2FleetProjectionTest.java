@@ -281,6 +281,58 @@ class V2FleetProjectionTest {
         assertThat(aged.get("lastEventId")).isEqualTo(stale.get("lastEventId"));
     }
 
+    @Test
+    void supportingTelemetryPreservesPerVehicleValuesAndProvenanceAcrossViews() throws Exception {
+        var samples = json.readTree(Files.readAllBytes(FIXTURES.resolve("telemetry/supporting-telemetry.json")))
+                .get("samples");
+        var ids = List.of("vehicle-001", "vehicle-002", "vehicle-003");
+        var fields = List.of("batteryPercent", "coolantTemperatureCelsius", "coolantPressureKpa",
+                "frontLeftTirePressureKpa");
+        for (String id : ids) {
+            var twin = thing(id);
+            ((ObjectNode) twin.at("/features/v2/properties")).set("supportingTelemetry", samples.get(id));
+            save(id, twin);
+        }
+
+        writer.update();
+        var fleet = read("/api/v2/fleet");
+        assertThat(fleet).isEqualTo(json.readTree(written));
+        for (int index = 0; index < ids.size(); index++) {
+            String id = ids.get(index);
+            var state = state(id);
+            assertThat(state).isEqualTo(fleet.get("vehicles").get(index));
+            for (String field : fields) {
+                assertThat(state.at("/telemetry/" + field).asDouble())
+                        .isEqualTo(samples.at("/" + id + "/" + field + "/value").asDouble());
+                assertThat(state.at("/telemetry/provenance/" + field).asText()).isEqualTo("SYNTHETIC");
+            }
+        }
+
+        var twin = thing("vehicle-001");
+        var supporting = (ObjectNode) twin.at("/features/v2/properties/supportingTelemetry");
+        ((ObjectNode) supporting.get("batteryPercent")).put("value", -1);
+        supporting.remove("coolantPressureKpa");
+        ((ObjectNode) supporting.get("frontLeftTirePressureKpa")).put("provenance", "CARLA");
+        save("vehicle-001", twin);
+        now.set(SOURCE.plusSeconds(6));
+        var stale = state("vehicle-001");
+        assertThat(stale.get("availability").asText()).isEqualTo("STALE");
+        assertThat(Instant.parse(stale.get("sourceTimestamp").asText())).isEqualTo(SOURCE);
+        assertThat(stale.at("/telemetry/coolantTemperatureCelsius").asDouble()).isEqualTo(84);
+        for (String field : List.of("batteryPercent", "coolantPressureKpa", "frontLeftTirePressureKpa")) {
+            assertThat(stale.at("/telemetry/" + field).isNull()).isTrue();
+            assertThat(stale.at("/telemetry/provenance/" + field).asText()).isEqualTo("UNKNOWN");
+        }
+
+        now.set(SOURCE.plusSeconds(31));
+        var aged = state("vehicle-001");
+        for (String field : fields) {
+            assertThat(aged.at("/telemetry/" + field).isNull()).isTrue();
+            assertThat(aged.at("/telemetry/provenance/" + field).asText()).isEqualTo("UNKNOWN");
+        }
+        assertThat(aged.get("lidar")).isEqualTo(stale.get("lidar"));
+    }
+
     private JsonNode telemetryExamples() throws Exception {
         return json.readTree(Files.readAllBytes(FIXTURES.resolve("telemetry/vehicle-state-responses.json")))
                 .get("examples");
