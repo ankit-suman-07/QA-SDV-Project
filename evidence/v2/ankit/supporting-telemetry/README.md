@@ -78,3 +78,20 @@ as the only argument. For all three vehicles, publication was **799/799**
 on obstruction-vehicle-002 and **449/449** on fault-vehicle-001.
 Exit 0 for both. This is replay of captured CARLA data through the real
 enriching publisher with stub brokers. It does not verify the joined runtime.
+
+The review also found the same raw-envelope expectation in
+`scripts/v2_acceptance/verify_trace.py`. An enriched three-vehicle trace
+failed with “companion changed the source envelope” before the correction.
+The checker now permits only the supporting block as an addition, verifies
+the matching KUKSA write set, and checks supporting evidence through health,
+Ditto and API. It rejects changed source fields, lost persistence fields and
+an API value mismatch. Legacy trace fixtures still pass.
+
+```sh
+python -B -m pytest -q -p no:cacheprovider tests/test_v2_trace.py \
+  carla-bridge/tests/test_carla_observation.py tests/test_v2_supporting_telemetry.py --tb=short
+git diff --check
+```
+
+Both exited 0 on the content of this follow-up, with 31 passing tests and
+four passing subtests. These are synthetic and component checks.
