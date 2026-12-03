@@ -167,8 +167,15 @@ sleep 3
 # Started BEFORE data flows: a JVM start-up burst while CARLA streams stalls the
 # simulator, the producers report source silence, and the status flood exhausts the
 # ingress's fixed status-record capacity (C5_REPLAY_CAPACITY).
-[ -f backend/target/backend-0.0.1-SNAPSHOT.jar ] ||
-    (cd backend && bash ./mvnw -q --batch-mode --no-transfer-progress clean package -DskipTests)
+# Rebuild when the jar is missing or any backend source is newer, so a merged backend
+# change is never served from a stale jar. File times are a heuristic (a jar built on
+# another branch can look current); `rm -r backend/target` forces a rebuild.
+JAR=backend/target/backend-0.0.1-SNAPSHOT.jar
+if [ ! -f "$JAR" ] || [ -n "$(find backend/src backend/pom.xml -newer "$JAR" -print -quit)" ]; then
+    say "[building] backend"
+    (cd backend && bash ./mvnw -q --batch-mode --no-transfer-progress clean package -DskipTests) ||
+        fail "backend build failed"
+fi
 (umask 077; openssl rand -hex 24 > "$V2_RUNTIME/secrets/actions-token")
 args=("--sdv.v2.actions.enabled=true" "--sdv.v2.actions.journal=$V2_RUNTIME/actions-journal.jsonl")
 for n in 1 2 3; do

@@ -211,3 +211,22 @@ then 1162 passed, 2 skipped with the Origin test; after the dashboard faults 117
     history shown.
 - Tests at `43ddf51`: Python 1187 passed, 2 skipped (Beam/uprotocol modules ignored
   locally); frontend 22 passed.
+
+## 2026-12-03: main with supporting telemetry (#95), stale backend jar
+
+- Merged `origin/main` (`61c7947`, includes #95 supporting telemetry and #92) into this
+  branch as `8295de1`. Tests: Python 3.12 venv with `requirements-test.txt` and
+  `analytics/beam/requirements-test.txt`, `python -m pytest -q -m "not integration"` →
+  1279 passed, 2 skipped; `npm test` in `frontend/` → 22 passed.
+- **Finding:** after the merge the Vehicles page still showed Unknown for battery, coolant
+  and tyre. `v2-e2e-up.sh` built the backend jar only when it was missing, so it served
+  the jar from 30 Nov, built before #95. The API reply had no supporting telemetry.
+- **Fix** (`scripts/v2-e2e-up.sh`): rebuild when the jar is missing or anything under
+  `backend/src` or `backend/pom.xml` is newer; stop with an error if the build fails.
+  Limit: file times are a heuristic (a jar built on another branch can look current);
+  `rm -r backend/target` forces a rebuild.
+- **Live result** after `v2-e2e-down.sh --keep-carla` and `v2-e2e-up.sh` (exit 0, backend
+  rebuilt): vehicle-001 on the Vehicles page showed speed 29 km/h and front LiDAR 50 m
+  (provenance CARLA), battery 66 %, coolant temperature 87 °C, front-left tyre 224 kPa
+  and coolant pressure 194 kPa (provenance Synthetic). The supporting values are the
+  synthetic companion from `scripts/v2_dev/observation_publisher.py`, not CARLA data.
