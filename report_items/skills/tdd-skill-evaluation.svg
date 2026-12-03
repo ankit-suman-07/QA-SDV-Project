@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
+  <title>Original and customized TDD skill</title>
+  <desc>One paired run on PR #81's review findings: hidden checks, blind rubric score, time and limits</desc>
+  <rect width="1600" height="900" fill="#fff"/>
+  <g font-family="Liberation Sans, Arial, sans-serif" fill="#151515">
+    <text x="65" y="98" font-size="49" font-weight="700">Original and customized TDD skill</text>
+    <text x="65" y="145" font-size="26">One paired run on PR #81's review findings, same start commit and prompt</text>
+    <rect x="65" y="200" width="720" height="560" fill="#f4f4f4" stroke="#cfcfcf" stroke-width="2"/>
+    <rect x="815" y="200" width="720" height="560" fill="#f4f4f4" stroke="#cfcfcf" stroke-width="2"/>
+    <text x="90" y="256" font-size="34" font-weight="700">Original (Superpowers 7.0.2)</text>
+    <text x="840" y="256" font-size="34" font-weight="700">Customized v1.0.0</text>
+    <text x="90" y="325" font-size="26" font-weight="700">1 of 3 hidden checks</text>
+    <text x="90" y="360" font-size="26">Partial inject only</text>
+    <text x="90" y="419" font-size="26" font-weight="700">6/10 blind rubric</text>
+    <text x="90" y="454" font-size="26">Retry after failed tick still a no-op success</text>
+    <text x="90" y="513" font-size="26" font-weight="700">85 s, 10 tool calls</text>
+    <text x="90" y="548" font-size="26">215 own tests passed</text>
+    <text x="840" y="325" font-size="26" font-weight="700">2 of 3 hidden checks</text>
+    <text x="840" y="360" font-size="26">Partial inject and retry after failed tick</text>
+    <text x="840" y="419" font-size="26" font-weight="700">8.5/10 blind rubric</text>
+    <text x="840" y="454" font-size="26">Staged state survives a tick that raises</text>
+    <text x="840" y="513" font-size="26" font-weight="700">141 s, 12 tool calls</text>
+    <text x="840" y="548" font-size="26">217 own tests passed</text>
+    <text x="90" y="640" font-size="26" font-weight="700">Neither</text>
+    <text x="90" y="675" font-size="26">Repeated CLEAR not handled</text>
+    <text x="840" y="640" font-size="26" font-weight="700">Course basis</text>
+    <text x="840" y="675" font-size="26">ENGR5510G Topic 2, slides 38 and 40</text>
+    <line x1="65" y1="808" x2="1535" y2="808" stroke="#444" stroke-width="2"/>
+    <text x="65" y="846" font-size="24">One trial, one model, rubric written by the skill author. A direction, not a causal skill effect.</text>
+  </g>
+</svg>
