@@ -12,6 +12,9 @@ token. Binds 127.0.0.1 only.
 
 import argparse
 import http.server
+import re
+import threading
+import time
 import urllib.error
 import urllib.request
 from functools import partial
@@ -19,6 +22,13 @@ from functools import partial
 DIAGNOSTICS = "/api/v2/diagnostics/"
 CARLA_ROUTES = {"/carla/view/": "/api/v1/view", "/carla/fault/": "/api/v1/fault"}
 MAX_BODY = 65536
+# Dashboard reads that make the backend read the twins from Ditto. Answered from a short
+# cache so repeated polls (several tabs, overlapping refreshes) add no Ditto load.
+CACHEABLE = re.compile(r"/api/v2/(fleet|vehicles/vehicle-00[1-3]/state)")
+
+
+def cacheable(path):
+    return CACHEABLE.fullmatch(path) is not None
 
 
 def needs_token(path):
@@ -39,6 +49,10 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
     token = ""
     port = 3000
     carla_providers = {f"vehicle-00{n}": f"http://127.0.0.1:819{n}" for n in (1, 2, 3)}
+    cache_seconds = 2.0
+    cache = {}          # path -> (stored at, status, payload, content type); 200 only
+    cache_lock = threading.Lock()
+    clock = staticmethod(time.monotonic)
 
     def _same_origin(self):
         """Refuse other sites' pages and DNS rebinding: Host must be this loopback
@@ -61,6 +75,13 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
             self.send_error(413)
             return
         body = self.rfile.read(length) if length else None
+        cached = method == "GET" and target is None and cacheable(self.path)
+        if cached:
+            with self.cache_lock:
+                hit = self.cache.get(self.path)
+            if hit is not None and self.clock() - hit[0] < self.cache_seconds:
+                self._reply(*hit[1:])
+                return
         url = target or self.backend + self.path
         if target and body is None:
             body = b""
@@ -78,6 +99,12 @@ class Gateway(http.server.SimpleHTTPRequestHandler):
         except OSError:
             self.send_error(502, "backend unavailable")
             return
+        if cached and status == 200:
+            with self.cache_lock:
+                self.cache[self.path] = (self.clock(), status, payload, ctype)
+        self._reply(status, payload, ctype)
+
+    def _reply(self, status, payload, ctype):
         self.send_response(status)
         if ctype:
             self.send_header("Content-Type", ctype)
@@ -113,9 +140,12 @@ def main():
     parser.add_argument("token_file")
     parser.add_argument("--port", type=int, default=3000)
     parser.add_argument("--backend", default="http://127.0.0.1:8082")
+    parser.add_argument("--cache-seconds", type=float, default=2.0,
+                        help="serve repeated fleet/vehicle-state reads from cache (0 = off)")
     args = parser.parse_args()
     Gateway.backend = args.backend.rstrip("/")
     Gateway.port = args.port
+    Gateway.cache_seconds = args.cache_seconds
     with open(args.token_file) as handle:
         Gateway.token = handle.read().strip()
     handler = partial(Gateway, directory=args.static_dir)

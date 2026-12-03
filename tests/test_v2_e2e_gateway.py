@@ -118,3 +118,29 @@ def test_fault_body_is_forwarded_to_the_carla_provider(servers, monkeypatch):
                                   headers={"Content-Type": "application/x-www-form-urlencoded"})
     assert [_status(r) for r in (fault, form)] == [200, 415]
     assert seen == [("POST", "/api/v1/fault", None)]
+
+
+def test_fleet_and_state_reads_are_cached_briefly_and_nothing_else_is(servers, monkeypatch):
+    base, seen = servers
+    now = [100.0]
+    monkeypatch.setattr(Gateway, "clock", staticmethod(lambda: now[0]))
+    monkeypatch.setattr(Gateway, "cache_seconds", 2.0)
+    Gateway.cache.clear()
+    get = lambda path: urllib.request.urlopen(base + path).read()
+    for _ in range(3):
+        assert b'"ok"' in get("/api/v2/fleet")
+        get("/api/v2/vehicles/vehicle-001/state")
+        get("/api/v2/diagnostics/vehicles/vehicle-001/actions")   # never cached
+    now[0] += 2.5                                                   # cache expired
+    get("/api/v2/fleet")
+    assert [p for _, p, _ in seen].count("/api/v2/fleet") == 2
+    assert [p for _, p, _ in seen].count("/api/v2/vehicles/vehicle-001/state") == 1
+    assert [p for _, p, _ in seen].count("/api/v2/diagnostics/vehicles/vehicle-001/actions") == 3
+
+
+def test_only_the_exact_read_paths_are_cacheable():
+    from scripts.v2_e2e_gateway import cacheable
+    assert cacheable("/api/v2/fleet") and cacheable("/api/v2/vehicles/vehicle-003/state")
+    for path in ("/api/v2/fleet?x=1", "/api/v2/vehicles/vehicle-004/state", "/api/v1/fleet",
+                 "/api/v2/diagnostics/actions", "/api/v2/vehicles/vehicle-001/state/x"):
+        assert not cacheable(path)

@@ -66,7 +66,9 @@ services:
     deploy: {resources: {limits: {memory: 1536m}}}
     environment: [LIMITS_THINGS_MAX_SIZE=1m]
   things-search:
-    deploy: {resources: {limits: {memory: 1536m}}}
+    # Not started: nothing in this project calls Ditto's search API, and indexing every
+    # growing twin on each write competed with the writes for CPU (up to ~165%).
+    profiles: [search-disabled]
   mongodb:
     deploy: {resources: {limits: {memory: 1g}}}
   policies:
@@ -76,11 +78,13 @@ services:
 YAML
 }
 secret() { cat "$V2_RUNTIME/secrets/$1"; }
-ditto_ok() {
+ditto_ok() {  # authenticated read of one Thing by ID: 200, or 404 before provisioning
+    # (not GET /api/2/things, which is a search query and search is off in the demo)
     local code
     code=$(printf 'user = "c5-ditto:%s"\n' "$(secret c5-ditto)" |
-        curl -s -o /dev/null -w '%{http_code}' --max-time 3 --config - "http://127.0.0.1:$V2_DITTO_PORT/api/2/things")
-    [ "$code" = 200 ]
+        curl -s -o /dev/null -w '%{http_code}' --max-time 3 --config - \
+            "http://127.0.0.1:$V2_DITTO_PORT/api/2/things/sdv:vehicle-001")
+    [ "$code" = 200 ] || [ "$code" = 404 ]
 }
 carla_world_ok() {
     docker run --rm --platform linux/amd64 --add-host host.docker.internal:host-gateway \
