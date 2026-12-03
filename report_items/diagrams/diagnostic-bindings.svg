@@ -3,69 +3,69 @@
   <desc>Selected-vehicle reads use Spring state. Rollover changes the authorized session.</desc>
   <defs>
     <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M0 0L10 5L0 10Z" fill="#304458"/>
+      <path d="M0 0L10 5L0 10Z" fill="#222"/>
     </marker>
   </defs>
   <rect width="1600" height="900" fill="#fff"/>
-  <g font-family="Liberation Sans, sans-serif" fill="#182737">
+  <g font-family="Liberation Sans, sans-serif" fill="#151515">
 <text x="65" y="82" font-size="49" font-weight="700" text-anchor="start">V2 native diagnostics and session control</text>
 <text x="65" y="132" font-size="25" font-weight="400" text-anchor="start">Selected-vehicle reads use Spring state. Rollover changes the authorized session.</text>
 <text x="65" y="184" font-size="25" font-weight="700" text-anchor="start">Native health read</text>
-<rect x="65" y="202" width="325" height="96" rx="8" fill="#f1f5f8" stroke="#a9b8c6" stroke-width="2"/>
+<rect x="65" y="202" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
 <text x="227.5" y="245.0" font-size="25" font-weight="700" text-anchor="middle">Native client</text>
 <text x="227.5" y="272.0" font-size="21" font-weight="400" text-anchor="middle">Selected vehicle</text>
-<rect x="445" y="202" width="325" height="96" rx="8" fill="#f1f5f8" stroke="#a9b8c6" stroke-width="2"/>
+<rect x="445" y="202" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
 <text x="607.5" y="245.0" font-size="25" font-weight="700" text-anchor="middle">uProtocol RPC</text>
 <text x="607.5" y="272.0" font-size="21" font-weight="400" text-anchor="middle">MQTT 5 over TLS</text>
-<path d="M393 250H441" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="825" y="202" width="325" height="96" rx="8" fill="#f1f5f8" stroke="#a9b8c6" stroke-width="2"/>
+<path d="M393 250H441" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="825" y="202" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
 <text x="987.5" y="245.0" font-size="25" font-weight="700" text-anchor="middle">Rust service</text>
 <text x="987.5" y="272.0" font-size="21" font-weight="400" text-anchor="middle">GetVehicleHealth</text>
-<path d="M773 250H821" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="1205" y="202" width="325" height="96" rx="8" fill="#f1f5f8" stroke="#a9b8c6" stroke-width="2"/>
+<path d="M773 250H821" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="1205" y="202" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
 <text x="1367.5" y="245.0" font-size="25" font-weight="700" text-anchor="middle">Spring Boot</text>
 <text x="1367.5" y="272.0" font-size="21" font-weight="400" text-anchor="middle">Trusted HTTP state read</text>
-<path d="M1153 250H1201" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M1153 250H1201" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
 <text x="65" y="360" font-size="25" font-weight="700" text-anchor="start">Native active fault read</text>
-<rect x="65" y="378" width="325" height="96" rx="8" fill="#f1f5f8" stroke="#a9b8c6" stroke-width="2"/>
+<rect x="65" y="378" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
 <text x="227.5" y="407.5" font-size="25" font-weight="700" text-anchor="middle">Project HTTP adapter</text>
 <text x="227.5" y="434.5" font-size="21" font-weight="400" text-anchor="middle">Reads Spring state</text>
 <text x="227.5" y="461.5" font-size="21" font-weight="400" text-anchor="middle">Projects DTCs into the ECU</text>
-<rect x="445" y="378" width="325" height="96" rx="8" fill="#f1f5f8" stroke="#a9b8c6" stroke-width="2"/>
+<rect x="445" y="378" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
 <text x="607.5" y="421.0" font-size="25" font-weight="700" text-anchor="middle">Eclipse CDA</text>
 <text x="607.5" y="448.0" font-size="21" font-weight="400" text-anchor="middle">Native fault collection</text>
-<path d="M393 426H441" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="825" y="378" width="325" height="96" rx="8" fill="#f1f5f8" stroke="#a9b8c6" stroke-width="2"/>
+<path d="M393 426H441" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="825" y="378" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
 <text x="987.5" y="421.0" font-size="25" font-weight="700" text-anchor="middle">DoIP / UDS</text>
 <text x="987.5" y="448.0" font-size="21" font-weight="400" text-anchor="middle">ReadDTCInformation</text>
-<path d="M773 426H821" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="1205" y="378" width="325" height="96" rx="8" fill="#f1f5f8" stroke="#a9b8c6" stroke-width="2"/>
+<path d="M773 426H821" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="1205" y="378" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
 <text x="1367.5" y="421.0" font-size="25" font-weight="700" text-anchor="middle">Simulated ECU</text>
 <text x="1367.5" y="448.0" font-size="21" font-weight="400" text-anchor="middle">Private per vehicle</text>
-<path d="M1153 426H1201" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M1153 426H1201" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
 <text x="65" y="536" font-size="25" font-weight="700" text-anchor="start">Authorized session rollover</text>
-<rect x="65" y="554" width="325" height="96" rx="8" fill="#fff7e9" stroke="#a9b8c6" stroke-width="2"/>
+<rect x="65" y="554" width="325" height="96" rx="8" fill="#ececec" stroke="#aaa" stroke-width="2"/>
 <text x="227.5" y="583.5" font-size="25" font-weight="700" text-anchor="middle">Spring authorization</text>
 <text x="227.5" y="610.5" font-size="21" font-weight="400" text-anchor="middle">Bind predecessor/successor</text>
 <text x="227.5" y="637.5" font-size="21" font-weight="400" text-anchor="middle">Durable claim</text>
-<rect x="445" y="554" width="325" height="96" rx="8" fill="#fff7e9" stroke="#a9b8c6" stroke-width="2"/>
+<rect x="445" y="554" width="325" height="96" rx="8" fill="#ececec" stroke="#aaa" stroke-width="2"/>
 <text x="607.5" y="583.5" font-size="25" font-weight="700" text-anchor="middle">C5 ingress</text>
 <text x="607.5" y="610.5" font-size="21" font-weight="400" text-anchor="middle">Conditional Ditto fence</text>
 <text x="607.5" y="637.5" font-size="21" font-weight="400" text-anchor="middle">Read back exact transition</text>
-<path d="M393 602H441" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="825" y="554" width="325" height="96" rx="8" fill="#fff7e9" stroke="#a9b8c6" stroke-width="2"/>
+<path d="M393 602H441" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="825" y="554" width="325" height="96" rx="8" fill="#ececec" stroke="#aaa" stroke-width="2"/>
 <text x="987.5" y="583.5" font-size="25" font-weight="700" text-anchor="middle">Confirm activation</text>
 <text x="987.5" y="610.5" font-size="21" font-weight="400" text-anchor="middle">Ingress attests to Spring</text>
 <text x="987.5" y="637.5" font-size="21" font-weight="400" text-anchor="middle">Backend records ACTIVATED</text>
-<path d="M773 602H821" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="1205" y="554" width="325" height="96" rx="8" fill="#fff7e9" stroke="#a9b8c6" stroke-width="2"/>
+<path d="M773 602H821" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
+<rect x="1205" y="554" width="325" height="96" rx="8" fill="#ececec" stroke="#aaa" stroke-width="2"/>
 <text x="1367.5" y="583.5" font-size="25" font-weight="700" text-anchor="middle">Successor producer</text>
 <text x="1367.5" y="610.5" font-size="21" font-weight="400" text-anchor="middle">Wait for ACTIVATED</text>
 <text x="1367.5" y="637.5" font-size="21" font-weight="400" text-anchor="middle">First newer source required</text>
-<path d="M1153 602H1201" fill="none" stroke="#304458" stroke-width="3" marker-end="url(#arrow)"/>
+<path d="M1153 602H1201" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
 <text x="65" y="702" font-size="24" font-weight="400" text-anchor="start">Rollover keeps the previous projection until the first successor health write.</text>
 <text x="65" y="743" font-size="24" font-weight="400" text-anchor="start">The current C5 launcher starts generation 1. Live rollout and endurance remain pending.</text>
-<path d="M65 808H1535" stroke="#b6c1cb" stroke-width="2"/>
+<path d="M65 808H1535" stroke="#aaa" stroke-width="2"/>
 <text x="65" y="842" font-size="22" font-weight="400" text-anchor="start">Native protocols verified with controlled upstream state. Rollover verified offline.</text>
 <text x="65" y="870" font-size="22" font-weight="400" text-anchor="start">Joined native reads and live producer cutover remain pending.</text>
 </g></svg>

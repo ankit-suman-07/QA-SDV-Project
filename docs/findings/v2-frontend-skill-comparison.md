@@ -52,3 +52,18 @@ The original skill calls for deliberate typography and composition, careful rest
 Run B incurred additional planning and evidence work, and its initial V1 labelling failure shows that a stronger checklist does not guarantee compatibility. The reuse guidance did not yield a smaller stylesheet, and the muted palette alone did not produce a closer visual match. Driver setup and the matched reruns added verification work. Comparable token costs were unavailable. The derivative had the benefit of known Run A findings, and the final shared harness includes assertions added during Run A's review. The visual judgment is based on operator readability and the reference rather than a numerical image score.
 
 Retain **Run A for the Fleet implementation**. Its corrected layout is closer to the reference, its narrow roster is more compact, and it labels stale metadata and legacy destinations more explicitly. Both final revisions passed the same synthetic harness. Retain the **customized skill for future dashboard work** for its contract mapping, preplanned narrow layout and reproducible evidence workflow. This recommendation concerns the frontend implementation and skill. Live acceptance and owner review remain separate.
+
+## Merged usage follow-up — December 2, 2026
+
+Main `f52271e` contains the Fleet implementation and subsequent Vehicles,
+Diagnostics, and Performance & Testing pages. The Beam integration records
+actual SDV frontend-design use, including contract mapping, a missing card
+mount caught by browser verification, and a successful rerun on generated
+synthetic summaries. These later changes are usage examples outside the
+paired Fleet experiment. The study's original revisions, harness outcomes,
+and limits on causal or productivity claims still apply.
+
+[Vehicles](../../evidence/v2/ankit/vehicles-dashboard/README.md) ·
+[Diagnostics](../../evidence/v2/ankit/diagnostics-dashboard/README.md) ·
+[Performance](../../evidence/v2/ankit/performance-dashboard/README.md) ·
+[Beam integration](../../evidence/v2/ankit/beam-dashboard-integration/README.md)

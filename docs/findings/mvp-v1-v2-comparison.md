@@ -35,3 +35,16 @@ several implementation prerequisites. Joined live acceptance, final release
 and submission evidence remain open. The open CARLA consolidation [#91](https://github.com/ankit-suman-07/QA-SDV-Project/pull/91)
 and macOS launcher [#82](https://github.com/ankit-suman-07/QA-SDV-Project/pull/82)
 are separate from this main snapshot.
+
+For the report, use the completed MVP and V1 timing series as historical
+measurements. V2's source-frame captures and native request timings describe
+individual components. Beam's event rates and recovery intervals describe the
+supplied capture, while the collector measures separate source, persistence,
+API and browser boundaries. Report the chosen boundary, workload, sample count
+and clock assumptions with each number. V2-07 comparative findings and current
+CI are indexed separately.
+
+[Stage figures](../../report_items/README.md) ·
+[Frontend skill comparison](v2-frontend-skill-comparison.md) ·
+[Debugging skill evaluation](../../evidence/v2/task-1/skill-evaluation.md) ·
+[Verification and CI](../../report_items/verification/README.md)

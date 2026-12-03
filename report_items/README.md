@@ -10,7 +10,7 @@ Historical captures retain their own tested revisions.
 | [previous-proposal.png](architecture/previous-proposal.png) · [SVG](architecture/previous-proposal.svg) | Earlier multi-vehicle architecture proposal | [Historical architecture](../docs/04-proposed-architecture.md) | Pre-V2 proposal | Illustrative |
 | [mvp.png](architecture/mvp.png) · [SVG](architecture/mvp.svg) | Recorded single-vehicle demo path to MQTT | [MVP baseline and provenance limits](../evidence/v1/baseline.md) | MVP | Historical rerun record |
 | [v1.png](architecture/v1.png) · [SVG](architecture/v1.svg) | Two-vehicle fleet and separate Kanto pilot | [Architecture](../docs/09-architecture-diagrams.md) · [Merged-main evidence](../evidence/v1/merged-main-20261115/README.md) | V1 | Verified |
-| [v2.png](architecture/v2.png) · [SVG](architecture/v2.svg) | Three-vehicle telemetry, fleet read/write split, dashboard and Beam export | [Technical decisions](../docs/12-FINAL-phase-v2-technical-decisions.md) · [Runtime guide](../integration/v2/README.md) | V2 | Merged design, joined acceptance pending |
+| [v2.png](architecture/v2.png) · [SVG](architecture/v2.svg) | Three-vehicle telemetry, all seven Eclipse components, diagnostic and lifecycle paths, rollover, dashboard and Beam | [Technical decisions](../docs/12-FINAL-phase-v2-technical-decisions.md) · [Runtime guide](../integration/v2/README.md) | V2 | Merged design, joined acceptance pending |
 | [observation-data-flow.png](diagrams/observation-data-flow.png) · [SVG](diagrams/observation-data-flow.svg) | Observation, persistence and receipt boundaries | [C2–C5 contract](../docs/v2-interface-contracts.md) · [C5 launcher](../docs/v2-c5-acceptance.md) | V2 | Illustrative |
 | [diagnostic-bindings.png](diagrams/diagnostic-bindings.png) · [SVG](diagrams/diagnostic-bindings.svg) | Read-only native bindings and durable rollover | [uProtocol](../docs/v2-uprotocol-health-rpc.md) · [OpenSOVD](../docs/v2-opensovd-faults.md) · [Rollover](../docs/v2-rollover-authorization.md) | V2 | Native component checks and offline rollover checks |
 | [fleet-read-classes.png](diagrams/fleet-read-classes.png) · [SVG](diagrams/fleet-read-classes.svg) | Fleet read and materializer class collaboration | [Implemented read path at f33e7cb](../docs/09-architecture-diagrams.md#implemented-phase-v1-read-path) | V1 | Illustrative |
@@ -35,6 +35,15 @@ Verified applies to the cited observation boundary, including synthetic componen
 checks where labeled. Timing charts use recorded samples and display seconds
 rounded to two decimals. The stages use different workloads and measurement
 boundaries. Keep the charts separate when interpreting latency.
+
+## Historical architecture checks
+
+The earlier architecture slide represents the [multi-vehicle proposal](../docs/04-proposed-architecture.md).
+The [original single-vehicle proposal](../docs/Version_1/01-project-proposal.md)
+is an additional historical source. The MVP slide covers the recorded
+simulator-to-MQTT path and its published provenance limits. The V1 slide
+covers the real two-vehicle twin and fleet flow and the separately verified
+Linux Kanto pilot. Their original diagrams and timing charts are retained.
 
 ## Assets pending live verification
 
