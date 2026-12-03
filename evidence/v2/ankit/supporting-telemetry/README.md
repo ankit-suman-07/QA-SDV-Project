@@ -47,3 +47,34 @@ three-vehicle acceptance, live broker metadata and write confirmation, and
 live rollover remain pending. The [contract](../../../../docs/v2-backend-telemetry.md)
 records the deployment order and required VSS overlay. Affected-owner review
 remains pending.
+
+## CI review follow-up — December 3, 2026
+
+At `1f138dedbf73c2b5962e0230c72d2087d51b301f`, the
+[Python CI job](https://github.com/ankit-suman-07/QA-SDV-Project/actions/runs/47151992042/job/144415663527)
+reported one failure. The CARLA sub-millisecond-anchor regression still
+expected the original input JSONL bytes on MQTT. The publisher now emits a
+durable enriched companion. Reproduced the failing assertion locally, then
+updated the test to compare the entire decoded original envelope after
+removing the new block, and assert the provenance, MQTT route and KUKSA source
+time. The original wire is still the source retry identity. The existing
+publisher test separately asserts that MQTT retries reuse identical
+enriched bytes.
+
+Added `carla-bridge/tests/test_carla_observation.py` to the focused Python
+selection above and reran on the fix content in the commit containing this
+record. Python exited 0 with **228 passed and 19 passing subtests**.
+`git diff --check` exited 0. The earlier Spring and browser results apply to
+unchanged backend and frontend code. Used the customized systematic-debugging
+and verification workflows to trace the first divergence and record the
+original failed check alongside the corrected result.
+
+Demo [PR #91](https://github.com/ankit-suman-07/QA-SDV-Project/pull/91) at
+`4055f6ca5c073c1549cf8bda5a794448abd1731c` has no changed-file overlap.
+Exported its `check_scenario_run.py` and `live-2026-12-03-frame-review`
+artifacts with `git archive` into a temporary directory. Ran the checker
+with PYTHONPATH pointing to the telemetry checkout and the scenario directory
+as the only argument. For all three vehicles, publication was **799/799**
+on obstruction-vehicle-002 and **449/449** on fault-vehicle-001.
+Exit 0 for both. This is replay of captured CARLA data through the real
+enriching publisher with stub brokers. It does not verify the joined runtime.
