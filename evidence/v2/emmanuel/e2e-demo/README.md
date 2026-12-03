@@ -188,3 +188,26 @@ Tested at `1d22579` plus the uncommitted `v2-e2e-up.sh`/`v2-e2e-down.sh` changes
 Full suite on this branch: 1155 passed, 2 skipped (at `0ca8bd0`). After the 2026-12-01
 changes: `python -m pytest -q` (project venv, repo root) → 1161 passed, 2 skipped,
 then 1162 passed, 2 skipped with the Origin test; after the dashboard faults 1171 passed, 2 skipped; after the review fixes below 1173 passed, 2 skipped; `cd frontend && npm test` → 15 passed.
+
+## Updated from main: new dashboard pages, live check (2026-12-03)
+
+- `43ddf51` merges main (V2 Vehicles/Diagnostics/Performance pages #84–#86, Beam #87/#89,
+  rollover #88, #76 final). `7b3f3ad` recreates three demo changes lost uncommitted on a
+  branch switch (Ditto search off, readiness by Thing ID, 2 s gateway read cache). The
+  launcher now configures every dashboard page, not only `index.html`.
+- Live, 13:41–13:43 UTC (V1 Ditto containers also running on the host):
+  - Fleet: three vehicles AVAILABLE/HEALTHY; demo View vehicle and CARLA fault buttons present.
+  - Vehicles: live CARLA values with provenance (speed 21.1 km/h, front LiDAR 49 m, demo session).
+  - Diagnostics: inject on vehicle-001 and vehicle-003 ACCEPTED (then cleared, 202).
+    **Inject on vehicle-002 failed twice**: the CARLA provider reported the action FAILED
+    (`GET /actions/<id>`), so the backend answered 503 `PROVIDER_UNAVAILABLE` and the page
+    showed "Diagnostic service or executor unavailable". The car was where the road
+    obstruction could not be placed (it needs ≥ 12 m of straight lane ahead; that is the
+    only FAILED path for a fresh inject). This likely also explains the one-off 503 of
+    2026-12-01. The backend maps every provider 5xx to "unavailable", which hides the
+    reason (Ankit's area; reported, not changed). Workaround while presenting: inject on a
+    car on a straight road, or retry after it has moved.
+  - Performance: V2 cards and Beam show "Pending" (no live summary configured); MVP/V1
+    history shown.
+- Tests at `43ddf51`: Python 1187 passed, 2 skipped (Beam/uprotocol modules ignored
+  locally); frontend 22 passed.
