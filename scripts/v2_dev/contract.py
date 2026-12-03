@@ -5,6 +5,7 @@ Not a health implementation for production use.
 """
 import copy
 import math
+from ditto.v2_supporting_telemetry import FIELD as SUPPORTING_TELEMETRY, valid_supporting_telemetry
 from scripts.v1_dev.contract import (ContractError, require, decode_event, parse_timestamp,
                                     iso, availability, classify, EPOCH, timedelta)
 
@@ -37,6 +38,8 @@ def validate(event, topic=None):
     d=lidar.get('distanceMeters')
     require((lidar['sensorAvailable'] and number(d) and d>=0) or
             (not lidar['sensorAvailable'] and d is None),'INVALID_TYPE','distance/availability')
+    if SUPPORTING_TELEMETRY in event:
+        require(valid_supporting_telemetry(event[SUPPORTING_TELEMETRY]), 'INVALID_TYPE', SUPPORTING_TELEMETRY)
     if 'velocityMetersPerSecond' in event:
         velocity = event['velocityMetersPerSecond']
         require(isinstance(velocity, dict) and velocity.keys() == {'x', 'y', 'z'},

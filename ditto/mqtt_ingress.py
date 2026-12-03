@@ -10,6 +10,8 @@ import re
 from threading import Lock
 from typing import Protocol
 
+from .v2_supporting_telemetry import FIELD as SUPPORTING_TELEMETRY, valid_supporting_telemetry
+
 VEHICLES = ('vehicle-001', 'vehicle-002')
 V2_VEHICLES = (*VEHICLES, 'vehicle-003')
 MAX_PAYLOAD_BYTES = 65536
@@ -164,6 +166,9 @@ def _validate_event(topic, event):
         if key in event:
             _require(isinstance(event[key], str) and bool(event[key].strip()), 'INVALID_TYPE')
     parse_timestamp(event['sourceTimestamp'])
+    if SUPPORTING_TELEMETRY in event:
+        _require(valid_supporting_telemetry(event[SUPPORTING_TELEMETRY]), 'INVALID_TYPE')
+
     lidar = event['lidar']
     _require(isinstance(lidar, dict), 'INVALID_TYPE')
     for key in ('distanceMeters', 'sensorAvailable'):

@@ -8,6 +8,8 @@ import math
 
 import rfc8785
 
+from .v2_supporting_telemetry import FIELD as SUPPORTING_TELEMETRY
+
 from .mqtt_ingress import (
     EventError,
     MAX_PAYLOAD_BYTES,
@@ -24,7 +26,7 @@ _HEALTH_REQUIRED = frozenset("""
     simulationSeconds sourceTimestamp processingTimestamp provenance lidar
     health faults recoveryState recoveryStartedAt sourceSilent
 """.split())
-_HEALTH_OPTIONAL = frozenset({"actionId", "traceId", "velocityMetersPerSecond"})
+_HEALTH_OPTIONAL = frozenset({"actionId", "traceId", "velocityMetersPerSecond", SUPPORTING_TELEMETRY})
 _STATUS_REQUIRED = frozenset("""
     schemaVersion vehicleId sessionId sessionGeneration statusEventId
     statusRevision evaluationTimestamp observationRef recoveryState
