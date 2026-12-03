@@ -99,19 +99,43 @@ def attach_lidar(world, blueprints, vehicle):
                             "pitch": 0.0, "yaw": 0.0, "roll": 0.0}
 
 
-def frame_for(frames, wanted):
-    """Return the sensor data for world frame `wanted`, discarding older data."""
-    deadline = time.monotonic() + SENSOR_TIMEOUT_SECONDS
+def frame_for(frames, wanted, deadline):
+    """Return the sensor data measured on world frame `wanted`, or None.
+
+    Older data is discarded. Data from a later frame is not this tick's reading: it
+    is put back at the front of the queue for its own tick and None is returned.
+    `deadline` (time.monotonic) is shared by every vehicle in the tick; once it has
+    passed, scans already queued are still read, but nothing is waited for."""
     while True:
         remaining = deadline - time.monotonic()
-        if remaining <= 0:
-            return None
         try:
-            data = frames.get(timeout=remaining)
+            data = frames.get(timeout=remaining) if remaining > 0 else frames.get_nowait()
         except queue.Empty:
             return None
-        if data.frame >= wanted:
-            return data
+        if data.frame < wanted:
+            continue
+        if data.frame > wanted:
+            with frames.mutex:
+                frames.queue.appendleft(data)
+            return None
+        return data
+
+
+def collect_frames(sources, wanted, timeout=SENSOR_TIMEOUT_SECONDS):
+    """{vehicle: scan measured on frame `wanted`, or None} for one tick.
+
+    `sources` maps each vehicle to its sensor queues in reading order; the last one
+    is the vehicle's reading (a degraded vehicle's replacement sensor comes after its
+    original, which is drained). All vehicles share one deadline, so a missing scan
+    costs the tick at most `timeout` in total and the others are still published."""
+    deadline = time.monotonic() + timeout
+    result = {}
+    for vid, queues in sources.items():
+        data = None
+        for frames in queues:
+            data = frame_for(frames, wanted, deadline)
+        result[vid] = data
+    return result
 
 
 def existing_fleet_actors(actors):
@@ -853,10 +877,12 @@ def run(client, world, out, duration, spawn_indices, expect_map, drive, seed, br
                 elapsed_simulation = world.get_snapshot().timestamp.elapsed_seconds - simulation_origin
                 if duration > 0 and elapsed_simulation > duration:
                     break
+                scans = collect_frames(
+                    {vid: [frames] + ([scenario_world.frames_for(vid, frames)]
+                                      if vid in scenario_world.degraded else [])
+                     for vid, _, _, frames in vehicles}, wanted)
                 for vid, actor, _, frames in vehicles:
-                    data = frame_for(frames, wanted)
-                    if vid in scenario_world.degraded:
-                        data = frame_for(scenario_world.frames_for(vid, frames), wanted)
+                    data = scans[vid]
                     if vid in scenario_world.dropout:
                         log.write(json.dumps(streams[vid].on_missing(
                             wanted, round(elapsed_simulation + simulation_origin, 3))) + "\n")
