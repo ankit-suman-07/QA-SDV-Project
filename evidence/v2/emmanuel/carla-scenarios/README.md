@@ -492,3 +492,91 @@ modules need generated protobuf code; CI installs both).
   sensor fault writes no TAKEOVER line (DEGRADE_STARTED records it); the `apply_and_tick`
   comment now describes degrade correctly.
 - Suite: same command → 1182 passed, 2 skipped, 9 deselected, 481 subtests passed. Not re-run live (unit-tested).
+
+## Review fixes: exact-frame scans and one collection deadline per tick (2026-12-03)
+
+Findings (Ankit, #91):
+
+- **Future frames accepted.** `frame_for` returned the first scan with
+  `frame >= wanted`, so a scan from a later tick could be published as the current one.
+- **One missing scan delayed every vehicle.** Each vehicle waited its own
+  `SENSOR_TIMEOUT_SECONDS` (2 s), in turn, so one missing scan held up the tick, and two
+  cost 4 s, before the other vehicles were published.
+
+Fix (`carla-bridge/src/fleet_runner.py`):
+
+- `frame_for(frames, wanted, deadline)` returns only the scan measured on `wanted`.
+  Older scans are discarded. A later scan is put back at the front of its queue for its
+  own tick, and this tick records the vehicle as missing.
+- `collect_frames(sources, wanted)` reads all three vehicles against **one** deadline per
+  tick. After it passes, scans already queued are still read, but nothing is waited for.
+  So a missing scan costs the tick at most 2 s in total and the other vehicles still
+  publish if their scans arrived within that deadline; a scan still on its way after it
+  is recorded as missing for that tick and discarded as old on the next. A degraded vehicle drains its original sensor and reads the replacement, as
+  before.
+
+Tests (`carla-bridge/tests/test_frame_collection.py`), run against the old logic first:
+
+| Test | Before the fix |
+|---|---|
+| `test_a_later_frame_is_not_accepted_for_the_current_tick` | failed (frame 11 returned for 10) |
+| `test_a_later_frame_is_kept_for_its_own_tick` | failed |
+| `test_one_missing_scan_does_not_delay_the_other_vehicles` | failed (2.00 s against a 0.3 s deadline) |
+| `test_two_missing_scans_still_cost_one_deadline` | failed (4.01 s against 0.2 s) |
+| `test_older_frames_are_discarded_and_the_exact_frame_is_returned` | passed (guards existing behaviour) |
+| `test_a_degraded_vehicle_reads_its_last_source` | passed (guards existing behaviour) |
+
+Mutation check: without the put-back of a later scan, `test_a_later_frame_is_kept_for_its_own_tick` fails.
+
+Suite at `c0c4de6`'s code (before the test bounds were loosened): Python 3.12 venv with `requirements-test.txt`, protobuf modules generated as in CI,
+`python -m pytest -q -ra -m "not integration"` → 1198 passed, 2 skipped, 9 deselected,
+481 subtests passed.
+
+### Live rehearsal with the fix
+
+Files: [live-2026-12-03-frame-review/](live-2026-12-03-frame-review/) (ground truth,
+manifest, summary, the three observation streams and the checker output per run). macOS,
+CARLA 0.9.15 under Wine, Town10HD_Opt. Tested revision: the runner image was built from
+the working tree on `0b39967` plus the uncommitted fix, committed unchanged as `c0c4de6`
+(`carla-bridge/src/` is identical; only the two timing bounds in the new test file were
+loosened before the commit, so slow CI runners do not flake).
+Synthetic generation-1 sessions, fresh `RUNNER_STATE` per run.
+
+**Run A: obstruction injected and cleared on vehicle-002 over HTTP**
+
+```sh
+SESSIONS_FILE="$PWD/tests/fixtures/v2/integration/synthetic-sessions.json" RUNNER_STATE=<fresh dir> \
+  CONTROL=1 DRIVE=1 DURATION_SECONDS=80 SPECTATOR=auto sh carla-bridge/run-fleet.sh <out>
+# 22 s after the provider came up, then 30 s later:
+curl -X POST http://127.0.0.1:8192/api/v1/scenarios/actions -H 'Content-Type: application/json' \
+  -d '{"vehicleId":"vehicle-002","action":"INJECT_SCENARIO","scenario":"LIDAR_OBSTRUCTION","actionId":"reh-inject-1","traceId":"reh-frame-fix-inject-1"}'
+curl -X POST http://127.0.0.1:8192/api/v1/scenarios/actions -H 'Content-Type: application/json' \
+  -d '{"vehicleId":"vehicle-002","action":"CLEAR_SCENARIO","scenario":"LIDAR_OBSTRUCTION","actionId":"reh-clear-1","traceId":"reh-frame-fix-clear-1"}'
+python evidence/v2/emmanuel/carla-scenarios/check_scenario_run.py <out>
+```
+
+- Replies: inject `active: true`, clear `active: false`.
+- vehicle-002: INJECTED frame 585, TAKEOVER 593, BRAKING 635, STOPPED 636 at 3.97 m
+  measured / 3.72 m geometric, CLEARED 886; 50 m ahead in the first frames after the clear.
+- **Other vehicles unaffected:** vehicle-001 and vehicle-003 each 799 observations, 0
+  unavailable, 0 readings at or below 5 m (minimum 16.0 m and 11.3 m).
+- 799/799 observations per vehicle, 0 missing, 0 stale; publisher replay 799/799 ×3; max
+  wall lag 0.579 s; cleanup 6/6, no errors.
+
+**Run B: sensor fault on vehicle-001 from the timeline**
+
+```sh
+SESSIONS_FILE="$PWD/tests/fixtures/v2/integration/synthetic-sessions.json" RUNNER_STATE=<fresh dir> \
+  DRIVE=1 DURATION_SECONDS=45 SCENARIO=degrade-vehicle-001.json sh carla-bridge/run-fleet.sh <out>
+```
+
+- vehicle-001: DEGRADE_STARTED frame 3090, DEGRADE_ENDED 3190; 100 frames with the
+  sensor unavailable, then valid readings again.
+- **Other vehicles unaffected:** vehicle-002 and vehicle-003 each 449 observations, 0
+  unavailable, 0 readings at or below 5 m.
+- 449/449 per vehicle, 0 missing; publisher replay 449/449 ×3; max wall lag 0.046 s;
+  cleanup 6/6, no errors.
+
+Limits: neither run produced a missing or late scan, so the shared deadline and the
+later-frame path are shown by the unit tests, not live. Each case ran once; Velocitas,
+MQTT and Ditto were not in the loop (source and publisher-replay boundary only).
