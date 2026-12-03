@@ -16,6 +16,9 @@ Baseline: `main` at `b0ae363`. Branch `emmanuel/feature/v2-carla-per-vehicle-ses
 - Each vehicle claims its own session in `session-state-vehicle-00N.json`; all
   three are checked before any is written, so a used state directory refuses the
   run. `RUNNER_STATE` selects a fresh, dedicated state directory.
+  *Superseded (second review, 2026-11-29): the three claims are one atomic record,
+  `session-state-vehicles.json`; then (2026-12-02) all claims take one claim file per
+  state directory. See the review sections below.*
 - Each manifest vehicle row carries `sessionId` and `sessionGeneration`.
   The top-level session is written only when all vehicles share one.
   Observations, ground truth and the summary use the vehicle's own session.
@@ -56,6 +59,9 @@ correct per-vehicle `sessions.json` (see "Review fixes" below).
 - Reuse: a second run with the same sessions on the used state directory exited 1
   ("approved generation 1 does not exceed persisted generation 1; use a fresh
   runner state directory").
+  *Superseded message: the current code refuses a used directory before CARLA with
+  "runner state directory already used (…); use a fresh RUNNER_STATE for an approved
+  generation-1 run" (`ensure_fresh_state`).*
 - First attempt failed in Docker (`apply layer error … parent snapshot does not
   exist`) right after a Docker Desktop restart; the rebuilt image ran normally.
 
@@ -116,3 +122,68 @@ on macOS, `${XDG_STATE_HOME:-~/.local/state}/qa-sdv-carla/owners` elsewhere,
 - A first attempt used a worktree of the previous commit (still the in-checkout
   directory): B then passed the owner check and was stopped only by the fleet-actor guard.
   That confirmed the original finding; the repeat above is at the fixed commit.
+
+## Fourth review: sessions file path with spaces (2026-12-02)
+
+- Finding: `run-fleet.sh` built the sessions mount as one unquoted string, so a
+  `SESSIONS_FILE` under a path with spaces (macOS `~/Library/Application Support`) was
+  split by the shell and `docker run` failed with "invalid reference format". Found in
+  the local end-to-end demo run on 2026-12-01.
+- Fix: the source path is kept in `SESSIONS_SRC` and passed as
+  `${SESSIONS_SRC:+-v "${SESSIONS_SRC}:/sessions.json:ro"}`, one argument.
+- Regression test: `carla-bridge/tests/test_run_fleet_sessions_mount.py` runs the
+  script against a stub `docker` with a sessions file under `Application Support/` and
+  checks the mount arrives as a single `-v` argument. It failed before the fix (the
+  path was split) and passes after.
+- Suite in a fresh worktree of this branch:
+  `python -m pytest -q --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
+  → 1101 passed, 2 skipped (the three ignored modules need generated protobuf files that
+  CI builds; unrelated to this change).
+
+## Fifth review: one directory lock, no mixed session modes (2026-12-02)
+
+- Finding (Ankit): the legacy `claim_session` and the per-vehicle
+  `claim_vehicle_sessions` each locked their own file (`session-state.json.lock`,
+  `session-state-vehicles.json.lock`), so the two could run at once in one state
+  directory; and a legacy claim did not check for per-vehicle state, so one directory
+  could be used in both modes.
+- Fix: both claims take one directory-level lock, `session-state.lock`. A legacy claim
+  refuses a directory holding `session-state-vehicles.json`; a per-vehicle claim already
+  refused any existing session state (`ensure_fresh_state`), now under the same lock.
+- Tests (`test_per_vehicle_sessions.py`): `test_legacy_and_per_vehicle_claims_share_one_directory_lock`
+  and `test_a_legacy_claim_on_per_vehicle_state_is_refused` failed before the change;
+  `test_a_per_vehicle_claim_on_legacy_state_is_refused` passed before and guards the
+  other direction. `test_claim_waits_while_another_claim_holds_the_state_lock` now
+  holds the directory lock.
+- Suite in a fresh worktree of this branch, same command as above: 1104 passed,
+  2 skipped.
+
+## Sixth review (whole-PR): claim lock across containers, early refusal (2026-12-02)
+
+- Finding (whole-PR review): the shared claim lock from the fifth review used
+  `flock`, which this module itself notes is not shared between containers on macOS
+  (the reason `world_lock` uses O_EXCL). Two runners on one host sharing a state
+  directory (for example on two CARLA ports) could still claim at the same time.
+- Fix: the claim lock is a claim file, `session-claim.lock`, created with O_EXCL and
+  removed when the claim ends (also on refusal or error). A waiting claim retries every
+  50 ms up to `CLAIM_TIMEOUT_SECONDS` = 15 s, then stops with `ClaimBusy` naming the file
+  (a stale file is never deleted automatically). The new name means lock files left
+  by the earlier `flock` design (`*.lock` opened for append) cannot block anything.
+- A legacy `SESSION_ID` run on a directory holding per-vehicle sessions is now refused
+  before CARLA is contacted (`ensure_not_per_vehicle` in `main()`), not after the fleet
+  has spawned; `claim_session` still checks it under the claim file.
+- Stale comments fixed: `run-fleet.sh` and `session_state.py` now name the host-level
+  owner directory for world ownership.
+- Tests: `test_a_held_claim_file_times_out_with_its_name`,
+  `test_a_legacy_run_on_per_vehicle_state_is_refused_before_carla` and the two waiting
+  tests (now holding the claim file) failed before; `test_a_refused_claim_releases_the_claim_file`
+  guards cleanup. `test_used_state_directory_is_refused_before_carla` now uses the
+  current file name `session-state-vehicles.json` (it named the obsolete per-vehicle file).
+  The 8-process `test_concurrent_claims_never_share_a_generation` passes with the claim file.
+- Tested revision: `ce95ef7`, fresh worktree
+  of this branch, macOS, project venv (Python 3.12):
+  `python -m pytest -q -ra -m "not integration" --ignore=uprotocol --ignore=tests/test_uprotocol_transport.py`
+  → 1107 passed, 2 skipped, 9 deselected, 481 subtests passed. The three ignored modules import protobuf code that CI
+  generates; CI runs the full command once this commit is pushed. Cross-container
+  behaviour was not run live; it rests on O_EXCL being atomic on the bind mount, as
+  for the world owner file.

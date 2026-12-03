@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "episode-boundaries",
+  "scope": "SYNTHETIC_CHECK",
+  "implementationSha": null,
+  "windowStart": "2026-01-01T00:00:00.000Z",
+  "windowEnd": "2026-01-01T00:00:04.000Z",
+  "captureSha256": "b89d7c1bb75cb2eaabee2c1c5f9ab31532cf1580e8b1b72f2f641179fad84c24",
+  "evidence": {
+    "health": "CAPTURED",
+    "status": "CAPTURED",
+    "healthReceipts": "NOT_CAPTURED",
+    "statusReadback": "NOT_CAPTURED",
+    "ingressDispositions": "NOT_CAPTURED"
+  },
+  "authorizedSessions": {
+    "vehicle-001": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ],
+    "vehicle-002": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ],
+    "vehicle-003": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ]
+  }
+}

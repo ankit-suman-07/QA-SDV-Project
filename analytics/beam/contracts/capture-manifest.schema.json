@@ -1,0 +1,182 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "required": [
+    "schemaVersion",
+    "runId",
+    "scope",
+    "implementationSha",
+    "windowStart",
+    "windowEnd",
+    "captureSha256",
+    "evidence",
+    "authorizedSessions"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "schemaVersion": {
+      "const": "1.0.0"
+    },
+    "runId": {
+      "type": "string",
+      "pattern": "^\\S(?:.*\\S)?$"
+    },
+    "scope": {
+      "enum": [
+        "SYNTHETIC_CHECK",
+        "RECORDED_MQTT"
+      ]
+    },
+    "implementationSha": {
+      "anyOf": [
+        {
+          "type": "string",
+          "pattern": "^[0-9a-f]{40}$"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "windowStart": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "windowEnd": {
+      "type": "string",
+      "format": "date-time",
+      "pattern": "Z$"
+    },
+    "captureSha256": {
+      "type": "string",
+      "pattern": "^[0-9a-f]{64}$"
+    },
+    "evidence": {
+      "type": "object",
+      "required": [
+        "health",
+        "status",
+        "healthReceipts",
+        "statusReadback",
+        "ingressDispositions"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "health": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        },
+        "status": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        },
+        "healthReceipts": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        },
+        "statusReadback": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        },
+        "ingressDispositions": {
+          "enum": [
+            "CAPTURED",
+            "NOT_CAPTURED"
+          ]
+        }
+      }
+    },
+    "authorizedSessions": {
+      "type": "object",
+      "required": [
+        "vehicle-001",
+        "vehicle-002",
+        "vehicle-003"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "vehicle-001": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": [
+              "sessionId",
+              "sessionGeneration"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "pattern": "^\\S(?:.*\\S)?$"
+              },
+              "sessionGeneration": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        "vehicle-002": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": [
+              "sessionId",
+              "sessionGeneration"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "pattern": "^\\S(?:.*\\S)?$"
+              },
+              "sessionGeneration": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        },
+        "vehicle-003": {
+          "type": "array",
+          "minItems": 1,
+          "uniqueItems": true,
+          "items": {
+            "type": "object",
+            "required": [
+              "sessionId",
+              "sessionGeneration"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "sessionId": {
+                "type": "string",
+                "pattern": "^\\S(?:.*\\S)?$"
+              },
+              "sessionGeneration": {
+                "type": "integer",
+                "minimum": 1,
+                "maximum": 9007199254740991
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

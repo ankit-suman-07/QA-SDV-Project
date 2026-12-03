@@ -150,3 +150,16 @@ bound. Finding 1 and its proposal are unchanged.
 | 2026-11-18 probe and table | The road-on-slope mechanism and approximate rates | Per-spawn outcomes, spawn failures, missing scans, or which frame was used; no raw output was kept |
 | v2 probe and JSONL (2026-11-25) | Per-spawn outcomes; spawn failures and missing scans | Which frame each scan came from; a later frame could have been used |
 | v3 probe and JSONL (2026-11-25) | Per-spawn outcomes from the requested frame, with frame IDs | Repeatability: each configuration ran once on one CARLA host |
+
+## Merged integration follow-up — December 2, 2026
+
+Main `f52271e` includes the fleet runner, controlled CARLA source scenarios,
+distinct generation-1 sessions, and downstream manifest compatibility.
+Town10 runs verify the three-actor mapping and source output. The recorded
+publisher replay verifies the manifest/session handoff. The C3 scan audit
+above retains its original map and exact-frame limits. The joined
+CARLA-to-individual-twin and fleet/browser acceptance checks remain pending.
+
+[Session and ownership evidence](../../evidence/v2/emmanuel/carla-per-vehicle-sessions/README.md) ·
+[Publisher compatibility](../../evidence/v2/ankit/per-vehicle-session-integration/README.md) ·
+[Joined acceptance procedure](../../docs/v2-c5-acceptance.md)

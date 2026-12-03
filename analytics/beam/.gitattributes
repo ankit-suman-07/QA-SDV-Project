@@ -1,0 +1,2 @@
+pipeline.py text eol=lf
+episodes.py text eol=lf

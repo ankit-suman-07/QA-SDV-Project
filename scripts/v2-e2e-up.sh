@@ -186,12 +186,17 @@ wait_until 120 "backend V2 API" curl -sf http://127.0.0.1:8082/actuator/health
 # The committed dashboard switches to its V2 view when SDV_CONFIG.V2_API_BASE_URL is set
 # before its modules load; serve a runtime copy with that setting (no source change).
 rm -rf "$RUN_DIR/frontend"; cp -R frontend "$RUN_DIR/frontend"
-"$PY" - "$RUN_DIR/frontend/index.html" <<'PYEOF'
-import sys
-p = sys.argv[1]; s = open(p).read()
-tag = '<script type="module" src="js/fleet-dashboard.js"></script>'
-assert tag in s, "dashboard entry script not found"
-open(p, "w").write(s.replace(tag, '<script>globalThis.SDV_CONFIG = { V2_API_BASE_URL: "http://localhost:3000", CARLA_DEMO_URL: "http://localhost:3000" };</script>\n  ' + tag))
+"$PY" - "$RUN_DIR/frontend" <<'PYEOF'
+import glob, os, sys
+config = ('<script>globalThis.SDV_CONFIG = { V2_API_BASE_URL: "http://localhost:3000", '
+          'CARLA_DEMO_URL: "http://localhost:3000" };</script>\n')
+pages = sorted(glob.glob(os.path.join(sys.argv[1], "*.html")))
+assert pages, "no dashboard pages found"
+for page in pages:  # Fleet, Vehicles, Diagnostics, Performance: all read the V2 API
+    s = open(page).read()
+    i = s.find("<script")
+    assert i >= 0, f"no script in {page}"
+    open(page, "w").write(s[:i] + config + s[i:])
 PYEOF
 # Loopback gateway: serves the dashboard and forwards /api to the backend, adding the
 # action token only to V2 diagnostics requests (the browser never holds it).

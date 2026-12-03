@@ -1,0 +1,25 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "status-correlation",
+  "scope": "SYNTHETIC_CHECK",
+  "implementationSha": null,
+  "captureSha256": "2566cd43d64da67542b8074c5176070277a6e2b34ecb39b663c4e2daf3166864",
+  "evidenceCutoff": "2026-01-01T00:00:05.000Z",
+  "records": [
+    {
+      "vehicleId": "vehicle-002",
+      "sessionId": "session-1",
+      "sessionGeneration": 1,
+      "observationRef": {
+        "eventId": "vehicle-002-s1-0.1",
+        "sequence": 2,
+        "frame": 102,
+        "sourceTimestamp": "2026-01-01T00:00:00.350Z"
+      },
+      "statusRevision": 3,
+      "idHash": "3cdc5e55088168a874db2ed6854e39a942b2f68ad8915a32bb3fb5b36adaadb1",
+      "fingerprint": "6122d124ad080ce6987054d4028d720aef2c867709b22539ffa55ef6855b1394",
+      "readbackAt": "2026-01-01T00:00:04.100Z"
+    }
+  ]
+}

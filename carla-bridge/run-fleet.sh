@@ -54,7 +54,8 @@ docker build --platform linux/amd64 -q -t "${IMAGE}" "${BRIDGE}" >/dev/null
 
 # One runner per CARLA world: Docker refuses a second container with this name,
 # atomically, for same-alias starts. The runner itself owns the world by its
-# episode ID (state/world-<episode>.owner), which covers every host alias.
+# episode ID (world-<episode>.owner in the host-level OWNERS directory), which covers
+# every host alias and every checkout on this host.
 WORLD="${CARLA_HOST:-host.docker.internal}-${CARLA_PORT:-2000}"
 NAME="qa-sdv-carla-runner-$(printf '%s' "${WORLD}" | tr -c 'A-Za-z0-9.-' '_')"
 if docker container inspect "${NAME}" >/dev/null 2>&1; then

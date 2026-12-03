@@ -73,6 +73,10 @@ SIGKILL leaves the file behind, and the next runner's error names it; if no runn
 is active, delete that `world-<episode>.owner` from the host-level directory above. The runner
 also refuses a world that already has vehicles named `vehicle-001..003`, and
 `run-fleet.sh` keeps its per-host container name as a second, same-alias guard.
+Session claims in a state directory take `session-claim.lock` there (created with
+O_EXCL, removed when the claim ends). A run killed with SIGKILL during its claim can
+leave it; the next claim waits 15 s and then stops with `ClaimBusy` naming the file.
+If no runner is claiming a session, delete that file.
 Each run claims the next generation there before writing anything, so a
 restarted run is generation 2, 3, … as V2-C2 requires. Do not delete it to
 "reset": consumers reject a generation they have already passed. If it is

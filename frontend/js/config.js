@@ -5,6 +5,7 @@ export const CONFIG = {
   API_BASE_URL: globalThis.SDV_CONFIG?.API_BASE_URL ?? "http://localhost:8082",
   V2_API_BASE_URL: globalThis.SDV_CONFIG?.V2_API_BASE_URL,
   V2_MEASUREMENT_SUMMARY_URL: globalThis.SDV_CONFIG?.V2_MEASUREMENT_SUMMARY_URL,
+  V2_BEAM_SUMMARY_URL: globalThis.SDV_CONFIG?.V2_BEAM_SUMMARY_URL,
   FLEET_PREVIEW: globalThis.SDV_CONFIG?.FLEET_PREVIEW === true,
   // Demo only: gateway base for the CARLA controls (View vehicle, sensor fault, source
   // pause); unset hides them.
