@@ -1,0 +1,32 @@
+{
+  "scope": "approved",
+  "vehicleId": "vehicle-002",
+  "sessionId": null,
+  "sessionGeneration": 1,
+  "image": null,
+  "imageEntrypoint": [
+    "python",
+    "-m",
+    "scripts.v2_dev.c5_acceptance",
+    "producer"
+  ],
+  "approvalReference": null,
+  "ownershipReference": null,
+  "kantoPublisher": null,
+  "dockerPublisher": null,
+  "kuksa": {
+    "vehicleId": "vehicle-002",
+    "host": null,
+    "port": null
+  },
+  "mqtt": {
+    "host": null,
+    "port": null,
+    "clientId": null,
+    "username": "producer-vehicle-002",
+    "tlsCaPath": null,
+    "passwordSecretRef": null
+  },
+  "sessionsPath": null,
+  "outboxPath": null
+}

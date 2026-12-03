@@ -2,7 +2,7 @@ import { FleetDashboard } from './fleet-model.js';
 
 export const V2_VEHICLES = Object.freeze(['vehicle-001', 'vehicle-002', 'vehicle-003']);
 const TERMINAL = new Set(['SUCCEEDED', 'FAILED', 'TIMED_OUT']);
-const ACTIVE = new Set(['ACCEPTED', 'EXECUTING']);
+const ACTIVE = new Set(['DISPATCHING', 'ACCEPTED', 'EXECUTING']);
 const COUNTS = ['totalVehicles', 'availableVehicles', 'staleVehicles', 'unavailableVehicles',
   'healthyVehicles', 'warningVehicles', 'criticalVehicles'];
 
@@ -111,7 +111,8 @@ export class V2FleetDashboard extends FleetDashboard {
     current.reading = true;
     try {
       const record = correlate(await this.api.getAction(current.request.actionId), current.request);
-      if (current.record?.status === 'EXECUTING' && record.status === 'ACCEPTED') return;
+      const order = ['DISPATCHING', 'ACCEPTED', 'EXECUTING'];
+      if (ACTIVE.has(record.status) && order.indexOf(record.status) < order.indexOf(current.record?.status)) return;
       current.record = record;
       current.error = null;
       current.uncertain = false;

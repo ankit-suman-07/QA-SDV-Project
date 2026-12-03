@@ -8,7 +8,11 @@ from . import contract as c
 ROOT=Path(__file__).resolve().parents[2]
 
 def main():
-    paths=sorted((ROOT/'tests/fixtures/v2').rglob('*.json'))
+    fixture_root = ROOT / 'tests/fixtures/v2'
+    # Beam fixtures have their own schemas and synthetic provenance fields.
+    beam_root = fixture_root / 'beam'
+    paths = sorted(path for path in fixture_root.rglob('*.json')
+                   if beam_root not in path.parents)
     for path in paths:
         fixture=c.decode_event(path.read_bytes())
         assert fixture['fixtureLabel']=='SYNTHETIC',path

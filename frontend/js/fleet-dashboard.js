@@ -57,6 +57,9 @@ function render(state) {
   }
   element('vehicle-select').disabled = !ids.length;
   element('vehicle-select').value = state.selectedId ?? '';
+  if (v2 && state.selectedId) {
+    element('vehicle-details-link').href = `vehicle.html?vehicle=${encodeURIComponent(state.selectedId)}`;
+  }
   const vehicle = state.vehicle;
   text('vehicle-status', state.vehicleError ? 'Request failed — showing last known data where available.'
     : state.vehicleLoading ? 'Loading vehicle…'

@@ -1,0 +1,67 @@
+{
+  "fixtureLabel": "SYNTHETIC",
+  "frame": 0,
+  "samples": {
+    "vehicle-001": {
+      "schemaVersion": "1.0.0",
+      "batteryPercent": {
+        "value": 72.0,
+        "provenance": "SYNTHETIC"
+      },
+      "coolantTemperatureCelsius": {
+        "value": 84.0,
+        "provenance": "SYNTHETIC"
+      },
+      "coolantPressureKpa": {
+        "value": 188.0,
+        "provenance": "SYNTHETIC"
+      },
+      "frontLeftTirePressureKpa": {
+        "value": 218,
+        "provenance": "SYNTHETIC"
+      }
+    },
+    "vehicle-002": {
+      "schemaVersion": "1.0.0",
+      "batteryPercent": {
+        "value": 79.0,
+        "provenance": "SYNTHETIC"
+      },
+      "coolantTemperatureCelsius": {
+        "value": 87.0,
+        "provenance": "SYNTHETIC"
+      },
+      "coolantPressureKpa": {
+        "value": 197.0,
+        "provenance": "SYNTHETIC"
+      },
+      "frontLeftTirePressureKpa": {
+        "value": 226,
+        "provenance": "SYNTHETIC"
+      }
+    },
+    "vehicle-003": {
+      "schemaVersion": "1.0.0",
+      "batteryPercent": {
+        "value": 86.0,
+        "provenance": "SYNTHETIC"
+      },
+      "coolantTemperatureCelsius": {
+        "value": 90.0,
+        "provenance": "SYNTHETIC"
+      },
+      "coolantPressureKpa": {
+        "value": 206.0,
+        "provenance": "SYNTHETIC"
+      },
+      "frontLeftTirePressureKpa": {
+        "value": 234,
+        "provenance": "SYNTHETIC"
+      }
+    }
+  },
+  "unavailable": {
+    "value": null,
+    "provenance": "UNKNOWN"
+  }
+}

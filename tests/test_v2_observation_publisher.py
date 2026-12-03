@@ -39,7 +39,12 @@ class PublisherTest(unittest.TestCase):
         self.kuksa.write.side_effect = None
         self.open_publisher().resume()
         self.assertEqual(self.kuksa.write.call_count, 4)
-        self.mqtt.publish.assert_called_once_with("sdv/vehicle-001/v2/observations", wire)
+        topic, companion = self.mqtt.publish.call_args.args
+        self.assertEqual(topic, "sdv/vehicle-001/v2/observations")
+        enriched = json.loads(companion)
+        self.assertIn("supportingTelemetry", enriched)
+        enriched.pop("supportingTelemetry")
+        self.assertEqual(enriched, self.event)
         self.assertEqual(self.publisher.state(), (wire, None, 0))
 
     def test_mqtt_uncertainty_retries_unchanged_wire_without_rewriting_kuksa(self):
@@ -64,7 +69,10 @@ class PublisherTest(unittest.TestCase):
         self.assertEqual(reopened.accept(json.dumps(self.event, separators=(",", ":"))), "published")
         self.kuksa.write.assert_called_once()
         self.assertEqual(self.mqtt.publish.call_count, 4)
-        self.assertTrue(all(call.args == (topic, wire) for call in self.mqtt.publish.call_args_list))
+        first = self.mqtt.publish.call_args_list[0].args
+        self.assertEqual(first[0], topic)
+        self.assertTrue(all(call.args == first for call in self.mqtt.publish.call_args_list))
+        self.assertIn("supportingTelemetry", json.loads(first[1]))
         self.assertEqual(reopened.accept(wire), "duplicate")
         self.assertEqual(reopened.accept(json.dumps(next_event)), "published")
         with self.assertRaisesRegex(ContractError, "EVENT_ID_CONFLICT"):

@@ -17,13 +17,23 @@ public record V2VehicleResponse(String vehicleId, String thingId, String healthS
     public record Telemetry(Double speedKmh, Double batteryPercent, Double coolantTemperatureCelsius,
             Double coolantPressureKpa, Integer frontLeftTirePressureKpa, SignalProvenance provenance) {
         public static Telemetry fromObservation(Double speedKmh, Provenance origin) {
-            var speedOrigin = speedKmh == null ? Provenance.UNKNOWN : origin;
-            return new Telemetry(speedKmh, null, null, null, null, new SignalProvenance(
-                    speedOrigin, Provenance.UNKNOWN, Provenance.UNKNOWN, Provenance.UNKNOWN,
-                    Provenance.UNKNOWN, origin));
+            return fromObservation(speedKmh, origin, null, null, null, null);
         }
 
-        public Telemetry withoutSpeed() {
+        public static Telemetry fromObservation(Double speedKmh, Provenance origin, Double batteryPercent,
+                Double coolantTemperatureCelsius, Double coolantPressureKpa, Integer frontLeftTirePressureKpa) {
+            return new Telemetry(speedKmh, batteryPercent, coolantTemperatureCelsius, coolantPressureKpa,
+                    frontLeftTirePressureKpa, new SignalProvenance(
+                    speedKmh == null ? Provenance.UNKNOWN : origin,
+                    syntheticIfKnown(batteryPercent), syntheticIfKnown(coolantTemperatureCelsius),
+                    syntheticIfKnown(coolantPressureKpa), syntheticIfKnown(frontLeftTirePressureKpa), origin));
+        }
+
+        private static Provenance syntheticIfKnown(Number value) {
+            return value == null ? Provenance.UNKNOWN : Provenance.SYNTHETIC;
+        }
+
+        public Telemetry withoutValues() {
             return fromObservation(null, provenance.lidar());
         }
     }

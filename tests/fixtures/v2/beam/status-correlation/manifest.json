@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "status-correlation",
+  "scope": "SYNTHETIC_CHECK",
+  "implementationSha": null,
+  "windowStart": "2026-01-01T00:00:00.000Z",
+  "windowEnd": "2026-01-01T00:00:04.000Z",
+  "captureSha256": "2566cd43d64da67542b8074c5176070277a6e2b34ecb39b663c4e2daf3166864",
+  "evidence": {
+    "health": "CAPTURED",
+    "status": "CAPTURED",
+    "healthReceipts": "CAPTURED",
+    "statusReadback": "NOT_CAPTURED",
+    "ingressDispositions": "NOT_CAPTURED"
+  },
+  "authorizedSessions": {
+    "vehicle-001": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ],
+    "vehicle-002": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ],
+    "vehicle-003": [
+      {
+        "sessionId": "session-1",
+        "sessionGeneration": 1
+      }
+    ]
+  }
+}

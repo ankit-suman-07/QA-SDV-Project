@@ -1,0 +1,294 @@
+{
+  "scope": "SYNTHETIC_CHECK",
+  "implementationSha": "0000000000000000000000000000000000000000",
+  "clockUncertaintyMs": 5,
+  "trialOutcomes": {
+    "FAILED": 0,
+    "PASS": 1,
+    "TIMED_OUT": 1
+  },
+  "trialMedianDistributionsMilliseconds": {
+    "groundTruthClearToRecoveredSourceMs": {
+      "n": 2,
+      "min": 3000.0,
+      "median": 3000.0,
+      "max": 3000.0,
+      "sampleStdDev": 0.0
+    },
+    "groundTruthToFaultSourceMs": {
+      "n": 2,
+      "min": 1000.0,
+      "median": 1000.0,
+      "max": 1000.0,
+      "sampleStdDev": 0.0
+    },
+    "healthyWindowToRecoveredSourceMs": {
+      "n": 2,
+      "min": 2000.0,
+      "median": 2000.0,
+      "max": 2000.0,
+      "sampleStdDev": 0.0
+    },
+    "sourceToApiMs": {
+      "n": 0
+    },
+    "sourceToCompanionMs": {
+      "n": 2,
+      "min": 0.0,
+      "median": 0.0,
+      "max": 0.0,
+      "sampleStdDev": 0.0
+    },
+    "sourceToTwinMs": {
+      "n": 1,
+      "min": 2000.0,
+      "median": 2000.0,
+      "max": 2000.0,
+      "sampleStdDev": null
+    }
+  },
+  "trials": [
+    {
+      "id": "trial-1",
+      "status": "PASS",
+      "reason": null,
+      "sourceUnique": 3,
+      "stages": {
+        "companion": {
+          "matchingUnique": 1,
+          "eligibleSourceUnique": 3,
+          "duplicateDeliveries": 2,
+          "unmatchedUnique": 0,
+          "byVehicle": {
+            "vehicle-001": {
+              "matchingUnique": 1,
+              "eligibleSourceUnique": 3
+            },
+            "vehicle-002": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            },
+            "vehicle-003": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            }
+          }
+        },
+        "health": {
+          "status": "NOT_CAPTURED"
+        },
+        "twin": {
+          "matchingUnique": 1,
+          "eligibleSourceUnique": 3,
+          "duplicateDeliveries": 0,
+          "unmatchedUnique": 1,
+          "byVehicle": {
+            "vehicle-001": {
+              "matchingUnique": 1,
+              "eligibleSourceUnique": 3
+            },
+            "vehicle-002": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            },
+            "vehicle-003": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            }
+          }
+        },
+        "api": {
+          "matchingUnique": 0,
+          "eligibleSourceUnique": 3,
+          "duplicateDeliveries": 0,
+          "unmatchedUnique": 0,
+          "byVehicle": {
+            "vehicle-001": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 3
+            },
+            "vehicle-002": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            },
+            "vehicle-003": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            }
+          }
+        },
+        "browser": {
+          "status": "NOT_CAPTURED"
+        }
+      },
+      "timingsMilliseconds": {
+        "sourceToCompanionMs": {
+          "n": 1,
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0,
+          "sampleStdDev": null
+        },
+        "sourceToTwinMs": {
+          "n": 1,
+          "min": 2000.0,
+          "median": 2000.0,
+          "max": 2000.0,
+          "sampleStdDev": null
+        },
+        "sourceToApiMs": {
+          "n": 0
+        },
+        "groundTruthToFaultSourceMs": {
+          "n": 1,
+          "min": 1000.0,
+          "median": 1000.0,
+          "max": 1000.0,
+          "sampleStdDev": null
+        },
+        "groundTruthClearToRecoveredSourceMs": {
+          "n": 1,
+          "min": 3000.0,
+          "median": 3000.0,
+          "max": 3000.0,
+          "sampleStdDev": null
+        },
+        "healthyWindowToRecoveredSourceMs": {
+          "n": 1,
+          "min": 2000.0,
+          "median": 2000.0,
+          "max": 2000.0,
+          "sampleStdDev": null
+        }
+      },
+      "clockConflicts": [],
+      "resources": {
+        "test-backend": {
+          "cpuPercent": {
+            "n": 2,
+            "min": 5,
+            "median": 7.0,
+            "max": 9,
+            "sampleStdDev": 2.8284271247461903
+          },
+          "memoryBytes": {
+            "n": 2,
+            "min": 1000,
+            "median": 1100.0,
+            "max": 1200,
+            "sampleStdDev": 141.4213562373095
+          }
+        }
+      }
+    },
+    {
+      "id": "trial-2",
+      "status": "TIMED_OUT",
+      "reason": "No confirmed twin observation",
+      "sourceUnique": 3,
+      "stages": {
+        "companion": {
+          "matchingUnique": 1,
+          "eligibleSourceUnique": 3,
+          "duplicateDeliveries": 2,
+          "unmatchedUnique": 0,
+          "byVehicle": {
+            "vehicle-001": {
+              "matchingUnique": 1,
+              "eligibleSourceUnique": 3
+            },
+            "vehicle-002": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            },
+            "vehicle-003": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            }
+          }
+        },
+        "health": {
+          "status": "NOT_CAPTURED"
+        },
+        "twin": {
+          "status": "NOT_CAPTURED"
+        },
+        "api": {
+          "matchingUnique": 0,
+          "eligibleSourceUnique": 3,
+          "duplicateDeliveries": 0,
+          "unmatchedUnique": 0,
+          "byVehicle": {
+            "vehicle-001": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 3
+            },
+            "vehicle-002": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            },
+            "vehicle-003": {
+              "matchingUnique": 0,
+              "eligibleSourceUnique": 0
+            }
+          }
+        },
+        "browser": {
+          "status": "NOT_CAPTURED"
+        }
+      },
+      "timingsMilliseconds": {
+        "sourceToCompanionMs": {
+          "n": 1,
+          "min": 0.0,
+          "median": 0.0,
+          "max": 0.0,
+          "sampleStdDev": null
+        },
+        "sourceToApiMs": {
+          "n": 0
+        },
+        "groundTruthToFaultSourceMs": {
+          "n": 1,
+          "min": 1000.0,
+          "median": 1000.0,
+          "max": 1000.0,
+          "sampleStdDev": null
+        },
+        "groundTruthClearToRecoveredSourceMs": {
+          "n": 1,
+          "min": 3000.0,
+          "median": 3000.0,
+          "max": 3000.0,
+          "sampleStdDev": null
+        },
+        "healthyWindowToRecoveredSourceMs": {
+          "n": 1,
+          "min": 2000.0,
+          "median": 2000.0,
+          "max": 2000.0,
+          "sampleStdDev": null
+        }
+      },
+      "clockConflicts": [],
+      "resources": {
+        "test-backend": {
+          "cpuPercent": {
+            "n": 2,
+            "min": 5,
+            "median": 7.0,
+            "max": 9,
+            "sampleStdDev": 2.8284271247461903
+          },
+          "memoryBytes": {
+            "n": 2,
+            "min": 1000,
+            "median": 1100.0,
+            "max": 1200,
+            "sampleStdDev": 141.4213562373095
+          }
+        }
+      }
+    }
+  ]
+}
