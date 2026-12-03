@@ -166,9 +166,6 @@ def _validate_event(topic, event):
         if key in event:
             _require(isinstance(event[key], str) and bool(event[key].strip()), 'INVALID_TYPE')
     parse_timestamp(event['sourceTimestamp'])
-    if SUPPORTING_TELEMETRY in event:
-        _require(valid_supporting_telemetry(event[SUPPORTING_TELEMETRY]), 'INVALID_TYPE')
-
     lidar = event['lidar']
     _require(isinstance(lidar, dict), 'INVALID_TYPE')
     for key in ('distanceMeters', 'sensorAvailable'):
@@ -274,6 +271,9 @@ def validate_v2_health(topic, event):
                      for value in velocity.values()), 'INVALID_TYPE')
         speed = 3.6 * math.hypot(velocity['x'], velocity['y'], velocity['z'])
         _require(speed <= MAX_VSS_FLOAT, 'INVALID_TYPE')
+
+    if SUPPORTING_TELEMETRY in event:
+        _require(valid_supporting_telemetry(event[SUPPORTING_TELEMETRY]), 'INVALID_TYPE')
 
     lidar = event['lidar']
     _require(isinstance(lidar, dict), 'INVALID_TYPE')

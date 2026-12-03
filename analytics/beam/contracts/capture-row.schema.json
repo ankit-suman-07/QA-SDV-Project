@@ -93,6 +93,150 @@
     }
   ],
   "$defs": {
+    "supportingTelemetry": {
+      "type": "object",
+      "required": [
+        "schemaVersion",
+        "batteryPercent",
+        "coolantTemperatureCelsius",
+        "coolantPressureKpa",
+        "frontLeftTirePressureKpa"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "schemaVersion": {
+          "const": "1.0.0"
+        },
+        "batteryPercent": {
+          "type": "object",
+          "required": [
+            "value",
+            "provenance"
+          ],
+          "unevaluatedProperties": false,
+          "oneOf": [
+            {
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 100
+                },
+                "provenance": {
+                  "const": "SYNTHETIC"
+                }
+              }
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "null"
+                },
+                "provenance": {
+                  "const": "UNKNOWN"
+                }
+              }
+            }
+          ]
+        },
+        "coolantTemperatureCelsius": {
+          "type": "object",
+          "required": [
+            "value",
+            "provenance"
+          ],
+          "unevaluatedProperties": false,
+          "oneOf": [
+            {
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": -3.4028234663852886e+38,
+                  "maximum": 3.4028234663852886e+38
+                },
+                "provenance": {
+                  "const": "SYNTHETIC"
+                }
+              }
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "null"
+                },
+                "provenance": {
+                  "const": "UNKNOWN"
+                }
+              }
+            }
+          ]
+        },
+        "coolantPressureKpa": {
+          "type": "object",
+          "required": [
+            "value",
+            "provenance"
+          ],
+          "unevaluatedProperties": false,
+          "oneOf": [
+            {
+              "properties": {
+                "value": {
+                  "type": "number",
+                  "minimum": 0,
+                  "maximum": 3.4028234663852886e+38
+                },
+                "provenance": {
+                  "const": "SYNTHETIC"
+                }
+              }
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "null"
+                },
+                "provenance": {
+                  "const": "UNKNOWN"
+                }
+              }
+            }
+          ]
+        },
+        "frontLeftTirePressureKpa": {
+          "type": "object",
+          "required": [
+            "value",
+            "provenance"
+          ],
+          "unevaluatedProperties": false,
+          "oneOf": [
+            {
+              "properties": {
+                "value": {
+                  "type": "integer",
+                  "minimum": 0,
+                  "maximum": 65535
+                },
+                "provenance": {
+                  "const": "SYNTHETIC"
+                }
+              }
+            },
+            {
+              "properties": {
+                "value": {
+                  "type": "null"
+                },
+                "provenance": {
+                  "const": "UNKNOWN"
+                }
+              }
+            }
+          ]
+        }
+      }
+    },
     "health": {
       "type": "object",
       "required": [
@@ -250,7 +394,9 @@
           "type": "string",
           "pattern": "^\\S(?:.*\\S)?$"
         },
-        "supportingTelemetry": {"$ref": "#/$defs/supportingTelemetry"},
+        "supportingTelemetry": {
+          "$ref": "#/$defs/supportingTelemetry"
+        },
         "velocityMetersPerSecond": {
           "type": "object",
           "required": [
@@ -452,152 +598,6 @@
           "type": "string",
           "format": "date-time",
           "pattern": "(?:Z|[+]00:00)$"
-        }
-      }
-    }
-  },
-  "$defs": {
-    "supportingTelemetry": {
-      "type": "object",
-      "required": [
-        "schemaVersion",
-        "batteryPercent",
-        "coolantTemperatureCelsius",
-        "coolantPressureKpa",
-        "frontLeftTirePressureKpa"
-      ],
-      "additionalProperties": false,
-      "properties": {
-        "schemaVersion": {
-          "const": "1.0.0"
-        },
-        "batteryPercent": {
-          "type": "object",
-          "required": [
-            "value",
-            "provenance"
-          ],
-          "additionalProperties": false,
-          "oneOf": [
-            {
-              "properties": {
-                "value": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 100
-                },
-                "provenance": {
-                  "const": "SYNTHETIC"
-                }
-              }
-            },
-            {
-              "properties": {
-                "value": {
-                  "type": "null"
-                },
-                "provenance": {
-                  "const": "UNKNOWN"
-                }
-              }
-            }
-          ]
-        },
-        "coolantTemperatureCelsius": {
-          "type": "object",
-          "required": [
-            "value",
-            "provenance"
-          ],
-          "additionalProperties": false,
-          "oneOf": [
-            {
-              "properties": {
-                "value": {
-                  "type": "number",
-                  "minimum": -3.4028234663852886e+38,
-                  "maximum": 3.4028234663852886e+38
-                },
-                "provenance": {
-                  "const": "SYNTHETIC"
-                }
-              }
-            },
-            {
-              "properties": {
-                "value": {
-                  "type": "null"
-                },
-                "provenance": {
-                  "const": "UNKNOWN"
-                }
-              }
-            }
-          ]
-        },
-        "coolantPressureKpa": {
-          "type": "object",
-          "required": [
-            "value",
-            "provenance"
-          ],
-          "additionalProperties": false,
-          "oneOf": [
-            {
-              "properties": {
-                "value": {
-                  "type": "number",
-                  "minimum": 0,
-                  "maximum": 3.4028234663852886e+38
-                },
-                "provenance": {
-                  "const": "SYNTHETIC"
-                }
-              }
-            },
-            {
-              "properties": {
-                "value": {
-                  "type": "null"
-                },
-                "provenance": {
-                  "const": "UNKNOWN"
-                }
-              }
-            }
-          ]
-        },
-        "frontLeftTirePressureKpa": {
-          "type": "object",
-          "required": [
-            "value",
-            "provenance"
-          ],
-          "additionalProperties": false,
-          "oneOf": [
-            {
-              "properties": {
-                "value": {
-                  "type": "integer",
-                  "minimum": 0,
-                  "maximum": 65535
-                },
-                "provenance": {
-                  "const": "SYNTHETIC"
-                }
-              }
-            },
-            {
-              "properties": {
-                "value": {
-                  "type": "null"
-                },
-                "provenance": {
-                  "const": "UNKNOWN"
-                }
-              }
-            }
-          ]
         }
       }
     }

@@ -55,6 +55,14 @@ A same-ID change is a conflict. Status updates and the pending rollover fence
 retain the accepted supporting telemetry. A successor replaces it with its
 own observation. Existing persistence receipt and session rules apply.
 
+For rollout, update the C5 producer and ingress readers before starting an
+enriching publisher. Supply the checked-in
+[`vss-with-autonomous-sensors.json`](../vehicle-simulator/config/vss-with-autonomous-sensors.json)
+to each mapped KUKSA broker. It includes the project coolant-pressure overlay.
+The publisher fails closed if the broker does not confirm the required types,
+units and writes. Existing pending publisher records keep their original wire
+bytes through an upgrade.
+
 [Per-vehicle supporting examples](../tests/fixtures/v2/telemetry/supporting-telemetry.json)
 use synthetic inputs. Affected-owner review remains pending.
 
