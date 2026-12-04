@@ -138,10 +138,21 @@ docker info --format '{{.ServerVersion}}' >/dev/null
 ditto_source="$(realpath "${DITTO_SOURCE:-$PREP/ditto-source}")"
 [[ -f "$ditto_source/deployment/docker/docker-compose.yml" ]] || fail "prepared Ditto checkout required"
 "$PY" - <<'PY'
+import os
 import socket
-for port in (3000, 8086, 18086, 18886, 8194, 8195, 8196, 55601, 55602, 55603):
-    with socket.socket() as listener:
-        listener.bind(("127.0.0.1", port))
+
+ports = (3000, 8086, 18086, 18886, 8194, 8195, 8196, 55601, 55602, 55603)
+if os.environ.get("SDV_DEMO_SOVD_HANDOFF"):
+    ports += (20001, *range(20100, 20106))
+for port in ports:
+    try:
+        with socket.socket() as listener:
+            # Match the demo listeners: closed connections in TIME_WAIT can be reused.
+            listener.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            listener.bind(("127.0.0.1", port))
+            listener.listen()
+    except OSError as error:
+        raise SystemExit(f"Demo: unable to listen on 127.0.0.1:{port}: {error.strerror}") from error
 PY
 project="qa-sdv-synthetic-$(openssl rand -hex 6)"
 export V2_RUNTIME="$BASE/$project" V2_MQTT_PORT=18886 V2_DITTO_PORT=18086
