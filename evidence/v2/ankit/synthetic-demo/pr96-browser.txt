@@ -1,0 +1,4 @@
+fleet: vehicle-003
+vehicles: Synthetic
+diagnostics: vehicle-003
+performance: Recorded MQTT capture

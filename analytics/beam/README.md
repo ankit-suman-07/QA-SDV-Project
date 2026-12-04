@@ -3,8 +3,10 @@
 Run a bounded synthetic V2 capture through Apache Beam DirectRunner and export
 schema 1.0.0 JSON, a typed CSV projection, separate run metadata, and companion analytics details. The CLI
 reads files locally. It needs no MQTT, Ditto, CARLA, dashboard, or cloud service.
-The current CLI accepts synthetic input. Recorded MQTT normalization and live
-evidence remain separate work.
+The CLI also accepts normalized recorded MQTT health, status and receipt rows
+with a recorded implementation SHA. The synthetic demo records those inputs
+from a running broker. Persistence evidence still requires the matching
+receipt or readback channel.
 
 ## Pinned runtime
 

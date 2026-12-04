@@ -1,0 +1,2 @@
+{"vehicleId": "vehicle-002", "eventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:16", "actionId": "demo-inject_scenario-1796358657746755460", "traceId": "trace-demo-inject_scenario-1796358657746755460", "sourceTimestamp": "2026-12-04T04:30:57.965Z", "active": true}
+{"vehicleId": "vehicle-002", "eventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:27", "actionId": "demo-clear_scenario-1796358660535490366", "traceId": "trace-demo-clear_scenario-1796358660535490366", "sourceTimestamp": "2026-12-04T04:31:00.715Z", "active": false}

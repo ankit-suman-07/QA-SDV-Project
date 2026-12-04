@@ -393,11 +393,13 @@ def run_capture(*, manifest_path, capture_path, status_projection_path=None,
     _validator("capture-manifest").validate(manifest)
     receipts_captured = manifest["evidence"]["healthReceipts"] == "CAPTURED"
     status_captured = manifest["evidence"]["status"] == "CAPTURED"
-    if manifest["scope"] != "SYNTHETIC_CHECK" or any(
+    if manifest["scope"] == "RECORDED_MQTT" and manifest["implementationSha"] is None:
+        raise ValueError("Recorded MQTT captures require an implementation SHA.")
+    if any(
         state != ("CAPTURED" if channel == "health" else "NOT_CAPTURED")
         for channel, state in manifest["evidence"].items() if channel not in {"healthReceipts", "status"}
     ):
-        raise ValueError("This slice supports synthetic health, receipt and status captures.")
+        raise ValueError("This slice supports health, receipt and status captures.")
     sessions = {}
     for vehicle, authorized in manifest["authorizedSessions"].items():
         identifiers = {item["sessionId"] for item in authorized}

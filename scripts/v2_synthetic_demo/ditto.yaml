@@ -1,0 +1,15 @@
+services:
+  things:
+    deploy: {resources: {limits: {memory: 1536m}}}
+    environment: [LIMITS_THINGS_MAX_SIZE=1m]
+  gateway:
+    deploy: {resources: {limits: {memory: 1536m}}}
+    environment: [LIMITS_THINGS_MAX_SIZE=1m]
+  things-search:
+    profiles: [search-disabled]
+  mongodb:
+    deploy: {resources: {limits: {memory: 1g}}}
+  policies:
+    deploy: {resources: {limits: {memory: 1g}}}
+  connectivity:
+    deploy: {resources: {limits: {memory: 1g}}}

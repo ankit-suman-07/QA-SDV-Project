@@ -1,0 +1,75 @@
+{
+  "acceptedUniqueHealthPerSecond": null,
+  "analyticsParserRejectedLines": 0,
+  "analyticsValidationRejectedLines": 0,
+  "captureDurationSeconds": 16.366,
+  "captureSha256": "1a0886bafe829e011e28562acb43e08e07ec313d52192d8f2797408db837c36d",
+  "confirmedHealthByVehicle": {
+    "vehicle-001": null,
+    "vehicle-002": null,
+    "vehicle-003": null
+  },
+  "confirmedUniqueHealth": null,
+  "confirmedVehicleCoverage": null,
+  "conflictingDeliveries": 0,
+  "duplicateHealthDeliveries": 0,
+  "duplicateStatusDeliveries": 0,
+  "episodes": [
+    {
+      "clearToRecoverySeconds": null,
+      "completedSourceTimestamp": "2026-12-04T04:31:02.715Z",
+      "confirmedDurationSeconds": null,
+      "faultCode": "LIDAR_OBSTRUCTION",
+      "observedDurationSeconds": 4.75,
+      "onsetSourceTimestamp": "2026-12-04T04:30:57.965Z",
+      "sessionGeneration": 1,
+      "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+      "state": "COMPLETED",
+      "vehicleId": "vehicle-002"
+    },
+    {
+      "clearToRecoverySeconds": null,
+      "completedSourceTimestamp": "2026-12-04T04:31:05.965Z",
+      "confirmedDurationSeconds": null,
+      "faultCode": "LIDAR_SENSOR_FAILURE",
+      "observedDurationSeconds": 2.5,
+      "onsetSourceTimestamp": "2026-12-04T04:31:03.465Z",
+      "sessionGeneration": 1,
+      "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+      "state": "COMPLETED",
+      "vehicleId": "vehicle-002"
+    }
+  ],
+  "evidence": {
+    "health": "CAPTURED",
+    "healthReceipts": "NOT_CAPTURED",
+    "ingressDispositions": "NOT_CAPTURED",
+    "status": "CAPTURED",
+    "statusReadback": "NOT_CAPTURED"
+  },
+  "implementationSha": "8c3670c96c3076d63298e8f5b4b394d12942a439",
+  "ingressRejectedDeliveries": null,
+  "limitations": [
+    "SYNTHETIC_ONLY",
+    "HEALTH_PERSISTENCE_UNAVAILABLE",
+    "INGRESS_DISPOSITIONS_UNAVAILABLE",
+    "STATUS_PERSISTENCE_UNAVAILABLE"
+  ],
+  "observedHealthByVehicle": {
+    "vehicle-001": 65,
+    "vehicle-002": 44,
+    "vehicle-003": 65
+  },
+  "observedUniqueHealth": 174,
+  "observedUniqueHealthPerSecond": 10.631797629231333,
+  "observedUniqueStatus": 1,
+  "observedVehicleCoverage": {
+    "expected": 3,
+    "seen": 3
+  },
+  "runId": "qa-sdv-synthetic-8e8dd3eb4025",
+  "schemaVersion": "1.0.0",
+  "scope": "RECORDED_MQTT",
+  "windowEnd": "2026-12-04T04:31:11.996Z",
+  "windowStart": "2026-12-04T04:30:55.630Z"
+}
