@@ -1,0 +1,45 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="437" viewBox="0 0 1020 437" role="img">
+<title>Historical command-to-MQTT completion</title>
+<rect width="1020" height="437" fill="white"/>
+<g font-family="DejaVu Sans" fill="black">
+<text x="38" y="46" text-anchor="start" font-size="30" font-weight="700">Historical command-to-MQTT completion</text>
+<text x="38" y="79" text-anchor="start" font-size="18" font-weight="400">Median and observed range in each campaign (seconds)</text>
+<path d="M292.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="292.0" y="376" text-anchor="middle" font-size="16" font-weight="400">0</text>
+<path d="M364.22222222222223,106 V352" stroke="#bbb" fill="none"/>
+<text x="364.22222222222223" y="376" text-anchor="middle" font-size="16" font-weight="400">5</text>
+<path d="M436.44444444444446,106 V352" stroke="#bbb" fill="none"/>
+<text x="436.44444444444446" y="376" text-anchor="middle" font-size="16" font-weight="400">10</text>
+<path d="M508.66666666666663,106 V352" stroke="#bbb" fill="none"/>
+<text x="508.66666666666663" y="376" text-anchor="middle" font-size="16" font-weight="400">15</text>
+<path d="M580.8888888888889,106 V352" stroke="#bbb" fill="none"/>
+<text x="580.8888888888889" y="376" text-anchor="middle" font-size="16" font-weight="400">20</text>
+<path d="M653.1111111111111,106 V352" stroke="#bbb" fill="none"/>
+<text x="653.1111111111111" y="376" text-anchor="middle" font-size="16" font-weight="400">25</text>
+<path d="M725.3333333333333,106 V352" stroke="#bbb" fill="none"/>
+<text x="725.3333333333333" y="376" text-anchor="middle" font-size="16" font-weight="400">30</text>
+<path d="M797.5555555555555,106 V352" stroke="#bbb" fill="none"/>
+<text x="797.5555555555555" y="376" text-anchor="middle" font-size="16" font-weight="400">35</text>
+<path d="M869.7777777777778,106 V352" stroke="#bbb" fill="none"/>
+<text x="869.7777777777778" y="376" text-anchor="middle" font-size="16" font-weight="400">40</text>
+<path d="M942.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="942.0" y="376" text-anchor="middle" font-size="16" font-weight="400">45</text>
+<text x="38" y="141" text-anchor="start" font-size="19" font-weight="700">MVP inject</text>
+<text x="38" y="162" text-anchor="start" font-size="15" font-weight="400">12.075 s   ·   n = 5</text>
+<path d="M408.06040333333334,135 H904.8274244444444 M408.06040333333334,128 v14 M904.8274244444444,128 v14" stroke="#394f60" stroke-width="3"/>
+<circle cx="466.41666666666663" cy="135" r="6" fill="black"/>
+<text x="38" y="199" text-anchor="start" font-size="19" font-weight="700">MVP clear</text>
+<text x="38" y="220" text-anchor="start" font-size="15" font-weight="400">10.063 s   ·   n = 5</text>
+<path d="M437.0715211111111,193 H524.5147211111112 M437.0715211111111,186 v14 M524.5147211111112,186 v14" stroke="#394f60" stroke-width="3"/>
+<circle cx="437.3544444444444" cy="193" r="6" fill="black"/>
+<text x="38" y="257" text-anchor="start" font-size="19" font-weight="700">V1 inject</text>
+<text x="38" y="278" text-anchor="start" font-size="15" font-weight="400">3.688 s   ·   n = 5</text>
+<path d="M327.81219493222204,251 H353.9981338888869 M327.81219493222204,244 v14 M353.9981338888869,244 v14" stroke="#394f60" stroke-width="3"/>
+<circle cx="345.2711111111111" cy="251" r="6" fill="black"/>
+<text x="38" y="315" text-anchor="start" font-size="19" font-weight="700">V1 clear</text>
+<text x="38" y="336" text-anchor="start" font-size="15" font-weight="400">2.409 s   ·   n = 5</text>
+<path d="M323.00595373777855,309 H350.75127727444476 M323.00595373777855,302 v14 M350.75127727444476,302 v14" stroke="#394f60" stroke-width="3"/>
+<circle cx="326.7966666666667" cy="309" r="6" fill="black"/>
+<text x="38" y="408" text-anchor="start" font-size="16" font-weight="400">Workloads and scenario implementations differ. V2 source-to-observer latency is shown separately.</text>
+</g>
+</svg>

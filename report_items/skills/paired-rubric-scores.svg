@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="437" viewBox="0 0 1020 437" role="img">
+<title>Paired skill rubric scores</title>
+<rect width="1020" height="437" fill="white"/>
+<g font-family="DejaVu Sans" fill="black">
+<text x="38" y="46" text-anchor="start" font-size="30" font-weight="700">Paired skill rubric scores</text>
+<text x="38" y="79" text-anchor="start" font-size="18" font-weight="400">One original and one customized run per study, scored against different task rubrics</text>
+<path d="M292.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="292.0" y="376" text-anchor="middle" font-size="16" font-weight="400">0</text>
+<path d="M422.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="422.0" y="376" text-anchor="middle" font-size="16" font-weight="400">2</text>
+<path d="M552.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="552.0" y="376" text-anchor="middle" font-size="16" font-weight="400">4</text>
+<path d="M682.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="682.0" y="376" text-anchor="middle" font-size="16" font-weight="400">6</text>
+<path d="M812.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="812.0" y="376" text-anchor="middle" font-size="16" font-weight="400">8</text>
+<path d="M942.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="942.0" y="376" text-anchor="middle" font-size="16" font-weight="400">10</text>
+<text x="38" y="141" text-anchor="start" font-size="19" font-weight="700">Debug · original</text>
+<text x="38" y="162" text-anchor="start" font-size="15" font-weight="400">9 points   ·   n = 1</text>
+<path d="M292.0,135 H877.0" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="199" text-anchor="start" font-size="19" font-weight="700">Debug · customized</text>
+<text x="38" y="220" text-anchor="start" font-size="15" font-weight="400">9 points   ·   n = 1</text>
+<path d="M292.0,193 H877.0" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="257" text-anchor="start" font-size="19" font-weight="700">TDD · original</text>
+<text x="38" y="278" text-anchor="start" font-size="15" font-weight="400">6 points   ·   n = 1</text>
+<path d="M292.0,251 H682.0" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="315" text-anchor="start" font-size="19" font-weight="700">TDD · customized</text>
+<text x="38" y="336" text-anchor="start" font-size="15" font-weight="400">8.5 points   ·   n = 1</text>
+<path d="M292.0,309 H844.5" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="408" text-anchor="start" font-size="16" font-weight="400">Frontend evaluation used matched screenshots and qualitative review. See the accompanying table.</text>
+</g>
+</svg>
