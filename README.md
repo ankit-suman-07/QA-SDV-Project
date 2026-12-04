@@ -130,6 +130,22 @@ records do not establish fresh cross-platform runtime testing of the setup guide
 - [Evidence index](evidence/README.md), [skill use/provenance](evidence/v1/skill-sources.md), [Linux Kanto runbook](velocitas-app/kanto/LINUX-RUNTIME.md).
 - [Legacy MVP evidence](evidence/v1/baseline.md), [iteration-3 guide](docs/Version_1/12-iteration-3-demo-guide.md), [historical overview and contributor attribution](https://github.com/ankit-suman-07/QA-SDV-Project/blob/e406e36bc38ad6f7abe3e6b5a450e33e3d4643c3/README.md).
 
+## CARLA-free V2 demo
+
+On Linux with Docker Compose v2, JDK 21, and uv or Python 3.12 with venv:
+
+```sh
+./run-v2-demo.sh
+# Open http://localhost:3000/
+./run-v2-demo.sh --stop
+```
+
+Startup prepares a persistent Python environment, resolves Ditto 3.8.4, builds
+Spring from the current checkout, and verifies the three vehicles before printing
+the dashboard URL. Fresh setup may download runtime packages, images, or the
+pinned Ditto checkout. The launcher reports which optional native diagnostics are
+available. [Setup, diagnostic configuration, and scenario commands](scripts/v2_synthetic_demo/README.md)
+
 ## Phase V2 and contributions
 
 Phase V2 targets three CARLA vehicles, broader runtime/diagnostic validation,

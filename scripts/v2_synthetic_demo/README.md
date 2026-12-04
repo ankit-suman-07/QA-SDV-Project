@@ -1,12 +1,11 @@
 # CARLA-free V2 demonstration
 
-From the repository root on a prepared Linux host:
+From the repository root on Linux:
 
 ```sh
-export SDV_DEMO_PYTHON=/absolute/path/to/demo-venv/bin/python
-bash scripts/v2-synthetic-demo.sh up
+./run-v2-demo.sh
 # Open http://localhost:3000/
-bash scripts/v2-synthetic-demo.sh down
+./run-v2-demo.sh --stop
 ```
 
 Startup builds Spring from the current checkout and provisions a fresh isolated
@@ -21,16 +20,18 @@ observation companion, and persists through the real TLS MQTT and C5/Ditto path.
 
 - Linux with Docker and Compose supporting `!override`, Bash, `flock`,
   `realpath`, `curl`, OpenSSL, and Git. Docker must be usable by the invoking user.
-- A Ditto 3.8.4 upstream checkout and Java 21. Defaults look in
-  `$HOME/.local/share/qa-sdv-v1/runtime/{ditto-source,jdk21}`. Override with
-  `DITTO_SOURCE` and `JAVA_HOME`. The launcher uses the repository Maven wrapper.
-- Populate the demo environment from `ditto/requirements-mqtt.txt`, the existing
-  `kuksa-client==0.5.1` pin, and the Beam dependencies described in
-  [the Beam guide](../../analytics/beam/README.md). The rehearsal used CPython
-  3.12, Apache Beam DirectRunner, and jsonschema in a host venv.
+- JDK 21. The launcher checks `JAVA_HOME`, the prepared runtime, and the
+  JDK on your PATH. It uses the repository Maven wrapper.
+- uv or Python 3.12 with venv for initial setup. The launcher creates
+  the private environment and installs the [demo requirements](requirements.txt).
+  Set `SDV_DEMO_PYTHON` to use a prepared environment instead.
+- Ditto 3.8.4. The launcher uses `DITTO_SOURCE`, the prepared runtime checkout,
+  or clones the pinned upstream release into the persistent demo state.
+  The prepared runtime defaults to `$HOME/.local/share/qa-sdv-v1/runtime`
+  and can be selected through `SDV_PREPARED_RUNTIME`.
 - Loopback ports 3000, 8086, 18086, 18886, 8194–8196, and 55601–55603 must be free.
   Runtime state defaults to `${XDG_STATE_HOME:-$HOME/.local/state}/qa-sdv-synthetic-demo`.
-  Use `SDV_DEMO_STATE` consistently with up, mode, and down to choose a different
+  Use `SDV_DEMO_STATE` consistently with startup, mode, and shutdown to choose a different
   absolute location outside Git.
 
 For native reads, set either or both of these variables before `up`:
@@ -40,7 +41,11 @@ export SDV_DEMO_RPC_IMAGE=sdv-vehicle-health-rpc:840ccc3
 export SDV_DEMO_SOVD_HANDOFF=/absolute/path/to/verified/extracted-handoff
 ```
 
-The RPC image must already be built locally. For OpenSOVD, prepare the CDA and
+The RPC image must already be built locally. The launcher discovers
+`sdv-vehicle-health-rpc:local` and `sdv-vehicle-health-rpc:840ccc3`. It
+also discovers an extracted OpenSOVD handoff in
+`$SDV_PREPARED_RUNTIME/opensovd-handoff` (using the default prepared
+runtime when unset). For OpenSOVD, prepare the CDA and
 ECU images with the tags in the [Compose definition](../../integration/v2/opensovd/compose.yaml),
 verify the handoff archive and extract it outside Git. OpenSOVD uses loopback
 ports 20001 and 20100–20105. The verifier queries vehicle-002 through both
@@ -67,7 +72,7 @@ require no simulator runtime.
 
 Shutdown tracks Linux process start identity and owned Compose projects, and
 retains failed-stop records for retry. It preserves the private runtime
-directory and Ditto volume. Run `down` and then `up` for a fresh demo session.
+directory and Ditto volume. Run `./run-v2-demo.sh --stop` and then `./run-v2-demo.sh` for a fresh demo session.
 The bounded C5 ledger still grows with incoming observations. This launcher
 does not automate long-running session rollover. Use a fresh session before a
 scheduled presentation.
