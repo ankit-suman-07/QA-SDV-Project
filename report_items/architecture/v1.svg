@@ -1,58 +1,37 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
-<title>Phase V1 architecture</title><desc>Two isolated synthetic vehicle edges with a shared live fleet read path</desc>
-<rect width="1600" height="900" fill="white"/>
-<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
-<g font-family="Liberation Sans, sans-serif" fill="black">
-<text x="65" y="82" font-size="49" text-anchor="start" font-weight="bold">Phase V1 architecture</text>
-<text x="65" y="133" font-size="25" text-anchor="start" font-weight="normal">Two isolated synthetic vehicle edges with a shared live fleet read path</text>
-<polyline points="395,272 445,272" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="775,272 825,272" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="1155,272 1205,272" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="1370,325 1370,440" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="1205,492 1155,492" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="825,492 775,492" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="445,492 395,492" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="230,545 230,660" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="395,515 420,515 420,710 445,710" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="610,545 610,660" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="775,710 825,710" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="1535,710 1560,710 1560,270 1535,270" fill="none" stroke="black" stroke-width="3" stroke-dasharray="11 8" marker-end="url(#tip)"/>
-<rect x="65" y="220" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="230.0" y="263.5" font-size="26" text-anchor="middle" font-weight="bold">Synthetic inputs</text>
-<text x="230.0" y="297.5" font-size="26" text-anchor="middle" font-weight="normal">LiDAR fault scenarios</text>
-<rect x="445" y="220" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="610.0" y="263.5" font-size="26" text-anchor="middle" font-weight="bold">Synthetic providers</text>
-<text x="610.0" y="297.5" font-size="26" text-anchor="middle" font-weight="normal">vehicle-001 and 002</text>
-<rect x="825" y="220" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="990.0" y="263.5" font-size="26" text-anchor="middle" font-weight="bold">KUKSA brokers</text>
-<text x="990.0" y="297.5" font-size="26" text-anchor="middle" font-weight="normal">one per vehicle</text>
-<rect x="1205" y="220" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="1370.0" y="263.5" font-size="26" text-anchor="middle" font-weight="bold">Velocitas apps</text>
-<text x="1370.0" y="297.5" font-size="26" text-anchor="middle" font-weight="normal">one per vehicle</text>
-<rect x="65" y="440" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="230.0" y="483.5" font-size="26" text-anchor="middle" font-weight="bold">Spring Boot</text>
-<text x="230.0" y="517.5" font-size="26" text-anchor="middle" font-weight="normal">sole fleet aggregator</text>
-<rect x="445" y="440" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="610.0" y="483.5" font-size="26" text-anchor="middle" font-weight="bold">Ditto</text>
-<text x="610.0" y="517.5" font-size="26" text-anchor="middle" font-weight="normal">individual twins</text>
-<rect x="825" y="440" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="990.0" y="483.5" font-size="26" text-anchor="middle" font-weight="bold">Validated ingress</text>
-<text x="990.0" y="517.5" font-size="26" text-anchor="middle" font-weight="normal">vehicle routing</text>
-<rect x="1205" y="440" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="1370.0" y="483.5" font-size="26" text-anchor="middle" font-weight="bold">Mosquitto</text>
-<text x="1370.0" y="517.5" font-size="26" text-anchor="middle" font-weight="normal">vehicle topics</text>
-<rect x="65" y="660" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="230.0" y="703.5" font-size="26" text-anchor="middle" font-weight="bold">Ditto fleet Thing</text>
-<text x="230.0" y="737.5" font-size="26" text-anchor="middle" font-weight="normal">materialized summary</text>
-<rect x="445" y="660" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="610.0" y="703.5" font-size="26" text-anchor="middle" font-weight="bold">Spring Boot APIs</text>
-<text x="610.0" y="737.5" font-size="26" text-anchor="middle" font-weight="normal">vehicle and fleet</text>
-<rect x="825" y="660" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="990.0" y="720.5" font-size="26" text-anchor="middle" font-weight="bold">Fleet dashboard</text>
-<rect x="1205" y="660" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="1370.0" y="703.5" font-size="26" text-anchor="middle" font-weight="bold">Linux Kanto pilot</text>
-<text x="1370.0" y="737.5" font-size="26" text-anchor="middle" font-weight="normal">selected app</text>
-<line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
-<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Verified boundaries · Two-vehicle live fleet and separate same-device Kanto pilot</text>
-<text x="65" y="869" font-size="23" text-anchor="start" font-weight="normal">Dashed line indicates Kanto management of the selected app.</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="0 0 1440 560" role="img">
+<title>Phase V1 architecture</title>
+<rect width="1440" height="560" fill="white"/>
+<g font-family="DejaVu Sans" fill="black">
+<text x="48" y="60" text-anchor="start" font-size="36" font-weight="700">Phase V1 architecture</text>
+<text x="48" y="98" text-anchor="start" font-size="21" font-weight="400">Two synthetic vehicles with independent brokers and health apps</text>
+<rect x="48" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="171.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Synthetic providers</text>
+<text x="171.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Vehicle-001 and vehicle-002</text>
+<rect x="318" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="441.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">KUKSA and Velocitas</text>
+<text x="441.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Signals and health per vehicle</text>
+<rect x="588" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="711.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Mosquitto and ingress</text>
+<text x="711.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Vehicle-specific delivery</text>
+<rect x="858" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="981.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse Ditto</text>
+<text x="981.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Individual and fleet twins</text>
+<rect x="1128" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="1251.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Spring Boot</text>
+<text x="1251.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Fleet APIs and dashboard</text>
+<polyline points="294,234 318,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="318,234 306.0,229.0 306.0,239.0" fill="black"/>
+<polyline points="564,234 588,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="588,234 576.0,229.0 576.0,239.0" fill="black"/>
+<polyline points="834,234 858,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="858,234 846.0,229.0 846.0,239.0" fill="black"/>
+<polyline points="1104,234 1128,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="1128,234 1116.0,229.0 1116.0,239.0" fill="black"/>
+<text x="441.0" y="370" text-anchor="middle" font-size="18" font-weight="700">Lifecycle management</text>
+<rect x="265" y="390" width="352" height="104" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="441.0" y="436.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse Kanto</text>
+<text x="441.0" y="460.0" text-anchor="middle" font-size="17" font-weight="400">Separate Linux managed-restart pilot</text>
+<polyline points="441,348 441,284" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="441,284 436.0,296.0 446.0,296.0" fill="black"/>
+</g>
+</svg>

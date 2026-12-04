@@ -1,109 +1,56 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
-  <title>Phase V2 architecture</title>
-  <desc>Three CARLA vehicles with front LiDAR · Dedicated KUKSA broker and Velocitas app per vehicle</desc>
-  <defs>
-    <marker id="arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto">
-      <path d="M0 0L10 5L0 10Z" fill="#222"/>
-    </marker>
-  </defs>
-  <rect width="1600" height="900" fill="#fff"/>
-  <g font-family="Liberation Sans, sans-serif" fill="#151515">
-<text x="65" y="82" font-size="49" font-weight="700" text-anchor="start">Phase V2 architecture</text>
-<text x="65" y="132" font-size="25" font-weight="400" text-anchor="start">Three CARLA vehicles with front LiDAR · Dedicated KUKSA broker and Velocitas app per vehicle</text>
-<text x="65" y="171" font-size="24" font-weight="700" text-anchor="start">Vehicle observations and telemetry</text>
-<text x="495" y="171" font-size="22" font-weight="400" text-anchor="start">Adapter publishes the MQTT companion after KUKSA confirms signal writes.</text>
-<rect x="65" y="185" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="190.0" y="214.5" font-size="25" font-weight="700" text-anchor="middle">CARLA</text>
-<text x="190.0" y="241.5" font-size="21" font-weight="400" text-anchor="middle">vehicle-001 to 003</text>
-<text x="190.0" y="268.5" font-size="21" font-weight="400" text-anchor="middle">Front LiDAR and motion</text>
-<rect x="370" y="185" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="495.0" y="214.5" font-size="25" font-weight="700" text-anchor="middle">Observation adapter</text>
-<text x="495.0" y="241.5" font-size="21" font-weight="400" text-anchor="middle">Validates identity, units</text>
-<text x="495.0" y="268.5" font-size="21" font-weight="400" text-anchor="middle">and original source UTC</text>
-<path d="M318 233H366" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="675" y="185" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="800.0" y="214.5" font-size="25" font-weight="700" text-anchor="middle">KUKSA</text>
-<text x="800.0" y="241.5" font-size="21" font-weight="400" text-anchor="middle">Per-vehicle VSS signals</text>
-<text x="800.0" y="268.5" font-size="21" font-weight="400" text-anchor="middle">Confirmed write gate</text>
-<path d="M623 233H671" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="980" y="185" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="1105.0" y="214.5" font-size="25" font-weight="700" text-anchor="middle">Mosquitto</text>
-<text x="1105.0" y="241.5" font-size="21" font-weight="400" text-anchor="middle">Companion observation</text>
-<text x="1105.0" y="268.5" font-size="21" font-weight="400" text-anchor="middle">Original event and time</text>
-<path d="M928 233H976" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="1285" y="185" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="1410.0" y="214.5" font-size="25" font-weight="700" text-anchor="middle">Velocitas</text>
-<text x="1410.0" y="241.5" font-size="21" font-weight="400" text-anchor="middle">Per-vehicle classification</text>
-<text x="1410.0" y="268.5" font-size="21" font-weight="400" text-anchor="middle">Health and recovery</text>
-<path d="M1233 233H1281" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<path d="M1410 284V311" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="65" y="315" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="190.0" y="344.5" font-size="25" font-weight="700" text-anchor="middle">Dashboard</text>
-<text x="190.0" y="371.5" font-size="18" font-weight="400" text-anchor="middle">Fleet, Vehicles, Diagnostics</text>
-<text x="190.0" y="398.5" font-size="21" font-weight="400" text-anchor="middle">Performance &amp; Testing</text>
-<rect x="370" y="315" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="495.0" y="344.5" font-size="25" font-weight="700" text-anchor="middle">Spring Boot</text>
-<text x="495.0" y="371.5" font-size="21" font-weight="400" text-anchor="middle">Vehicle and fleet APIs</text>
-<text x="495.0" y="398.5" font-size="21" font-weight="400" text-anchor="middle">Sole fleet aggregator</text>
-<path d="M366 363H318" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="675" y="315" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="800.0" y="344.5" font-size="25" font-weight="700" text-anchor="middle">Ditto</text>
-<text x="800.0" y="371.5" font-size="21" font-weight="400" text-anchor="middle">Three individual Things</text>
-<text x="800.0" y="398.5" font-size="21" font-weight="400" text-anchor="middle">Authoritative read source</text>
-<path d="M671 363H623" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="980" y="315" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="1105.0" y="344.5" font-size="25" font-weight="700" text-anchor="middle">C5 MQTT ingress</text>
-<text x="1105.0" y="371.5" font-size="21" font-weight="400" text-anchor="middle">Conditional twin writes</text>
-<text x="1105.0" y="398.5" font-size="21" font-weight="400" text-anchor="middle">Session rollover fence</text>
-<path d="M976 363H928" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="1285" y="315" width="250" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="1410.0" y="344.5" font-size="25" font-weight="700" text-anchor="middle">Mosquitto</text>
-<text x="1410.0" y="371.5" font-size="21" font-weight="400" text-anchor="middle">Health and status</text>
-<text x="1410.0" y="398.5" font-size="21" font-weight="400" text-anchor="middle">Persistence receipts</text>
-<path d="M1281 363H1233" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<path d="M495 413V427" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="370" y="431" width="250" height="49" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="495.0" y="464.0" font-size="25" font-weight="700" text-anchor="middle">Ditto fleet Thing</text>
-<text x="675" y="460" font-size="22" font-weight="400" text-anchor="start">Ingress returns health receipts to the producer after confirmed persistence.</text>
-<text x="65" y="522" font-size="24" font-weight="700" text-anchor="start">Diagnostic control and native reads</text>
-<text x="505" y="522" font-size="22" font-weight="400" text-anchor="start">Spring tracks action outcomes. Both native reads use selected Spring state.</text>
-<rect x="65" y="536" width="325" height="92" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="227.5" y="563.5" font-size="25" font-weight="700" text-anchor="middle">Targeted scenario action</text>
-<text x="227.5" y="590.5" font-size="21" font-weight="400" text-anchor="middle">Dashboard → Spring → CARLA</text>
-<text x="227.5" y="617.5" font-size="21" font-weight="400" text-anchor="middle">Correlated execution result</text>
-<rect x="445" y="536" width="325" height="92" rx="8" fill="#ececec" stroke="#aaa" stroke-width="2"/>
-<text x="607.5" y="563.5" font-size="25" font-weight="700" text-anchor="middle">Kanto managed restart</text>
-<text x="607.5" y="590.5" font-size="21" font-weight="400" text-anchor="middle">Spring → lifecycle executor</text>
-<text x="607.5" y="617.5" font-size="21" font-weight="400" text-anchor="middle">Selected Linux Velocitas app</text>
-<rect x="825" y="536" width="325" height="92" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="987.5" y="563.5" font-size="25" font-weight="700" text-anchor="middle">uProtocol health RPC</text>
-<text x="987.5" y="590.5" font-size="21" font-weight="400" text-anchor="middle">Rust service over MQTT 5/TLS</text>
-<text x="987.5" y="617.5" font-size="21" font-weight="400" text-anchor="middle">Trusted Spring HTTP read</text>
-<rect x="1205" y="536" width="325" height="92" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="1367.5" y="563.5" font-size="25" font-weight="700" text-anchor="middle">OpenSOVD / CDA</text>
-<text x="1367.5" y="590.5" font-size="21" font-weight="400" text-anchor="middle">Project adapter + simulated ECU</text>
-<text x="1367.5" y="617.5" font-size="21" font-weight="400" text-anchor="middle">DoIP / UDS active fault read</text>
-<text x="65" y="670" font-size="24" font-weight="700" text-anchor="start">Offline analytics</text>
-<rect x="65" y="682" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="227.5" y="711.5" font-size="25" font-weight="700" text-anchor="middle">Bounded capture</text>
-<text x="227.5" y="738.5" font-size="21" font-weight="400" text-anchor="middle">Health and optional receipts</text>
-<text x="227.5" y="765.5" font-size="21" font-weight="400" text-anchor="middle">Export with provenance</text>
-<rect x="445" y="682" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="607.5" y="711.5" font-size="25" font-weight="700" text-anchor="middle">Apache Beam</text>
-<text x="607.5" y="738.5" font-size="21" font-weight="400" text-anchor="middle">Local DirectRunner</text>
-<text x="607.5" y="765.5" font-size="21" font-weight="400" text-anchor="middle">Synthetic CLI inputs</text>
-<path d="M393 730H441" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="825" y="682" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="987.5" y="711.5" font-size="25" font-weight="700" text-anchor="middle">Versioned summary</text>
-<text x="987.5" y="738.5" font-size="21" font-weight="400" text-anchor="middle">Observed and confirmed</text>
-<text x="987.5" y="765.5" font-size="21" font-weight="400" text-anchor="middle">metrics kept separate</text>
-<path d="M773 730H821" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<rect x="1205" y="682" width="325" height="96" rx="8" fill="#f3f3f3" stroke="#aaa" stroke-width="2"/>
-<text x="1367.5" y="711.5" font-size="25" font-weight="700" text-anchor="middle">Performance page</text>
-<text x="1367.5" y="738.5" font-size="21" font-weight="400" text-anchor="middle">Configured HTTP GET</text>
-<text x="1367.5" y="765.5" font-size="21" font-weight="400" text-anchor="middle">Read-only summary</text>
-<path d="M1153 730H1201" fill="none" stroke="#222" stroke-width="3" marker-end="url(#arrow)"/>
-<path d="M65 808H1535" stroke="#aaa" stroke-width="2"/>
-<text x="65" y="842" font-size="22" font-weight="400" text-anchor="start">Rollover authorization and Ditto fencing verified offline. Native reads verified with controlled upstream state.</text>
-<text x="65" y="870" font-size="22" font-weight="400" text-anchor="start">Joined three-vehicle acceptance, CARLA-backed Kanto and live rollover remain pending.</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="670" viewBox="0 0 1440 670" role="img">
+<title>Phase V2 architecture</title>
+<rect width="1440" height="670" fill="white"/>
+<g font-family="DejaVu Sans" fill="black">
+<text x="48" y="60" text-anchor="start" font-size="36" font-weight="700">Phase V2 architecture</text>
+<text x="48" y="98" text-anchor="start" font-size="21" font-weight="400">Three vehicle identities with dedicated KUKSA brokers and Velocitas apps</text>
+<rect x="48" y="139" width="241" height="74" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="168.5" y="170.0" text-anchor="middle" font-size="21" font-weight="700">CARLA and adapter</text>
+<text x="168.5" y="194.0" text-anchor="middle" font-size="17" font-weight="400">Three front LiDAR sensors</text>
+<rect x="48" y="227" width="241" height="74" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="168.5" y="258.0" text-anchor="middle" font-size="21" font-weight="700">Synthetic source</text>
+<text x="168.5" y="282.0" text-anchor="middle" font-size="17" font-weight="400">CARLA-free fallback</text>
+<rect x="329" y="177" width="244" height="86" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="451.0" y="214.0" text-anchor="middle" font-size="21" font-weight="700">KUKSA and Velocitas</text>
+<text x="451.0" y="238.0" text-anchor="middle" font-size="17" font-weight="400">Signals and health</text>
+<rect x="599" y="177" width="244" height="86" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="721.0" y="214.0" text-anchor="middle" font-size="21" font-weight="700">Mosquitto + C5 ingress</text>
+<text x="721.0" y="238.0" text-anchor="middle" font-size="17" font-weight="400">MQTT and validated writes</text>
+<rect x="869" y="177" width="244" height="86" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="991.0" y="214.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse Ditto</text>
+<text x="991.0" y="238.0" text-anchor="middle" font-size="17" font-weight="400">Three individual twins</text>
+<rect x="1139" y="177" width="244" height="86" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="1261.0" y="214.0" text-anchor="middle" font-size="21" font-weight="700">Spring Boot</text>
+<text x="1261.0" y="238.0" text-anchor="middle" font-size="17" font-weight="400">Fleet and dashboard</text>
+<polyline points="289,176 309,176 309,220 329,220" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="329,220 317.0,215.0 317.0,225.0" fill="black"/>
+<polyline points="289,264 309,264 309,220 329,220" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="329,220 317.0,215.0 317.0,225.0" fill="black"/>
+<polyline points="573,220 599,220" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="599,220 587.0,215.0 587.0,225.0" fill="black"/>
+<polyline points="843,220 869,220" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="869,220 857.0,215.0 857.0,225.0" fill="black"/>
+<polyline points="1113,220 1139,220" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="1139,220 1127.0,215.0 1127.0,225.0" fill="black"/>
+<polyline points="1261,263 1261,309 991,309 991,263" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="991,263 986.0,275.0 996.0,275.0" fill="black"/>
+<text x="1126" y="336" text-anchor="middle" font-size="17" font-weight="400">Writes the fleet twin</text>
+<text x="48" y="405" text-anchor="start" font-size="24" font-weight="700">Supporting paths</text>
+<text x="250" y="455" text-anchor="middle" font-size="19" font-weight="700">Lifecycle management</text>
+<rect x="48" y="472" width="404" height="114" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="250.0" y="510.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse Kanto</text>
+<text x="250.0" y="534.0" text-anchor="middle" font-size="17" font-weight="400">Selected Linux health app</text>
+<text x="250.0" y="558.0" text-anchor="middle" font-size="17" font-weight="400">CARLA-backed acceptance pending</text>
+<text x="719" y="455" text-anchor="middle" font-size="19" font-weight="700">Native diagnostics</text>
+<rect x="517" y="472" width="404" height="114" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="719.0" y="510.0" text-anchor="middle" font-size="21" font-weight="700">Spring selected-vehicle state</text>
+<text x="719.0" y="534.0" text-anchor="middle" font-size="17" font-weight="400">Eclipse uProtocol health RPC</text>
+<text x="719.0" y="558.0" text-anchor="middle" font-size="17" font-weight="400">Eclipse OpenSOVD fault read</text>
+<text x="1188" y="455" text-anchor="middle" font-size="19" font-weight="700">Offline analytics</text>
+<rect x="986" y="472" width="404" height="114" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="1188.0" y="510.0" text-anchor="middle" font-size="21" font-weight="700">Apache Beam</text>
+<text x="1188.0" y="534.0" text-anchor="middle" font-size="17" font-weight="400">Recorded MQTT capture</text>
+<text x="1188.0" y="558.0" text-anchor="middle" font-size="17" font-weight="400">Performance dashboard summary</text>
+<text x="48" y="632" text-anchor="start" font-size="18" font-weight="400">Source runtime, joined synthetic verification and live CARLA acceptance are documented separately.</text>
+</g>
+</svg>

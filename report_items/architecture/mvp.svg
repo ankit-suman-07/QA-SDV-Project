@@ -1,35 +1,31 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="1600" height="900" viewBox="0 0 1600 900" role="img">
-<title>MVP architecture</title><desc>Recorded single-vehicle demonstration path</desc>
-<rect width="1600" height="900" fill="white"/>
-<defs><marker id="tip" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0L10 5L0 10Z"/></marker></defs>
-<g font-family="Liberation Sans, sans-serif" fill="black">
-<text x="65" y="82" font-size="49" text-anchor="start" font-weight="bold">MVP architecture</text>
-<text x="65" y="133" font-size="25" text-anchor="start" font-weight="normal">Recorded single-vehicle demonstration path</text>
-<polyline points="395,352 445,352" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="775,352 825,352" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="1155,352 1205,352" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="230,515 230,405" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<polyline points="1370,405 1370,515" fill="none" stroke="black" stroke-width="3" marker-end="url(#tip)"/>
-<rect x="65" y="300" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="230.0" y="343.5" font-size="26" text-anchor="middle" font-weight="bold">Python simulator</text>
-<text x="230.0" y="377.5" font-size="26" text-anchor="middle" font-weight="normal">vehicle-001</text>
-<rect x="445" y="300" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="610.0" y="343.5" font-size="26" text-anchor="middle" font-weight="bold">Eclipse KUKSA</text>
-<text x="610.0" y="377.5" font-size="26" text-anchor="middle" font-weight="normal">data broker</text>
-<rect x="825" y="300" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="990.0" y="343.5" font-size="26" text-anchor="middle" font-weight="bold">Velocitas</text>
-<text x="990.0" y="377.5" font-size="26" text-anchor="middle" font-weight="normal">health and braking</text>
-<rect x="1205" y="300" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="1370.0" y="343.5" font-size="26" text-anchor="middle" font-weight="bold">Mosquitto</text>
-<text x="1370.0" y="377.5" font-size="26" text-anchor="middle" font-weight="normal">autonomy status</text>
-<rect x="65" y="515" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="230.0" y="558.5" font-size="26" text-anchor="middle" font-weight="bold">Demo script</text>
-<text x="230.0" y="592.5" font-size="26" text-anchor="middle" font-weight="normal">inject and clear</text>
-<rect x="1205" y="515" width="330" height="105" fill="white" stroke="black" stroke-width="3"/>
-<text x="1370.0" y="541.5" font-size="26" text-anchor="middle" font-weight="bold">Observed state</text>
-<text x="1370.0" y="575.5" font-size="26" text-anchor="middle" font-weight="normal">healthy → braking</text>
-<text x="1370.0" y="609.5" font-size="26" text-anchor="middle" font-weight="normal">→ healthy</text>
-<line x1="65" y1="807" x2="1535" y2="807" stroke="black" stroke-width="2"/>
-<text x="65" y="842" font-size="23" text-anchor="start" font-weight="normal">Verified boundary · Live single-vehicle rerun to MQTT · evidence/v1/baseline.md</text>
-<text x="65" y="869" font-size="23" text-anchor="start" font-weight="normal">Separate legacy twin and UI paths were outside this run.</text>
-</g></svg>
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="0 0 1440 560" role="img">
+<title>MVP architecture</title>
+<rect width="1440" height="560" fill="white"/>
+<g font-family="DejaVu Sans" fill="black">
+<text x="48" y="60" text-anchor="start" font-size="36" font-weight="700">MVP architecture</text>
+<text x="48" y="98" text-anchor="start" font-size="21" font-weight="400">Historical single-vehicle demonstration</text>
+<rect x="48" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="171.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Synthetic simulator</text>
+<text x="171.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Obstruction inject and clear</text>
+<rect x="318" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="441.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse KUKSA</text>
+<text x="441.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Vehicle signals</text>
+<rect x="588" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="711.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse Velocitas</text>
+<text x="711.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Health classification</text>
+<rect x="858" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="981.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse Mosquitto</text>
+<text x="981.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">MQTT status</text>
+<rect x="1128" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="1251.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">MQTT observer</text>
+<text x="1251.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Fault and clear evidence</text>
+<polyline points="294,234 318,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="318,234 306.0,229.0 306.0,239.0" fill="black"/>
+<polyline points="564,234 588,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="588,234 576.0,229.0 576.0,239.0" fill="black"/>
+<polyline points="834,234 858,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="858,234 846.0,229.0 846.0,239.0" fill="black"/>
+<polyline points="1104,234 1128,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="1128,234 1116.0,229.0 1116.0,239.0" fill="black"/>
+</g>
+</svg>

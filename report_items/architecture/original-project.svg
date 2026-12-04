@@ -1,0 +1,33 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1440" height="560" viewBox="0 0 1440 560" role="img">
+<title>Original project architecture</title>
+<rect width="1440" height="560" fill="white"/>
+<g font-family="DejaVu Sans" fill="black">
+<text x="48" y="60" text-anchor="start" font-size="36" font-weight="700">Original project architecture</text>
+<text x="48" y="98" text-anchor="start" font-size="21" font-weight="400">Single-vehicle design proposal</text>
+<rect x="48" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="171.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Vehicle simulator</text>
+<text x="171.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Signals and fault injection</text>
+<rect x="318" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="441.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse KUKSA</text>
+<text x="441.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Vehicle-side signals</text>
+<rect x="588" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="711.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Spring Boot</text>
+<text x="711.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">Health rules and APIs</text>
+<rect x="858" y="184" width="246" height="100" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="981.0" y="228.0" text-anchor="middle" font-size="21" font-weight="700">Web dashboard</text>
+<text x="981.0" y="252.0" text-anchor="middle" font-size="17" font-weight="400">State and diagnostics</text>
+<polyline points="294,234 318,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="318,234 306.0,229.0 306.0,239.0" fill="black"/>
+<polyline points="564,234 588,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="588,234 576.0,229.0 576.0,239.0" fill="black"/>
+<polyline points="834,234 858,234" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="858,234 846.0,229.0 846.0,239.0" fill="black"/>
+<text x="706.0" y="370" text-anchor="middle" font-size="18" font-weight="700">Persistence and diagnostic outputs</text>
+<rect x="514" y="390" width="384" height="104" rx="10" fill="white" stroke="black" stroke-width="2"/>
+<text x="706.0" y="423.0" text-anchor="middle" font-size="21" font-weight="700">Eclipse Ditto</text>
+<text x="706.0" y="447.0" text-anchor="middle" font-size="17" font-weight="400">Eclipse uProtocol events</text>
+<text x="706.0" y="471.0" text-anchor="middle" font-size="17" font-weight="400">Eclipse OpenSOVD diagnostics</text>
+<polyline points="711,284 711,328 706.0,328 706.0,348" fill="none" stroke="black" stroke-width="2"/>
+<polygon points="706.0,348 711.0,336.0 701.0,336.0" fill="black"/>
+</g>
+</svg>
