@@ -1,0 +1,42 @@
+--- skills/test-driven-development/SKILL.md (original, Superpowers 7.0.2)
++++ skills/v2/emmanuel/test-driven-development/SKILL.md (Emmanuel v1.0.0)
+@@ -44,6 +44,39 @@
+ 
+ Implement fresh from tests. Period.
+ 
++## Simulator-Backed and Stateful Operations (Emmanuel v1.0.0)
++
++Use this when the code applies a change to something outside the process and only
++learns later whether it took effect: a simulator tick, a device or broker
++acknowledgement, a container start, a file claimed by several processes. Course
++basis: verification checks observed behaviour against the specified behaviour at
++the point where it is confirmed (ENGR5510G Topic 2, slide 38), and each requirement
++is traced to the check that proves it (slide 40).
++
++**Before writing the first test, list the operation's boundary cases.** For each one
++that applies, write a failing test named after the requirement or review finding it
++pins:
++
++| Boundary case | What the test asserts |
++|---|---|
++| Confirmation fails or lands elsewhere (tick raises, wrong frame, no ack) | nothing is reported as success and no evidence is recorded for that step |
++| Partial failure after the first side effect | rollback leaves no partial state; a retry performs the operation again, not a no-op |
++| Repeat before confirmation / after confirmation | before: recorded again on a confirmed step; after: a true no-op |
++| Untrusted input: missing, invalid (NaN, negative), stale (older than the freshness bound) | the specified safe behaviour, one case per kind |
++| Cleanup fails (exception, or a False return) | the original error is kept; nothing is left untracked for teardown |
++| Process boundary: arguments with spaces, two processes or containers at once | one argument stays one argument; one owner wins, the other is refused |
++| A change that overrides another on the same step | the overridden record is dropped or redone, never both recorded |
++
++**Prove each test fails for the right reason.** A boundary test that passes before
++the fix, or fails for an unrelated reason (missing fake method, wrong signature),
++proves nothing. Fix the test until it fails on the missing behaviour. When the fix and
++its test were written together, remove the fix's code path once and confirm the test
++fails, then restore it.
++
++**Trace and bound the evidence.** In the commit or evidence, map each finding to its
++test. State what fakes cannot show (real simulator timing, real container locking) and
++which live check still needs to run.
++
+ ## Red-Green-Refactor
+ 
+ ```dot

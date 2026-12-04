@@ -47,4 +47,5 @@ CI are indexed separately.
 [Stage figures](../../report_items/README.md) ·
 [Frontend skill comparison](v2-frontend-skill-comparison.md) ·
 [Debugging skill evaluation](../../evidence/v2/task-1/skill-evaluation.md) ·
+[TDD skill comparison](v2-tdd-skill-comparison.md) ·
 [Verification and CI](../../report_items/verification/README.md)
