@@ -1,59 +1,54 @@
-# Final report and presentation assets
+# V2 final report figures and evidence
 
-Use the PNGs in slides and the SVGs to edit diagrams. The index records the
-evidence boundary for each asset. Implementation snapshot
-[`f52271e`](https://github.com/ankit-suman-07/QA-SDV-Project/commit/f52271e72a21b844b333adae697af0ea92bb228d).
-Historical captures retain their own tested revisions.
+Use SVG for scalable figures and PNG for slides. The
+[evidence index](evidence_index.md) maps the rubric to artifacts, PRs and open
+gates. The [baseline audit](baseline-audit.md) pins the implementation revision.
+Original evidence remains at its recorded revision. Replace `X` in the
+suggested IEEE-style captions with the figure sequence number.
 
-| File | Purpose | Source | Phase | Status |
-|---|---|---|---|---|
-| [previous-proposal.png](architecture/previous-proposal.png) · [SVG](architecture/previous-proposal.svg) | Earlier multi-vehicle architecture proposal | [Historical architecture](../docs/04-proposed-architecture.md) | Pre-V2 proposal | Illustrative |
-| [mvp.png](architecture/mvp.png) · [SVG](architecture/mvp.svg) | Recorded single-vehicle demo path to MQTT | [MVP baseline and provenance limits](../evidence/v1/baseline.md) | MVP | Historical rerun record |
-| [v1.png](architecture/v1.png) · [SVG](architecture/v1.svg) | Two-vehicle fleet and separate Kanto pilot | [Architecture](../docs/09-architecture-diagrams.md) · [Merged-main evidence](../evidence/v1/merged-main-20261115/README.md) | V1 | Verified |
-| [v2.png](architecture/v2.png) · [SVG](architecture/v2.svg) | Three-vehicle telemetry, all seven Eclipse components, diagnostic and lifecycle paths, rollover, dashboard and Beam | [Technical decisions](../docs/12-FINAL-phase-v2-technical-decisions.md) · [Runtime guide](../integration/v2/README.md) | V2 | Merged design, joined acceptance pending |
-| [observation-data-flow.png](diagrams/observation-data-flow.png) · [SVG](diagrams/observation-data-flow.svg) | Observation, persistence and receipt boundaries | [C2–C5 contract](../docs/v2-interface-contracts.md) · [C5 launcher](../docs/v2-c5-acceptance.md) | V2 | Illustrative |
-| [diagnostic-bindings.png](diagrams/diagnostic-bindings.png) · [SVG](diagrams/diagnostic-bindings.svg) | Read-only native bindings and durable rollover | [uProtocol](../docs/v2-uprotocol-health-rpc.md) · [OpenSOVD](../docs/v2-opensovd-faults.md) · [Rollover](../docs/v2-rollover-authorization.md) | V2 | Native component checks and offline rollover checks |
-| [fleet-read-classes.png](diagrams/fleet-read-classes.png) · [SVG](diagrams/fleet-read-classes.svg) | Fleet read and materializer class collaboration | [Implemented read path at f33e7cb](../docs/09-architecture-diagrams.md#implemented-phase-v1-read-path) | V1 | Illustrative |
-| [diagnostic-sequence.png](diagrams/diagnostic-sequence.png) · [SVG](diagrams/diagnostic-sequence.svg) | Targeted action acceptance and execution sequence | [Action tracking evidence](../evidence/v2/ankit/diagnostic-action-tracking/README.md) · [CARLA scenario execution](../evidence/v2/emmanuel/carla-scenarios/README.md) | V2 | Illustrative |
-| [recovery-activity.png](diagrams/recovery-activity.png) · [SVG](diagrams/recovery-activity.svg) | Retained fault and continuous-valid recovery decision | [C4 health and recovery](../docs/v2-interface-contracts.md#v2-c4-signals-health-and-recovery) | V2 | Illustrative |
-| [v1-live-healthy.png](dashboard/v1-live-healthy.png) | Two-vehicle healthy view on merged main | [Original capture](../evidence/v1/merged-main-live-20261115T191503Z/healthy.png) · [4afbbd8](../evidence/v1/merged-main-20261115/README.md) | V1 | Verified |
-| [v2-synthetic-recovering.png](dashboard/v2-synthetic-recovering.png) | Fleet recovery state with synthetic inputs | [Run A](../evidence/v2/skill-evaluation/frontend-design/run-a-original/verification.md), corrected implementation `ca1cdb4` | V2 | Verified |
-| [v2-synthetic-unavailable.png](dashboard/v2-synthetic-unavailable.png) | Fleet unavailable state with synthetic inputs | [Run A](../evidence/v2/skill-evaluation/frontend-design/run-a-original/verification.md), corrected implementation `ca1cdb4` | V2 | Verified |
-| [Vehicles](../evidence/v2/ankit/vehicles-dashboard/desktop-recovering.png) · [Diagnostics](../evidence/v2/ankit/diagnostics-dashboard/desktop-recovering.png) | Per-vehicle telemetry, recovery and correlated actions | [#84](../evidence/v2/ankit/vehicles-dashboard/README.md) · [#85](../evidence/v2/ankit/diagnostics-dashboard/README.md) | V2 | Browser fixtures |
-| [Performance & Testing](../evidence/v2/ankit/performance-dashboard/desktop-synthetic.png) · [Beam recovery](../evidence/v2/ankit/beam-dashboard-integration/desktop-synthetic-recovery.png) | Collector trials and Beam observed versus confirmed evidence | [#86](../evidence/v2/ankit/performance-dashboard/README.md) · [#89](../evidence/v2/ankit/beam-dashboard-integration/README.md) | V2 | Synthetic inputs |
-| [v1-live-targeted-fault.png](demonstration/v1-live-targeted-fault.png) | Targeted vehicle-002 fault on merged main | [Original capture](../evidence/v1/merged-main-live-20261115T191503Z/trial-1-inject_scenario.png) | V1 | Verified |
-| [v1-live-targeted-clear.png](demonstration/v1-live-targeted-clear.png) | Recovery after clear on merged main | [Original capture](../evidence/v1/merged-main-live-20261115T191503Z/trial-1-clear_scenario.png) | V1 | Verified |
-| [mvp-observed-completion.png](performance/mvp-observed-completion.png) | Median and range of five fault and five clear timings to MQTT | [Raw timing CSV](../evidence/v1/mvp-timings-20261108T010116457743Z.csv) · [Boundary and revision limits](../evidence/v1/baseline.md#mvp-timing-results) | MVP | Verified |
-| [v1-observed-completion.png](performance/v1-observed-completion.png) | Median and range for live command completion by observation boundary | [Raw trial JSON](../evidence/v1/verification-20261115T024001Z/measurements.json) · [Prepared deployment at 2118300](../evidence/v1/verification-20261115T024001Z/README.md) | V1 | Verified |
-| [stage-evidence-comparison.png](performance/stage-evidence-comparison.png) · [SVG](performance/stage-evidence-comparison.svg) | Compare fleet sizes, timing boundaries, and evidence gaps | [MVP baseline](../evidence/v1/baseline.md) · [V1 live trials](../evidence/v1/verification-20261115T024001Z/README.md) · [V2 measurement plan](../evidence/v2/ankit/measurements-comparison/README.md) | MVP–V2 | Illustrative |
-| [fleet-frontend-side-by-side.png](skills/fleet-frontend-side-by-side.png) | Original and customized Fleet designs with matched synthetic stale-state data | [Comparison and capture revisions](../docs/findings/v2-frontend-skill-comparison.md), Run A `ca1cdb4` and Run B `126999e` | V2 | Verified |
-| [workflow-evaluation.png](skills/workflow-evaluation.png) | Scores, checks and limits of the three paired skill studies | [Debugging study](../evidence/v2/task-1/skill-evaluation.md) · [Verification study](../evidence/v2/ankit/measurements-comparison/README.md#dated-verification-skill-comparison) · [Frontend study](../docs/findings/v2-frontend-skill-comparison.md) | V2 | Verified |
-| [tdd-skill-evaluation.png](skills/tdd-skill-evaluation.png) · [SVG](skills/tdd-skill-evaluation.svg) | Hidden checks, blind score, time and limits of the paired TDD skill run | [TDD comparison](../docs/findings/v2-tdd-skill-comparison.md) · [Evaluation and patches](../evidence/v2/emmanuel/skill-evaluation/README.md), start `421606c` | V2 | Verified |
-| [testing-and-ci.png](verification/testing-and-ci.png) | Historical V1 and #77 verification snapshot | [Evidence summary](verification/README.md) | V1–V2 | Verified |
-| [verification/README.md](verification/README.md) | Current and historical verification boundaries | [V1 merged-main evidence](../evidence/v1/merged-main-20261115/README.md) · [PR #77](https://github.com/ankit-suman-07/QA-SDV-Project/pull/77) · [V2 isolated runtime evidence](../evidence/v2/ankit/integration-environment/README.md) | V1–V2 | Verified |
+## Architecture figures
 
-Verified applies to the cited observation boundary, including synthetic component
-checks where labeled. Timing charts use recorded samples and display seconds
-rounded to two decimals. The stages use different workloads and measurement
-boundaries. Keep the charts separate when interpreting latency.
+| Figure | Suggested caption | Source |
+|---|---|---|
+| [Original project](architecture/original-project.svg) · [PNG](architecture/original-project.png) | Fig. X. Original single-vehicle proposal with backend health rules, twin persistence and diagnostic interfaces. | [Project proposal](../docs/Version_1/01-project-proposal.md) |
+| [MVP](architecture/mvp.svg) · [PNG](architecture/mvp.png) | Fig. X. Recorded single-vehicle obstruction and clearance path from simulator to MQTT observation. | [MVP baseline and provenance](../evidence/v1/baseline.md) |
+| [Phase V1](architecture/v1.svg) · [PNG](architecture/v1.png) | Fig. X. Two independent synthetic vehicle paths into individual twins and a fleet dashboard, with a separate Linux lifecycle pilot. | [V1 architecture](../docs/09-architecture-diagrams.md) · [V1 merged-main evidence](../evidence/v1/merged-main-20261115/README.md) |
+| [Phase V2](architecture/v2.svg) · [PNG](architecture/v2.png) | Fig. X. Three-vehicle telemetry with CARLA and synthetic source options, native diagnostic reads, managed lifecycle and offline analytics. The seven Eclipse projects are KUKSA, Velocitas, Mosquitto, Ditto, uProtocol, OpenSOVD and Kanto. | [V2 contracts](../docs/v2-interface-contracts.md) · [C5 runtime](../integration/v2/README.md) · [Synthetic fallback](../evidence/v2/ankit/synthetic-demo/README.md) |
+| [Fleet enhancement proposal](architecture/previous-proposal.svg) · [PNG](architecture/previous-proposal.png) | Fig. X. Historical multi-vehicle enhancement proposal with optional CANought translation. | [Earlier proposal](../docs/04-proposed-architecture.md) |
 
-## Historical architecture checks
+### Detailed diagrams
 
-The earlier architecture slide represents the [multi-vehicle proposal](../docs/04-proposed-architecture.md).
-The [original single-vehicle proposal](../docs/Version_1/01-project-proposal.md)
-is an additional historical source. The MVP slide covers the recorded
-simulator-to-MQTT path and its published provenance limits. The V1 slide
-covers the real two-vehicle twin and fleet flow and the separately verified
-Linux Kanto pilot. Their original diagrams and timing charts are retained.
+| Figure | Suggested caption | Source |
+|---|---|---|
+| [Observation flow](diagrams/observation-data-flow.svg) · [PNG](diagrams/observation-data-flow.png) | Fig. X. Source observations, MQTT delivery, conditional twin writes and persistence receipts. | [C2–C5 contracts](../docs/v2-interface-contracts.md) |
+| [Diagnostic bindings](diagrams/diagnostic-bindings.svg) · [PNG](diagrams/diagnostic-bindings.png) | Fig. X. Native read bindings and session rollover boundaries. Rollover verification used offline controls. | [uProtocol](../docs/v2-uprotocol-health-rpc.md) · [OpenSOVD](../docs/v2-opensovd-faults.md) · [Rollover](../docs/v2-rollover-authorization.md) |
+| [Fleet read classes](diagrams/fleet-read-classes.svg) · [PNG](diagrams/fleet-read-classes.png) | Fig. X. Historical V1 fleet read and materializer class collaboration. | [V1 read path](../docs/09-architecture-diagrams.md#implemented-phase-v1-read-path) |
+| [Diagnostic sequence](diagrams/diagnostic-sequence.svg) · [PNG](diagrams/diagnostic-sequence.png) | Fig. X. Targeted scenario dispatch, execution evidence and tracked outcomes. | [Action tracking](../evidence/v2/ankit/diagnostic-action-tracking/README.md) |
+| [Recovery activity](diagrams/recovery-activity.svg) · [PNG](diagrams/recovery-activity.png) | Fig. X. Retained fault and recovery after continuous valid healthy input. | [C4 health and recovery](../docs/v2-interface-contracts.md#v2-c4-signals-health-and-recovery) |
 
-## Assets pending live verification
+## Measurement figures
 
-- Joined V2 dashboard and demo captures with matched CARLA ground truth,
-  individual twins, fleet state, and correlated action outcomes.
-- V2 detection, propagation, and recovery charts with repeated trials,
-  observed update coverage, resource samples, and endurance results.
-- CARLA-backed Kanto restart, joined native reads, and live rollover,
-  including producer cutover and endurance evidence.
-- Final release reference and any remaining owner skill evaluation assets.
-  Main CI, native component checks and synthetic Beam results are already
-  indexed in the [verification summary](verification/README.md).
+| Figure | Suggested caption | Source |
+|---|---|---|
+| [Command to MQTT](performance/command-to-mqtt.svg) · [PNG](performance/command-to-mqtt.png) | Fig. X. Command-to-observed-MQTT median and observed range in historical MVP and V1 campaigns, in seconds. Each point summarizes five trials. The campaigns used different workloads. | [MVP CSV](../evidence/v1/mvp-timings-20261108T010116457743Z.csv) · [V1 statistics](../evidence/v1/verification-20261115T024001Z/statistics.json) |
+| [V1 twin readback](performance/v1-twin-readback.svg) · [PNG](performance/v1-twin-readback.png) | Fig. X. V1 command completion, in seconds, at MQTT receipt and observed Ditto twin readback. Five trials per action and endpoint include scenario and polling delays. | [V1 measurements](../evidence/v1/verification-20261115T024001Z/measurements.json) · [Campaign statistics](../evidence/v1/verification-20261115T024001Z/statistics.json) |
+| [V2 source to MQTT](performance/v2-mqtt-latency.svg) · [PNG](performance/v2-mqtt-latency.png) | Fig. X. Same-host source-to-MQTT observer latency in milliseconds during the 4 Hz per vehicle synthetic rehearsal. The 65, 44 and 65 events had medians of 78, 82 and 79 ms and maxima of 131, 136 and 138 ms. | [Rehearsal evidence](../evidence/v2/ankit/synthetic-demo/README.md) · [API and capture results](../evidence/v2/ankit/synthetic-demo/results.json) |
+| [Ditto CPU](performance/ditto-cpu.svg) · [PNG](performance/ditto-cpu.png) | Fig. X. Docker CPU utilization in the V1 prepared campaign and a bounded V2 synthetic rehearsal. The V1 connectivity point and range represent 35 samples. Each V2 bar represents one snapshot. | [V1 resource summary](../evidence/v1/verification-20261115T024001Z/resource-summary.json) · [V2 resource snapshot](../evidence/v2/ankit/synthetic-demo/container-resources.txt) |
+| [V2 Ditto memory](performance/v2-ditto-memory.svg) · [PNG](performance/v2-ditto-memory.png) | Fig. X. Used memory in MiB for selected Ditto containers from one Docker snapshot during the synthetic rehearsal. Configured limits are given in Table II. | [Docker statistics](../evidence/v2/ankit/synthetic-demo/container-resources.txt) · [Resource table](tables/README.md) |
+| [Beam MQTT coverage](performance/v2-mqtt-coverage.svg) · [PNG](performance/v2-mqtt-coverage.png) | Fig. X. Unique MQTT health records observed by Beam in one 16.366 s synthetic-source run. All three vehicles were observed. The 174 health records exclude the one captured status revision. | [Beam summary](../evidence/v2/ankit/synthetic-demo/summary.json) |
+| [Historical MVP timing](performance/mvp-observed-completion.png) | Fig. X. Single-vehicle command-to-MQTT completion median and range for five inject and five clear trials. | [MVP provenance](../evidence/v1/baseline.md) |
+| [Historical V1 timing](performance/v1-observed-completion.png) | Fig. X. V1 command completion median and range across observed endpoints for five inject and five clear trials. | [V1 trials](../evidence/v1/verification-20261115T024001Z/README.md) |
+| [Earlier stage comparison](performance/stage-evidence-comparison.svg) · [PNG](performance/stage-evidence-comparison.png) | Fig. X. Historical stage comparison from the pre-fallback report checkpoint. | [Updated comparison](../docs/findings/mvp-v1-v2-comparison.md) · [Current functionality table](tables/README.md) |
+
+## Skill figures
+
+| Figure | Suggested caption | Source |
+|---|---|---|
+| [Paired scores](skills/paired-rubric-scores.svg) · [PNG](skills/paired-rubric-scores.png) | Fig. X. Original and customized performance on the separate debugging and TDD rubrics, out of ten points. One run per condition. | [Debugging evidence](../evidence/v2/task-1/skill-evaluation.md) · [TDD evidence](../evidence/v2/emmanuel/skill-evaluation/README.md) |
+| [Fleet side-by-side](skills/fleet-frontend-side-by-side.png) | Fig. X. Matched stale-state screenshots from the original and customized frontend-design skill runs. | [Selection and qualitative comparison](../docs/findings/v2-frontend-skill-comparison.md) |
+| [TDD evaluation](skills/tdd-skill-evaluation.svg) · [PNG](skills/tdd-skill-evaluation.png) | Fig. X. Hidden-check coverage, blind rubric scores and agent elapsed time for the TDD skill pair. | [TDD finding and limitations](../docs/findings/v2-tdd-skill-comparison.md) |
+| [Earlier workflow evaluation](skills/workflow-evaluation.png) | Fig. X. Historical overview of paired debugging, verification and frontend-design studies. | [Debugging](../evidence/v2/task-1/skill-evaluation.md) · [Verification](../evidence/v2/ankit/measurements-comparison/README.md#dated-verification-skill-comparison) · [Frontend](../docs/findings/v2-frontend-skill-comparison.md) |
+
+[Dashboard and demo screenshots](screenshots/README.md) ·
+[Comparative tables](tables/README.md) ·
+[Pinned CI and verification](verification/README.md)
