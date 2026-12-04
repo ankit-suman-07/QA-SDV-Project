@@ -212,3 +212,6 @@ carla-bridge/state/
 carla-bridge/state.keep/
 # Former per-checkout owner directory; also covers CARLA_OWNER_DIR set inside the repo.
 carla-bridge/owners/
+
+# Local run scripts (pids, logs, CARLA state)
+.local-run/

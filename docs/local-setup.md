@@ -655,6 +655,41 @@ reset twins/policies or delete unrelated networks. In particular do not copy the
 base edge YAML's historical `down --volumes` comment into a data-preserving procedure.
 A stopped service may retain historical nonzero exits: inspect, do not relabel them.
 
+### Shortcut on macOS: `scripts/local-up.sh` / `scripts/local-down.sh`
+
+For an **already prepared** macOS runtime (sections 3–8 done once: venv, Ditto source
+and `ditto-local.yaml`, built images, provisioned twins), these scripts perform the
+section 10 restart and stop, plus CARLA:
+
+1. `cp .env.example .env.local`, fill in the local Ditto account (and the optional fleet
+   writer), then `chmod 600 .env.local`. The file is git-ignored; the script refuses it
+   if others can read it, accepts only the listed keys, parses rather than sources it,
+   and never prints values or puts them on a command line.
+2. `scripts/local-up.sh` starts Ditto, the edge services, the sole ingress, the Velocitas
+   apps, the backend (fleet materialization only when the fleet account is set) and the
+   dashboard on http://localhost:3000, waiting for each to be healthy; then CARLA.
+   `--fleet` also starts a CARLA fleet run (`CONTROL=1`, `DURATION_SECONDS=0`, a fresh
+   state directory); `--no-carla` / `--no-v1` limit the scope; CARLA alone needs no
+   credentials. Logs and pids go to `.local-run/` (git-ignored).
+3. `scripts/local-down.sh` stops only what `local-up.sh` started in this checkout
+   (containers stopped, never removed; volumes untouched); `--keep-carla` leaves the
+   CARLA server running. `local-up.sh` records what it started in `.local-run/`: each
+   process as "pid marker" (stopped only while that pid still runs the marked command),
+   `started-ditto` / `started-edge` for Compose projects that were not already running,
+   `started-carla` if it opened CARLA, and the name of the one fleet runner container it
+   started. Ditto, edge services, CARLA or runners that were already running are left
+   as they are, and the apps are not restarted then.
+   After a failed `local-up.sh`, run `local-down.sh` before starting anything by hand:
+   a project is recorded just before `docker compose up`, so the next `local-down.sh`
+   stops it even if it was later started outside the script.
+   `CARLA_SPECTATOR` (`vehicle-00N` or `auto`) is passed only when set and needs the
+   runner from #80/#81; unset, the CARLA window camera is not moved.
+   Optional environment overrides: `V1_RUNTIME`, `V1_PYTHON` and `V1_JAVA_HOME` (a
+   Java 21 home; default from `/usr/libexec/java_home -v 21`).
+
+The scripts do not provision, build images or create Ditto deployments; they stop with
+the missing step's section instead.
+
 ## 11. Linux-only interactive demo and Kanto boundary
 
 The current launcher requires the Linux paths/process model, normal sudo and a dedicated
