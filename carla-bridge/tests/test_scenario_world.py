@@ -14,6 +14,9 @@ fake_carla = sys.modules.setdefault("carla", types.ModuleType("carla"))
 if not hasattr(fake_carla, "Transform"):
     fake_carla.Transform = lambda location, rotation=None: ("T", location)
     fake_carla.Location = lambda x=0.0, y=0.0, z=0.0: (x, y, z)
+if not hasattr(fake_carla, "VehicleControl"):
+    fake_carla.VehicleControl = lambda throttle=0.0, brake=0.0, steer=0.0: types.SimpleNamespace(
+        throttle=throttle, brake=brake, steer=steer)
 
 from fleet_runner import ScenarioWorld  # noqa: E402
 from run_manifest import build_manifest  # noqa: E402
@@ -40,6 +43,12 @@ class Actor:
         self.destroyed = True
         return True
 
+    def set_autopilot(self, on, port=None):
+        self.autopilot = on
+
+    def apply_control(self, control):
+        self.control = control
+
     def listen(self, callback):
         pass
 
@@ -65,27 +74,10 @@ class Blueprints:
 def scenario_world():
     vehicles = [(f"vehicle-00{n}", Actor(n), Actor(n + 3, type_id="sensor"), None) for n in (1, 2, 3)]
     mounts = {vid: {"x": 2.4} for vid, *_ in vehicles}
-    return ScenarioWorld(World(), Blueprints(), MANIFEST, vehicles, mounts)
+    return ScenarioWorld(World(), Blueprints(), MANIFEST, vehicles, mounts, driving=False)
 
 
-def test_inject_spawns_prop_on_target_and_records_expected_distance():
-    sw = scenario_world()
-    ok, raw = sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a-1", "t-1"), 501, 15.0)
-    truth = json.loads(raw)
-    assert ok and sw.world.spawned[0][1].id == 2
-    assert (truth["event"], truth["vehicleId"], truth["propActorId"], truth["actionId"],
-            truth["frame"], truth["expected"]) == (
-        "INJECTED", "vehicle-002", 100, "a-1", 501, {"distanceMeters": 2.39, "sensorAvailable": True})
-
-
-def test_clear_destroys_only_that_prop_and_second_clear_is_noop():
-    sw = scenario_world()
-    sw.apply("vehicle-002", "INJECT_SCENARIO", "ACTION", ("a", "t"), 1, 10.1)
-    sw.apply("vehicle-003", "INJECT_OBSTRUCTION", "TIMELINE", (None, None), 1, 10.1)
-    ok, raw = sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("b", "t"), 2, 10.2)
-    assert ok and json.loads(raw)["event"] == "CLEARED"
-    assert [a.destroyed for a, _ in sw.world.spawned] == [True, False]
-    assert json.loads(sw.apply("vehicle-002", "CLEAR_SCENARIO", "ACTION", ("c", "t"), 3, 10.3)[1])["event"] == "NOOP"
+# Obstruction inject/clear: see test_obstruction_road.py.
 
 
 def test_clear_obstruction_leaves_dropout_and_degradation_alone():
@@ -103,3 +95,63 @@ def test_degrade_records_temporary_sensor_and_end_removes_it():
     assert (truth["sensorId"], truth["expected"]["sensorAvailable"]) == (temporary.id, False)
     sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.2)
     assert temporary.destroyed and "vehicle-001" not in sw.degraded
+
+
+def test_a_degrade_that_fails_after_spawning_removes_its_sensor():
+    sw = scenario_world()
+    real_spawn = sw.world.spawn_actor
+
+    def spawn_then_listen_fails(*args, **kwargs):
+        actor = real_spawn(*args, **kwargs)
+        def listen(callback):
+            raise RuntimeError("listen failed")
+        actor.listen = listen
+        return actor
+    sw.world.spawn_actor = spawn_then_listen_fails
+    ok, raw = sw.apply("vehicle-001", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.1)
+    assert not ok and json.loads(raw)["event"] == "FAILED"
+    assert "vehicle-001" not in sw.degraded and sw.world.spawned[0][0].destroyed
+
+
+def test_a_degrade_end_that_fails_keeps_the_sensor_for_a_retry():
+    sw = scenario_world()
+    sw.apply("vehicle-001", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.1)
+    temporary = sw.world.spawned[0][0]
+    real_destroy = temporary.destroy
+
+    def fail():
+        raise RuntimeError("destroy failed")
+    temporary.destroy = fail
+    ok, raw = sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.2)
+    assert not ok and "vehicle-001" in sw.degraded            # kept, so a retry can finish
+    temporary.destroy = real_destroy
+    ok, raw = sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 3, 10.3)
+    assert ok and json.loads(raw)["event"] == "DEGRADE_ENDED" and "vehicle-001" not in sw.degraded
+    assert temporary.destroyed
+
+
+
+def test_a_degrade_end_whose_destroy_returns_false_keeps_the_sensor():
+    sw = scenario_world()
+    sw.apply("vehicle-001", "DEGRADE_START", "TIMELINE", (None, None), 1, 10.1)
+    sw.world.spawned[0][0].destroy = lambda: False
+    ok, _ = sw.apply("vehicle-001", "DEGRADE_END", "TIMELINE", (None, None), 2, 10.2)
+    assert not ok and "vehicle-001" in sw.degraded
+
+
+def _event(result):
+    return json.loads(result[1])["event"]
+
+
+def test_an_unconfirmed_degrade_or_dropout_is_recorded_again_instead_of_a_noop():
+    sw = scenario_world()
+    for start, end, started, ended in (("DEGRADE_START", "DEGRADE_END", "DEGRADE_STARTED", "DEGRADE_ENDED"),
+                                       ("DROPOUT_START", "DROPOUT_END", "DROPOUT_STARTED", "DROPOUT_ENDED")):
+        sw.apply("vehicle-002", start, "DASHBOARD", (None, None), 1, 10.1)        # tick not verified
+        assert _event(sw.apply("vehicle-002", start, "DASHBOARD", (None, None), 2, 10.2)) == started
+        sw.confirm("vehicle-002", started)
+        assert _event(sw.apply("vehicle-002", start, "DASHBOARD", (None, None), 3, 10.3)) == "NOOP"
+        sw.apply("vehicle-002", end, "DASHBOARD", (None, None), 4, 10.4)          # tick not verified
+        assert _event(sw.apply("vehicle-002", end, "DASHBOARD", (None, None), 5, 10.5)) == ended
+        sw.confirm("vehicle-002", ended)
+        assert _event(sw.apply("vehicle-002", end, "DASHBOARD", (None, None), 6, 10.6)) == "NOOP"

@@ -123,6 +123,12 @@ decided.
 
 ### Obstruction
 
+> **Superseded 2026-11-30** (road obstruction, PR #81): the obstruction is a fixed
+> `static.prop.trafficwarning` placed in the lane ahead, which the car approaches,
+> slows for and stops before; see `evidence/v2/emmanuel/carla-scenarios/README.md`
+> ("Road obstruction") and its review sections. The attached-prop design below is kept
+> as the original record.
+
 - Inject spawns a static prop as a child of the target vehicle, about 3 m beyond
   the sensor along +x, centred in y and at sensor height. The nearest in-region
   point should be about 3 m (CRITICAL).

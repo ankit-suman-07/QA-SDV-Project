@@ -35,7 +35,7 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 |---|---|---|
 | `DURATION_SECONDS` | 30 | simulated seconds to record |
 | `DRIVE` | 0 | 1 = Traffic Manager autopilot, 0 = parked |
-| `SPAWN_POINTS` | 1,2,3 | map spawn-point indices for vehicle-001..003 |
+| `SPAWN_POINTS` | 1,88,105 | map spawn-point indices for vehicle-001..003; the defaults each have >= 45 m of straight lane ahead (room for the road obstruction) and are >= 142 m apart (no vehicle in another's LiDAR region). Runs before 2026-11-30 used 1,2,3 |
 | `SEED` | 7 | Traffic Manager seed |
 | `EXPECT_MAP` | Town10HD_Opt | refuses to run on another map |
 | `BROKER_ENDPOINTS` | unset (`kuksa-00N:55555`) | KUKSA `host:port` for vehicle-001,002,003, written into the manifest for the publisher, e.g. `127.0.0.1:55556,127.0.0.1:55557,127.0.0.1:55558` (acceptance runbook ports) |
@@ -43,6 +43,7 @@ DURATION_SECONDS=30 DRIVE=1 sh carla-bridge/run-fleet.sh
 | `SCENARIO` | unset | timeline file in `carla-bridge/scenarios/` |
 | `SESSION_ID` + `SESSION_GENERATION` | unset | an externally approved session (e.g. generation 1 for the initial C5 integration); both or neither; the generation must exceed any persisted one |
 | `SESSIONS_FILE` | unset | distinct authorized generation-1 sessions per vehicle in the #73 `sessions.json` schema (`{"vehicle-00N": {"sessionId", "sessionGeneration": 1}}`, optionally under `"sessions"`); validated before CARLA is touched; exclusive with `SESSION_ID` |
+| `SPECTATOR` | unset | `vehicle-00N`: CARLA's window camera follows that vehicle every tick; `auto`: it follows whichever vehicle last received an inject or clear (vehicle-001 until then), so selecting a vehicle on the dashboard and injecting shows that vehicle, so the run and injected obstructions are visible. Uses the runner's own client; do not connect other clients to watch (a second client has hung CARLA under Wine) |
 | `RUNNER_STATE` | `carla-bridge/state` | runner state directory; use a fresh, dedicated one for an approved generation-1 run |
 
 Output goes to `carla-bridge/runs/<UTC time>/` (git-ignored):
@@ -94,13 +95,22 @@ Design: [docs/superpowers/specs/2026-11-27-v2-carla-scenarios-design.md](../docs
 
 | Scenario | Trigger | What CARLA does | Expected source behaviour |
 |---|---|---|---|
-| Obstruction | dashboard action or timeline | attaches `static.prop.streetbarrier` 3 m ahead of the sensor, moving with the car | front distance ≈ 2.39 m |
+| Obstruction | dashboard action or timeline | places `static.prop.trafficwarning` in the target's lane, up to 30 m ahead on straight road; the car approaches, slows and stops about 4 m before it (an untrusted reading stops it at once) | distance falls from about 30 m to about 4 m |
 | Dropout | timeline | frames for that vehicle are discarded | no observations (source silent) |
-| Degradation | timeline | a temporary 1 m-range LiDAR replaces the vehicle's input | `sensorAvailable=false`, distance null |
+| Degradation | timeline | a temporary 1 m-range LiDAR replaces the vehicle's input and the car stops; on recovery it is handed back in its own mode (cruising with `DRIVE=1`, parked otherwise), or stays with the runner if obstructed | `sensorAvailable=false`, distance null |
 
 Every applied change is one line in `ground-truth.jsonl` (vehicle, actor, sensor and
 prop IDs, trigger and action/trace IDs, first affected frame, simulation and mapped
-source time, wall time, expected source values). It is never derived from observations.
+source time, wall time, expected source values). Scenario changes (INJECTED, CLEARED,
+DEGRADE_*, DROPOUT_*) are never derived from observations. The vehicle-reaction lines
+(TAKEOVER, BRAKING, STOPPED, SENSOR_UNTRUSTED, SENSOR_RESTORED) record what the runner
+did with the car's own LiDAR reading: `readingFrame` and `readingStatus` name that
+reading, `stateFrame` the world state the gap and speed come from, and `frame` the
+confirmed frame the command executed on. Whether these belong in the ground truth or a
+separate vehicle-control log is an open question for Ankit. When a sensor fault gives the runner control of
+an obstructed car (or an obstruction is injected on a car with a failed sensor), no
+TAKEOVER line is written: DEGRADE_STARTED (`stopCommanded`) records that step. CLEARED and
+DEGRADE_ENDED record `handedBackTo` (`cruise`, `parked`, or null while the car is held).
 
 **Live demo** (inject from the dashboard):
 

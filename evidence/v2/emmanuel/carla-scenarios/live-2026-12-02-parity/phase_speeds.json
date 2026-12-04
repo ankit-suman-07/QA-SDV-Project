@@ -1,0 +1,97 @@
+{
+ "vehicle-001": [
+  {
+   "frames": [
+    1100,
+    1157
+   ],
+   "label": "before sensor fault",
+   "samples": 57,
+   "meanSpeed": 6.54
+  },
+  {
+   "frames": [
+    1157,
+    1277
+   ],
+   "label": "whole sensor fault",
+   "samples": 120,
+   "meanSpeed": 0.0
+  },
+  {
+   "frames": [
+    1170,
+    1277
+   ],
+   "label": "sensor fault after the stop",
+   "samples": 107,
+   "meanSpeed": 0.0
+  },
+  {
+   "frames": [
+    1300,
+    1400
+   ],
+   "label": "after recovery",
+   "samples": 100,
+   "meanSpeed": 7.34
+  },
+  {
+   "stopCommandFrame": 1157,
+   "firstFrameAtOrBelow0.1": 1157
+  }
+ ],
+ "vehicle-002": [
+  {
+   "frames": [
+    1150,
+    1196
+   ],
+   "label": "before inject",
+   "samples": 46,
+   "meanSpeed": 5.39
+  },
+  {
+   "frames": [
+    1240,
+    1497
+   ],
+   "label": "stopped at the sign",
+   "samples": 257,
+   "meanSpeed": 0.0
+  },
+  {
+   "frames": [
+    1520,
+    1600
+   ],
+   "label": "after clear",
+   "samples": 80,
+   "meanSpeed": 8.06
+  },
+  {
+   "stopCommandFrame": 1205,
+   "firstFrameAtOrBelow0.1": 1232
+  }
+ ],
+ "vehicle-003": [
+  {
+   "frames": [
+    1300,
+    1407
+   ],
+   "label": "before source pause",
+   "samples": 107,
+   "meanSpeed": 0.0
+  },
+  {
+   "frames": [
+    1467,
+    1600
+   ],
+   "label": "after source pause",
+   "samples": 133,
+   "meanSpeed": 1.38
+  }
+ ]
+}
