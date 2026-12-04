@@ -76,3 +76,45 @@ At follow-up the three vehicles were AVAILABLE at frame 107 with source age
 311 ms as of the generated fleet response. Startup also ran the full verifier
 against the fresh session. [Follow-up snapshot](fleet-followup.json) ·
 [Second run manifest](restart-manifest.json) · [Lifecycle and gateway checks](lifecycle.txt)
+
+## PR #96 root launcher review
+
+From the repository root, run `./run-v2-demo.sh`, open
+`http://localhost:3000/`, and stop with `./run-v2-demo.sh --stop`.
+The review used a clean persistent demo state directory, with no Python,
+JDK, RPC-image, or Ditto environment overrides. The wrapper created a
+Python 3.12 environment, detected the prepared JDK and pinned Ditto checkout
+and selected the cached RPC image. The existing OpenSOVD handoff was
+checksum-verified and unpacked into persistent state, then passed via
+`SDV_DEMO_SOVD_HANDOFF`. The runtime launcher did not load dependencies
+from the previous rehearsal's temporary directories.
+
+The first wrapper rehearsal completed the live verifier and reported the
+dashboard URL, but immediate restart failed in the port preflight. Linux
+still held closed connections in TIME_WAIT on ports including 3000 and 8086.
+The corrected preflight probes with the same address reuse as the real
+listeners. A focused loopback check verified that an unrelated active
+listener is still rejected and a closed connection can be reused.
+
+The prepared host supplied JDK 21, Docker Compose and Ditto. The fallback
+Ditto clone was outside the live rehearsal. Kanto managed restart remained
+unconfigured and the root launcher reported it explicitly.
+
+The fixed implementation, `76a5a99267622d17305a23e328734c33f3625da8`,
+passed two consecutive wrapper launches. They used fresh vehicle sessions
+under runs `qa-sdv-synthetic-2a02c3683a04` and
+`qa-sdv-synthetic-cdc9101146f9`. In each run the verifier asserted six
+synthetic telemetry fields per vehicle, obstruction and clear outcomes,
+sensor failure and recovery, source silence and staleness, peer isolation,
+and the MQTT-to-Ditto event correlation. Native uProtocol and OpenSOVD
+passed, including the obstruction DTC F1D001. Beam observed 177 and 184
+unique MQTT health events, respectively, with one status revision in each
+run and zero parser or validation rejects. Chromium on the second run
+verified all four pages and read the native results through Diagnostics.
+[Browser check output](pr96-browser.txt)
+
+An active second launch was declined and preserved the original state pointer.
+The immediate launch after shutdown succeeded. The gateway rejected a
+foreign-origin diagnostic POST with HTTP 403. Two final stops exited zero
+and cleared the active pointer. All pre-existing container IDs and Docker
+volumes were present afterward. Demo volumes were retained.
