@@ -1,0 +1,7 @@
+2026-12-04T04:34:06Z
+Prior run teardown: exit 0
+Fresh full startup and verification: exit 0
+2026-12-04T04:36:03Z
+Foreign Origin diagnostic POST => 403
+Fresh run teardown: exit 0
+Container inventory matches before and after startup/shutdown

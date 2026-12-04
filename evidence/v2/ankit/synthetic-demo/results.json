@@ -1,0 +1,1105 @@
+{
+  "initial": {
+    "vehicle-001": {
+      "vehicleId": "vehicle-001",
+      "thingId": "sdv:vehicle-001",
+      "healthStatus": "HEALTHY",
+      "availability": "AVAILABLE",
+      "activeFaults": [],
+      "lidar": {
+        "distanceMeters": 25,
+        "sensorAvailable": true
+      },
+      "sourceTimestamp": "2026-12-04T04:30:54.715Z",
+      "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001:3",
+      "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001",
+      "sessionGeneration": 1,
+      "sequence": 3,
+      "frame": 3,
+      "recoveryState": "NONE",
+      "recoveryStartedAt": null,
+      "sourceSilent": false,
+      "telemetry": {
+        "speedKmh": 25.2,
+        "batteryPercent": 72.0,
+        "coolantTemperatureCelsius": 84.0,
+        "coolantPressureKpa": 188.0,
+        "frontLeftTirePressureKpa": 218,
+        "provenance": {
+          "speedKmh": "SYNTHETIC",
+          "batteryPercent": "SYNTHETIC",
+          "coolantTemperatureCelsius": "SYNTHETIC",
+          "coolantPressureKpa": "SYNTHETIC",
+          "frontLeftTirePressureKpa": "SYNTHETIC",
+          "lidar": "SYNTHETIC"
+        }
+      }
+    },
+    "vehicle-002": {
+      "vehicleId": "vehicle-002",
+      "thingId": "sdv:vehicle-002",
+      "healthStatus": "HEALTHY",
+      "availability": "AVAILABLE",
+      "activeFaults": [],
+      "lidar": {
+        "distanceMeters": 30,
+        "sensorAvailable": true
+      },
+      "sourceTimestamp": "2026-12-04T04:30:54.715Z",
+      "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:3",
+      "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+      "sessionGeneration": 1,
+      "sequence": 3,
+      "frame": 3,
+      "recoveryState": "NONE",
+      "recoveryStartedAt": null,
+      "sourceSilent": false,
+      "telemetry": {
+        "speedKmh": 28.8,
+        "batteryPercent": 79.0,
+        "coolantTemperatureCelsius": 87.0,
+        "coolantPressureKpa": 197.0,
+        "frontLeftTirePressureKpa": 226,
+        "provenance": {
+          "speedKmh": "SYNTHETIC",
+          "batteryPercent": "SYNTHETIC",
+          "coolantTemperatureCelsius": "SYNTHETIC",
+          "coolantPressureKpa": "SYNTHETIC",
+          "frontLeftTirePressureKpa": "SYNTHETIC",
+          "lidar": "SYNTHETIC"
+        }
+      }
+    },
+    "vehicle-003": {
+      "vehicleId": "vehicle-003",
+      "thingId": "sdv:vehicle-003",
+      "healthStatus": "HEALTHY",
+      "availability": "AVAILABLE",
+      "activeFaults": [],
+      "lidar": {
+        "distanceMeters": 35,
+        "sensorAvailable": true
+      },
+      "sourceTimestamp": "2026-12-04T04:30:54.715Z",
+      "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003:3",
+      "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003",
+      "sessionGeneration": 1,
+      "sequence": 3,
+      "frame": 3,
+      "recoveryState": "NONE",
+      "recoveryStartedAt": null,
+      "sourceSilent": false,
+      "telemetry": {
+        "speedKmh": 32.4,
+        "batteryPercent": 86.0,
+        "coolantTemperatureCelsius": 90.0,
+        "coolantPressureKpa": 206.0,
+        "frontLeftTirePressureKpa": 234,
+        "provenance": {
+          "speedKmh": "SYNTHETIC",
+          "batteryPercent": "SYNTHETIC",
+          "coolantTemperatureCelsius": "SYNTHETIC",
+          "coolantPressureKpa": "SYNTHETIC",
+          "frontLeftTirePressureKpa": "SYNTHETIC",
+          "lidar": "SYNTHETIC"
+        }
+      }
+    }
+  },
+  "healthy-health-native": {
+    "actionId": null,
+    "activeFaults": [],
+    "availability": "AVAILABLE",
+    "elapsedMs": 43,
+    "healthStatus": "HEALTHY",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:6",
+    "recoveryStartedAt": null,
+    "recoveryState": "NONE",
+    "requestId": "01a23f51-d212-7920-a52d-919f537bdf48",
+    "responseId": "01a23f51-d236-7b76-9b21-ed6fda0e39ac",
+    "sourceSilent": false,
+    "sourceTimestamp": "2026-12-04T04:30:55.465Z",
+    "traceId": null,
+    "vehicleId": "vehicle-002"
+  },
+  "healthy-faults-native": {
+    "vehicleId": "vehicle-002",
+    "availability": "AVAILABLE",
+    "healthStatus": "HEALTHY",
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceTimestamp": "2026-12-04T04:30:55.465Z",
+    "sourceSilent": false,
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:6",
+    "sequence": 6,
+    "frame": 6,
+    "componentId": "flxc1000",
+    "items": []
+  },
+  "obstructed": {
+    "vehicleId": "vehicle-002",
+    "thingId": "sdv:vehicle-002",
+    "healthStatus": "CRITICAL",
+    "availability": "AVAILABLE",
+    "activeFaults": [
+      "LIDAR_OBSTRUCTION"
+    ],
+    "lidar": {
+      "distanceMeters": 3,
+      "sensorAvailable": true
+    },
+    "sourceTimestamp": "2026-12-04T04:30:58.715Z",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:19",
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "sequence": 19,
+    "frame": 19,
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceSilent": false,
+    "telemetry": {
+      "speedKmh": 28.8,
+      "batteryPercent": 78.0,
+      "coolantTemperatureCelsius": 87.5,
+      "coolantPressureKpa": 198.0,
+      "frontLeftTirePressureKpa": 227,
+      "provenance": {
+        "speedKmh": "SYNTHETIC",
+        "batteryPercent": "SYNTHETIC",
+        "coolantTemperatureCelsius": "SYNTHETIC",
+        "coolantPressureKpa": "SYNTHETIC",
+        "frontLeftTirePressureKpa": "SYNTHETIC",
+        "lidar": "SYNTHETIC"
+      }
+    }
+  },
+  "inject": {
+    "vehicleId": "vehicle-002",
+    "actionId": "demo-inject_scenario-1796358657746755460",
+    "traceId": "trace-demo-inject_scenario-1796358657746755460",
+    "action": "INJECT_SCENARIO",
+    "scenario": "LIDAR_OBSTRUCTION",
+    "status": "SUCCEEDED",
+    "requestedAt": "2026-12-04T04:30:57.813085516Z",
+    "deadline": "2026-12-04T04:31:07.813085516Z",
+    "updatedAt": "2026-12-04T04:30:58.153381591Z",
+    "outcome": null,
+    "executionUncertain": false,
+    "priorSourceTimestamp": null,
+    "executionEvidence": {
+      "vehicleId": "vehicle-002",
+      "actionId": "demo-inject_scenario-1796358657746755460",
+      "traceId": "trace-demo-inject_scenario-1796358657746755460",
+      "status": "SUCCEEDED",
+      "executionStartedAt": "2026-12-04T04:30:57.983425Z",
+      "restart": null
+    },
+    "lateResult": null
+  },
+  "obstructed-health-native": {
+    "actionId": null,
+    "activeFaults": [
+      "LIDAR_OBSTRUCTION"
+    ],
+    "availability": "AVAILABLE",
+    "elapsedMs": 43,
+    "healthStatus": "CRITICAL",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:19",
+    "recoveryStartedAt": null,
+    "recoveryState": "NONE",
+    "requestId": "01a23f51-df8a-7d87-9848-6b6e2b64af96",
+    "responseId": "01a23f51-dfab-7bf9-8831-cd8d46765c93",
+    "sourceSilent": false,
+    "sourceTimestamp": "2026-12-04T04:30:58.715Z",
+    "traceId": null,
+    "vehicleId": "vehicle-002"
+  },
+  "obstructed-faults-native": {
+    "vehicleId": "vehicle-002",
+    "availability": "AVAILABLE",
+    "healthStatus": "CRITICAL",
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceTimestamp": "2026-12-04T04:30:59.215Z",
+    "sourceSilent": false,
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:21",
+    "sequence": 21,
+    "frame": 21,
+    "componentId": "flxc1000",
+    "items": [
+      {
+        "code": "F1D001",
+        "scope": "FaultMem",
+        "fault_name": "SDV LiDAR obstruction",
+        "severity": 0,
+        "status": {
+          "test_failed": true,
+          "test_failed_this_operation_cycle": false,
+          "pending_dtc": false,
+          "confirmed_dtc": true,
+          "test_not_completed_since_last_clear": false,
+          "test_failed_since_last_clear": true,
+          "test_not_completed_this_operation_cycle": false,
+          "warning_indicator_requested": false,
+          "mask": "29"
+        },
+        "projectFaultCode": "LIDAR_OBSTRUCTION",
+        "projectFaultId": "lidar-obstruction",
+        "projectSeverity": "CRITICAL"
+      }
+    ]
+  },
+  "recovered": {
+    "vehicleId": "vehicle-002",
+    "thingId": "sdv:vehicle-002",
+    "healthStatus": "HEALTHY",
+    "availability": "AVAILABLE",
+    "activeFaults": [],
+    "lidar": {
+      "distanceMeters": 30,
+      "sensorAvailable": true
+    },
+    "sourceTimestamp": "2026-12-04T04:31:02.965Z",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:36",
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "sequence": 36,
+    "frame": 36,
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceSilent": false,
+    "telemetry": {
+      "speedKmh": 28.8,
+      "batteryPercent": 76.0,
+      "coolantTemperatureCelsius": 88.5,
+      "coolantPressureKpa": 200.0,
+      "frontLeftTirePressureKpa": 229,
+      "provenance": {
+        "speedKmh": "SYNTHETIC",
+        "batteryPercent": "SYNTHETIC",
+        "coolantTemperatureCelsius": "SYNTHETIC",
+        "coolantPressureKpa": "SYNTHETIC",
+        "frontLeftTirePressureKpa": "SYNTHETIC",
+        "lidar": "SYNTHETIC"
+      }
+    }
+  },
+  "clear": {
+    "vehicleId": "vehicle-002",
+    "actionId": "demo-clear_scenario-1796358660535490366",
+    "traceId": "trace-demo-clear_scenario-1796358660535490366",
+    "action": "CLEAR_SCENARIO",
+    "scenario": "LIDAR_OBSTRUCTION",
+    "status": "SUCCEEDED",
+    "requestedAt": "2026-12-04T04:31:00.540968510Z",
+    "deadline": "2026-12-04T04:31:10.540968510Z",
+    "updatedAt": "2026-12-04T04:31:01.146234763Z",
+    "outcome": null,
+    "executionUncertain": false,
+    "priorSourceTimestamp": null,
+    "executionEvidence": {
+      "vehicleId": "vehicle-002",
+      "actionId": "demo-clear_scenario-1796358660535490366",
+      "traceId": "trace-demo-clear_scenario-1796358660535490366",
+      "status": "SUCCEEDED",
+      "executionStartedAt": "2026-12-04T04:31:00.738318Z",
+      "restart": null
+    },
+    "lateResult": null
+  },
+  "history": [
+    {
+      "vehicleId": "vehicle-002",
+      "actionId": "demo-inject_scenario-1796358657746755460",
+      "traceId": "trace-demo-inject_scenario-1796358657746755460",
+      "action": "INJECT_SCENARIO",
+      "scenario": "LIDAR_OBSTRUCTION",
+      "status": "SUCCEEDED",
+      "requestedAt": "2026-12-04T04:30:57.813085516Z",
+      "deadline": "2026-12-04T04:31:07.813085516Z",
+      "updatedAt": "2026-12-04T04:30:58.153381591Z",
+      "outcome": null,
+      "executionUncertain": false,
+      "priorSourceTimestamp": null,
+      "executionEvidence": {
+        "vehicleId": "vehicle-002",
+        "actionId": "demo-inject_scenario-1796358657746755460",
+        "traceId": "trace-demo-inject_scenario-1796358657746755460",
+        "status": "SUCCEEDED",
+        "executionStartedAt": "2026-12-04T04:30:57.983425Z",
+        "restart": null
+      },
+      "lateResult": null
+    },
+    {
+      "vehicleId": "vehicle-002",
+      "actionId": "demo-clear_scenario-1796358660535490366",
+      "traceId": "trace-demo-clear_scenario-1796358660535490366",
+      "action": "CLEAR_SCENARIO",
+      "scenario": "LIDAR_OBSTRUCTION",
+      "status": "SUCCEEDED",
+      "requestedAt": "2026-12-04T04:31:00.540968510Z",
+      "deadline": "2026-12-04T04:31:10.540968510Z",
+      "updatedAt": "2026-12-04T04:31:01.146234763Z",
+      "outcome": null,
+      "executionUncertain": false,
+      "priorSourceTimestamp": null,
+      "executionEvidence": {
+        "vehicleId": "vehicle-002",
+        "actionId": "demo-clear_scenario-1796358660535490366",
+        "traceId": "trace-demo-clear_scenario-1796358660535490366",
+        "status": "SUCCEEDED",
+        "executionStartedAt": "2026-12-04T04:31:00.738318Z",
+        "restart": null
+      },
+      "lateResult": null
+    }
+  ],
+  "sensorFailed": {
+    "vehicleId": "vehicle-002",
+    "thingId": "sdv:vehicle-002",
+    "healthStatus": "CRITICAL",
+    "availability": "AVAILABLE",
+    "activeFaults": [
+      "LIDAR_SENSOR_FAILURE"
+    ],
+    "lidar": {
+      "distanceMeters": null,
+      "sensorAvailable": false
+    },
+    "sourceTimestamp": "2026-12-04T04:31:03.465Z",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:38",
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "sequence": 38,
+    "frame": 38,
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceSilent": false,
+    "telemetry": {
+      "speedKmh": 28.8,
+      "batteryPercent": 76.0,
+      "coolantTemperatureCelsius": 88.5,
+      "coolantPressureKpa": 200.0,
+      "frontLeftTirePressureKpa": 229,
+      "provenance": {
+        "speedKmh": "SYNTHETIC",
+        "batteryPercent": "SYNTHETIC",
+        "coolantTemperatureCelsius": "SYNTHETIC",
+        "coolantPressureKpa": "SYNTHETIC",
+        "frontLeftTirePressureKpa": "SYNTHETIC",
+        "lidar": "SYNTHETIC"
+      }
+    }
+  },
+  "sensorRecovered": {
+    "vehicleId": "vehicle-002",
+    "thingId": "sdv:vehicle-002",
+    "healthStatus": "HEALTHY",
+    "availability": "AVAILABLE",
+    "activeFaults": [],
+    "lidar": {
+      "distanceMeters": 30,
+      "sensorAvailable": true
+    },
+    "sourceTimestamp": "2026-12-04T04:31:05.965Z",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:48",
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "sequence": 48,
+    "frame": 48,
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceSilent": false,
+    "telemetry": {
+      "speedKmh": 28.8,
+      "batteryPercent": 75.0,
+      "coolantTemperatureCelsius": 89.0,
+      "coolantPressureKpa": 201.0,
+      "frontLeftTirePressureKpa": 230,
+      "provenance": {
+        "speedKmh": "SYNTHETIC",
+        "batteryPercent": "SYNTHETIC",
+        "coolantTemperatureCelsius": "SYNTHETIC",
+        "coolantPressureKpa": "SYNTHETIC",
+        "frontLeftTirePressureKpa": "SYNTHETIC",
+        "lidar": "SYNTHETIC"
+      }
+    }
+  },
+  "silent": {
+    "vehicleId": "vehicle-002",
+    "thingId": "sdv:vehicle-002",
+    "healthStatus": "HEALTHY",
+    "availability": "AVAILABLE",
+    "activeFaults": [],
+    "lidar": {
+      "distanceMeters": 30,
+      "sensorAvailable": true
+    },
+    "sourceTimestamp": "2026-12-04T04:31:05.965Z",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:48",
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "sequence": 48,
+    "frame": 48,
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceSilent": true,
+    "telemetry": {
+      "speedKmh": 28.8,
+      "batteryPercent": 75.0,
+      "coolantTemperatureCelsius": 89.0,
+      "coolantPressureKpa": 201.0,
+      "frontLeftTirePressureKpa": 230,
+      "provenance": {
+        "speedKmh": "SYNTHETIC",
+        "batteryPercent": "SYNTHETIC",
+        "coolantTemperatureCelsius": "SYNTHETIC",
+        "coolantPressureKpa": "SYNTHETIC",
+        "frontLeftTirePressureKpa": "SYNTHETIC",
+        "lidar": "SYNTHETIC"
+      }
+    }
+  },
+  "stale": {
+    "vehicleId": "vehicle-002",
+    "thingId": "sdv:vehicle-002",
+    "healthStatus": "HEALTHY",
+    "availability": "STALE",
+    "activeFaults": [],
+    "lidar": {
+      "distanceMeters": 30,
+      "sensorAvailable": true
+    },
+    "sourceTimestamp": "2026-12-04T04:31:05.965Z",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:48",
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "sequence": 48,
+    "frame": 48,
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceSilent": true,
+    "telemetry": {
+      "speedKmh": 28.8,
+      "batteryPercent": 75.0,
+      "coolantTemperatureCelsius": 89.0,
+      "coolantPressureKpa": 201.0,
+      "frontLeftTirePressureKpa": 230,
+      "provenance": {
+        "speedKmh": "SYNTHETIC",
+        "batteryPercent": "SYNTHETIC",
+        "coolantTemperatureCelsius": "SYNTHETIC",
+        "coolantPressureKpa": "SYNTHETIC",
+        "frontLeftTirePressureKpa": "SYNTHETIC",
+        "lidar": "SYNTHETIC"
+      }
+    }
+  },
+  "resumed": {
+    "vehicleId": "vehicle-002",
+    "thingId": "sdv:vehicle-002",
+    "healthStatus": "HEALTHY",
+    "availability": "AVAILABLE",
+    "activeFaults": [],
+    "lidar": {
+      "distanceMeters": 30,
+      "sensorAvailable": true
+    },
+    "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+    "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:71",
+    "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+    "sessionGeneration": 1,
+    "sequence": 71,
+    "frame": 71,
+    "recoveryState": "NONE",
+    "recoveryStartedAt": null,
+    "sourceSilent": false,
+    "telemetry": {
+      "speedKmh": 28.8,
+      "batteryPercent": 72.0,
+      "coolantTemperatureCelsius": 90.5,
+      "coolantPressureKpa": 204.0,
+      "frontLeftTirePressureKpa": 233,
+      "provenance": {
+        "speedKmh": "SYNTHETIC",
+        "batteryPercent": "SYNTHETIC",
+        "coolantTemperatureCelsius": "SYNTHETIC",
+        "coolantPressureKpa": "SYNTHETIC",
+        "frontLeftTirePressureKpa": "SYNTHETIC",
+        "lidar": "SYNTHETIC"
+      }
+    }
+  },
+  "twins": {
+    "vehicle-001": {
+      "thingId": "sdv:vehicle-001",
+      "policyId": "sdv:vehicle-001-c5-policy",
+      "attributes": {
+        "vehicleId": "vehicle-001"
+      },
+      "features": {
+        "v2": {
+          "properties": {
+            "schemaVersion": "2.0.0",
+            "vehicleId": "vehicle-001",
+            "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001",
+            "sessionGeneration": 1,
+            "sequence": 71,
+            "frame": 71,
+            "simulationSeconds": 17.75,
+            "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+            "processingTimestamp": "2026-12-04T04:31:11.715Z",
+            "provenance": "SYNTHETIC",
+            "velocityMetersPerSecond": {
+              "x": 7,
+              "y": 0,
+              "z": 0
+            },
+            "lidar": {
+              "distanceMeters": 25,
+              "sensorAvailable": true
+            },
+            "supportingTelemetry": {
+              "schemaVersion": "1.0.0",
+              "batteryPercent": {
+                "value": 65.0,
+                "provenance": "SYNTHETIC"
+              },
+              "coolantTemperatureCelsius": {
+                "value": 87.5,
+                "provenance": "SYNTHETIC"
+              },
+              "coolantPressureKpa": {
+                "value": 195.0,
+                "provenance": "SYNTHETIC"
+              },
+              "frontLeftTirePressureKpa": {
+                "value": 225,
+                "provenance": "SYNTHETIC"
+              }
+            },
+            "health": "HEALTHY",
+            "faults": [],
+            "sourceSilent": false,
+            "recoveryState": "NONE",
+            "recoveryStartedAt": null,
+            "_ingress": {
+              "version": 1,
+              "vehicleId": "vehicle-001",
+              "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001",
+              "sessionGeneration": 1,
+              "transitionId": null,
+              "pendingSuccessor": false,
+              "observationCount": 71,
+              "observationIds": {
+                "01a1190c7c2331899d078c08d548cc6223c164cf19e0ba36f29d7293b8416ea5": true,
+                "ff2319fe1a05ab82306e663a9b2400830b929b4a9bc7b05634e19ba572a258f3": true,
+                "bab6ab4acab0105b8bec126874a9ce39f1fcd38b24130674ba2cecba32a9ab67": true,
+                "b8c2d866ff9ba872575234cb1138913db2c69fc9204512f133a4056100839299": true,
+                "1eb20ad5db6a2f7c1dbd3ee43ca4974f2d8460beccc3f254617828b1a985889f": true,
+                "2e6c8e42d7ba769d244191ae629dd379f7cfeffcfc8dc91f462b491e4c1286d4": true,
+                "928a8b98c8174138eefbfad3e1431372fa76084f11f5b2815d8a3730e36968ad": true,
+                "f50bdacc6ec9b68da2180ed610fff194168cbe54f3cdb7c14b17c23904fdc819": true,
+                "9d6e38128686f359e0c4b1dc4a2802cc3e00e380c136c9d1d60e979f461c19d2": true,
+                "57b6777e5b157059e637f94b47aee861c55a2cadd4d2f0b8f77870d4609d4539": true,
+                "0e8202db015bb3ff9becd4fdff4bc45d66f09618042b7620c89e7c743a04b762": true,
+                "10a850463e51a4a21d0a78854809660ce63bc129b5337804a84df55727706ae6": true,
+                "b52c72fd6fd74924e719e007e3b7c05449556d557f0283bf8d2d40bf95be7f36": true,
+                "531f40f4577b31d7abd4c34ce093d0f58b5b20af1d9741c9b2191dc40972c499": true,
+                "53a56be643fbecb094d502c62a719bfe7e95f3e6a16af30138c797bb8a08ed00": true,
+                "4114380526a9a5038065fe60540a9947cd776bdad03ddfde1b3b9371cf23958b": true,
+                "8fd01d2c95dcf26fad73738cdc2565830f52a489f60d62f20666664bf3269e4e": true,
+                "716db1c0183c04d46fc71825e34421d359e5deca4f7de384030bc4b4c199fc8b": true,
+                "fdb6152f143c97a631bc0a991b37f583d50df06a319b6ce47cfb6e3f2d8c68c3": true,
+                "0203c01e50af5641316bc2d0380bfb6483cddae73b0c25c9aaa8af31f4f248fb": true,
+                "7169bf65e230bab6b92c2e7e2b04c5735a84187bd4ae35255309fdb19361a7c7": true,
+                "d675f29e2553e652b92e3948e157a4ac95a119c35d3f83943e0e44259b5a7ee3": true,
+                "755305868fb45d949fc6fb3ef51a64bf86b6d6163b0441a6ba3e932f3d44de6d": true,
+                "e3bcfe1fe91535398ee1afaad90870dc810ebd355b4436957a6c185d1ba011c3": true,
+                "9c558e05538b86e764bb89f411ef2844e39847955514e4328f558c4f5a4d779c": true,
+                "f819e59dd20c0a3928eb7125765f8cb0109ed332f5d00132091131ee4e661992": true,
+                "9407aa547d4226befca7441d1ad59f01dfd73eda3213a01e2c72fb4ca6ff682c": true,
+                "0746100cabbe7d328af4ca2f30c0ab634bfbbb53cb4b8dfaee9a3988602049e6": true,
+                "a67dffbdd4a148a7090517e1895c8afa4f673f5fa9d60e404d6bb1703efaf30d": true,
+                "bfcd435422181befb5afdf41c469e220cfc4532adee15eeb39f01c3d4dc30244": true,
+                "47c58eb60ec2ba6987a6a4bd155d1a7c293764018bf3d53ee6fb563c730dcb8b": true,
+                "2d9849e61f78117df58ab56c0f8b84fc79cc22bad1d7c52c8b4d0d9639adcf2f": true,
+                "f8c91f7205f5bdbeef189afcd38af0265f45dee0f35c4db132a84a4f7a36a252": true,
+                "4ecb3b4d7d9507ccd01ae73072f016a5b9cc737186a55f6cdace8020529189f2": true,
+                "76497e9dee74ea0757d193b63932e38af1dae8aa34e385b60467a20b47f8daa7": true,
+                "e092ff56753e6bbc988ba97bccc83cfe3c34b1431ea059286d63659f97887bc9": true,
+                "1a3645c0333982e77f711a4488e4a4203a53fa8cb04831b7917797eaadbe07d1": true,
+                "8e1263219151d7921e46896ab26ebadc2094ceccca0d31a202f97102f5f53637": true,
+                "5c2a3c8dbcb806b7e3b2be78c0ebdf3accde4380ef5cbefcdc3193d2caf54f05": true,
+                "12ac257d84ee76b0b3c87f515216e79f4321f97342db761d0e4440f6d7acbaa9": true,
+                "295470f784902d4cd476c550d4fc805290602d3867c461691949713e323b382e": true,
+                "17bbbdf3b82ce6e229f2ad661e7c953bd296b2f84889f25c1ec3d2966ad67420": true,
+                "0a0cbd1a1584a1398913189d158af112c180719222560895e272558c401573dc": true,
+                "418adf0c42934c49020c57549e8685504ea7d13982fff88ed9db1c51fdd5d718": true,
+                "d98d6d3917f7e14d412072ccd7a39f14f33a6ecf719614d388a0c5d67aaaa095": true,
+                "8c14b26b0c5cb9b2b4822a6020423683fca4c50929fb159255eab2b1b83bd393": true,
+                "e147830f8171786fbf74b81b5590a9abb205042b8d3cfcd83ae372b94cc41afc": true,
+                "dbb63c493450f3314d9b14a92f0b3716e062a06c679eaf256e17836ea1345db7": true,
+                "2d7ecf2bf569a88cc3a48c5196cbf232121db143e271df47d1773ff3ef7b899c": true,
+                "4d6021d0a88724d02258223ea95fb9f17b618ebc3cd1e65ad5d0017622a296ff": true,
+                "9712e87ec37549c48752ebeb4a2789683cf591c9faf3b8daf0975b91a121bef9": true,
+                "e320d6b0cf5ba19348c5374f4bc968cc9a11ba3b79439e9d6990ad6ade285499": true,
+                "3674495b49831bcde655e5970a2a3672042e30ec71498a0de4b479e526fb9c44": true,
+                "72de4b288c3d5e93f08a3d55937a0d0b4886a53918b7ebb0db43466a5ea38037": true,
+                "682753cf88e5a26f2c4fb0987450cd501bf1287c7357899513a400ca5aea31e3": true,
+                "b172e427944fed47250732cae64a0646497965d25041033b75214d4f64b1e4a1": true,
+                "efbb84aae78af408dde05f6a3f2f75ec8d15c642fbfe7dd4805358eca4929bd0": true,
+                "f0a87ecdc88327e5d7bf96dd1437a015ed6fcb7a8db81a37beabc52d5a8f85ce": true,
+                "d115b16b357a6199a99ee2acd65dae1ddcaf6ce40e21f42f1ebb41b576117ae5": true,
+                "d232ff4c0fd00c4cff7a77a0cc78e19cf875a0ef952b2c5916742caf7fe7f9ba": true,
+                "22854f48fd416b7093c8ef5d88727eb6b9a88fd36235468d047abedd217aaca9": true,
+                "5214498300063000af5c5000485d653ff963e462b3c5e1ab77d7bf25e2714f1a": true,
+                "ac50c25ee8f2517c8a492635c602109732efb710fa6084ea1cf0ac230ef83a93": true,
+                "c2682db1898eb2e9f31d401afa0560fa2554988c8b74fd42ff32d16fcde27b81": true,
+                "a270acda57534af2bed8479845e42be0bc0e2f268cd4cecf5693a49b65909c50": true,
+                "2787911b36ad71cfad013f773d782dc1ba45e0cec891c47d7e9b9c642859d90e": true,
+                "671e0b9c068ef752e205a55adf4b4ac3e5cdc6d71dfface9b0d9bd7fd797125b": true,
+                "cab6d73d75c9307bc87eed6702f31434df24abf6dd925545e9dc0d8214cf9cc6": true,
+                "0b7ad62ebfdeed632b73271fc9132c3ba46f7806444860681f9882e49ade8584": true,
+                "37e9554077cd0732050645af9b9d006575daafd9f75497749228de186caaea0f": true,
+                "2cf018e1adad323ce57c891676c89ea0bbfe72138e4d1bbb47f7ec5da4a54a10": true
+              },
+              "latest": {
+                "eventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001:71",
+                "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001",
+                "sessionGeneration": 1,
+                "sequence": 71,
+                "frame": 71,
+                "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+                "fingerprint": "0304f708ccd4ca51c41d29a97efa488c2a36342d94cb44a4e7d25f65fa1a366f"
+              }
+            },
+            "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001:71"
+          }
+        }
+      }
+    },
+    "vehicle-002": {
+      "thingId": "sdv:vehicle-002",
+      "policyId": "sdv:vehicle-002-c5-policy",
+      "attributes": {
+        "vehicleId": "vehicle-002"
+      },
+      "features": {
+        "v2": {
+          "properties": {
+            "schemaVersion": "2.0.0",
+            "vehicleId": "vehicle-002",
+            "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+            "sessionGeneration": 1,
+            "sequence": 71,
+            "frame": 71,
+            "simulationSeconds": 17.75,
+            "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+            "processingTimestamp": "2026-12-04T04:31:11.715Z",
+            "provenance": "SYNTHETIC",
+            "velocityMetersPerSecond": {
+              "x": 8,
+              "y": 0,
+              "z": 0
+            },
+            "lidar": {
+              "distanceMeters": 30,
+              "sensorAvailable": true
+            },
+            "supportingTelemetry": {
+              "schemaVersion": "1.0.0",
+              "batteryPercent": {
+                "value": 72.0,
+                "provenance": "SYNTHETIC"
+              },
+              "coolantTemperatureCelsius": {
+                "value": 90.5,
+                "provenance": "SYNTHETIC"
+              },
+              "coolantPressureKpa": {
+                "value": 204.0,
+                "provenance": "SYNTHETIC"
+              },
+              "frontLeftTirePressureKpa": {
+                "value": 233,
+                "provenance": "SYNTHETIC"
+              }
+            },
+            "health": "HEALTHY",
+            "faults": [],
+            "sourceSilent": false,
+            "recoveryState": "NONE",
+            "recoveryStartedAt": null,
+            "_ingress": {
+              "version": 1,
+              "vehicleId": "vehicle-002",
+              "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+              "sessionGeneration": 1,
+              "transitionId": null,
+              "pendingSuccessor": false,
+              "observationCount": 50,
+              "observationIds": {
+                "68d564519a2b3a7deb4eab5ac978e81b2673dae74c5a45fa693cfb1a8db00bab": true,
+                "23f50ce807bbc381da8c594bb6b03ef4a74247d84091d136d5e750f0bf0852d4": true,
+                "b3221d31ea7ff93828d3639a486c830c09a1e6fed273d373ebae207c02523d86": true,
+                "b6f4f877118562b2e2ce2b7388a5a49897c9d510492df50d2db8af641fc805b6": true,
+                "caf9e668b836091ff5ab938a43001357a9bda04eebb1b46a7abab58cbd18551c": true,
+                "f3efccdcf32cbc8ea07a7cce40f0c4b1a795390251bbfa4e9c290269f11ff765": true,
+                "6de00895027e9ba73e84e2cb60a6671837baf48470e6a45aa274d467ee1d5e88": true,
+                "2321f17d35d608312df51a11ca4dc3ffef3caef76ffcb489f3a29bb5b409613a": true,
+                "be0d8295c290d56898a856c602c2491d468905ec271da16781d7583d0802748e": true,
+                "028840cf21103c44dc963bc70d331fb12f77800a4b3b75cdfd2f81418c80962d": true,
+                "6349494daf683f9c7f7b375b7fdfa8f1132863ce099003369a33b064053a7d20": true,
+                "0757b82b0212f6205fc70f8fd0169cf2c9ef5a767cf3747d8c33fd617bd8570e": true,
+                "8ed944aa8a962c2296d606c0eaca3a6947ad2e359c6474f2c51159a95f57c5a8": true,
+                "12bcd48113c345df7ee097d06eb151faae3b8277773b00b164eb9cff5e172930": true,
+                "8d1e9deb2c9c50640310461e0f0d1eeb882861281229a31029d5c0505fa056ff": true,
+                "b8a5af491f537cf5c1e14e9951650da6b9a1a90f2e178c530eeb768690f9cd26": true,
+                "d50f8bed1f6495f62b30f60de91a1aeabc0d9cb3c917656145af9b30439ad97e": true,
+                "31a9d228efde7079b46039cf09793137aa79669ddd745c0bd662cf2a46fc6a64": true,
+                "7cbcc3aedad12e3b6616cb5b5da0959411db20eb913488b4e18c138b44d3e883": true,
+                "77956c9d4ff8ceb91371bb7f1ed2090a2b5d2e4ecfd095813fa79ac73a18d207": true,
+                "5b4dd7f858492541c8840b05cc08c9ea530885fd384a0bbeb4ff5e5ae5268523": true,
+                "b59c46c47f000e9aed151cf64919af5c127d1c88398802d8b93ce1b3462391b1": true,
+                "be4e5e3b4f3b6e53ba5eb7dcd3fe046fd551cc31fc1a064409273b00a023c5c1": true,
+                "beb701e7361f1fd882f8a806dfbea1975ddba9618b6388f82b565e33464163ab": true,
+                "ca3e740ec11e033fd1c9ced60a4decdc93d5826615c2aab4ad1e0b3099e13c74": true,
+                "bde8f9e841f68ebae565eaf9d3a55e0a40e47f6195b8e77f8011377d026a6272": true,
+                "02299ae43dbad3a08d092c436ba75f32f484527e5b7c27e02c0787f65fb4f859": true,
+                "e99fb6de510f43e2448cc29d078030c417bfb77b8e00f945e2eed337a2a5c717": true,
+                "0296319ac58ff7c0d826d9666c993decfd302e2f4d3331400d744483fab42a79": true,
+                "e0a1c9acb4faad12703aea21598eb846b8dfd47cfe553f03e2518bb479661dc3": true,
+                "616acce0a3ecdedc53aeee6d27a76ce85d549ebf36e950abe9517a3b6dae8479": true,
+                "33709394774b767b9ad6369fdefd1b2e72ed0d42530ba109259c27169db7fae8": true,
+                "1f8e0972d4801458248600928ad2cd6434d80e3a60a9c2c438310d083c784fa6": true,
+                "064c4d2333772110a6792dbba017c9eb50b01a04448a918e601c3f65b9c652cc": true,
+                "8572aa3dc3eb44f29faeb88ee0e04f2ee9e069ace2a7b00a024f33910731433b": true,
+                "8633650d5b2fa68f60312e305d049a706e7f059980b566c3bebe698ae74014f6": true,
+                "6399ee52065da631641399e2d65f572815fe55f63e56afd36df5ea6547917269": true,
+                "ac7c370888daeb92a03f112e479f9444eb23ca8b2240f0304648b1609f51daf0": true,
+                "600bf2a6f346e2e00f8eba3fb12cada2c453d279e6f845cdafeacbb14e7a37dd": true,
+                "18f6cfaaf51aecc68d649ca3279f5234a9ed060f8d6a9f3510cfb0926d631dd5": true,
+                "d173e6ccb778735536638cdc26017afa044de8bc57d6b41aabe9d706b28d53a1": true,
+                "86814295ba5266f7ac2c5ea147726cd42c1cb6a58ce468880ebde5d780604ad9": true,
+                "81c318d161fc623fb5ab46f647f4163f8da527025962a242f035b6c40ce78f15": true,
+                "e51d22fbd59d6c55ea14d0fee4ce664fbbbaf28b11059ba43c73d67c8331753b": true,
+                "ce855baa43560c9e2d22e7df94208f43bba66bae587bc1a90b1b35f15a009eb8": true,
+                "665b960598792d747f867e89bd79578d1ca311bb3553c03cd273e6d84db6c3bb": true,
+                "a6f14e5c690256f6266c3ddf2eba0b603f8105ccd808b3dc4a0f62a5f44c11db": true,
+                "28e393fbdbef24489ec31c1149f14f76279e929d5ee52968cc4ba4365effd81b": true,
+                "e001201f57f11e0c580b4387c05035bbe96488d7769119cc26ccef466d2acda6": true,
+                "2e626963477edb7f1920824867173246f37b6c21825ab7635555070fdb933eaa": true
+              },
+              "latest": {
+                "eventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:71",
+                "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+                "sessionGeneration": 1,
+                "sequence": 71,
+                "frame": 71,
+                "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+                "fingerprint": "8db837773f5dd7a8d930be6dc9a9d1bd0243cb2fa662e2769612354a4713c5d9"
+              },
+              "statusRecords": {
+                "1": {
+                  "idHash": "9ef754583253706a14d262a11913259894c6d1d8db1e747486d134dba97c1a1c",
+                  "fingerprint": "130ca4525d3f73135530cb78fa01944ce5646d9bde708b0fc5adf957b0762ea0"
+                }
+              },
+              "statusHighWatermark": 1
+            },
+            "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:71"
+          }
+        }
+      }
+    },
+    "vehicle-003": {
+      "thingId": "sdv:vehicle-003",
+      "policyId": "sdv:vehicle-003-c5-policy",
+      "attributes": {
+        "vehicleId": "vehicle-003"
+      },
+      "features": {
+        "v2": {
+          "properties": {
+            "schemaVersion": "2.0.0",
+            "vehicleId": "vehicle-003",
+            "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003",
+            "sessionGeneration": 1,
+            "sequence": 71,
+            "frame": 71,
+            "simulationSeconds": 17.75,
+            "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+            "processingTimestamp": "2026-12-04T04:31:11.715Z",
+            "provenance": "SYNTHETIC",
+            "velocityMetersPerSecond": {
+              "x": 9,
+              "y": 0,
+              "z": 0
+            },
+            "lidar": {
+              "distanceMeters": 35,
+              "sensorAvailable": true
+            },
+            "supportingTelemetry": {
+              "schemaVersion": "1.0.0",
+              "batteryPercent": {
+                "value": 79.0,
+                "provenance": "SYNTHETIC"
+              },
+              "coolantTemperatureCelsius": {
+                "value": 93.5,
+                "provenance": "SYNTHETIC"
+              },
+              "coolantPressureKpa": {
+                "value": 213.0,
+                "provenance": "SYNTHETIC"
+              },
+              "frontLeftTirePressureKpa": {
+                "value": 241,
+                "provenance": "SYNTHETIC"
+              }
+            },
+            "health": "HEALTHY",
+            "faults": [],
+            "sourceSilent": false,
+            "recoveryState": "NONE",
+            "recoveryStartedAt": null,
+            "_ingress": {
+              "version": 1,
+              "vehicleId": "vehicle-003",
+              "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003",
+              "sessionGeneration": 1,
+              "transitionId": null,
+              "pendingSuccessor": false,
+              "observationCount": 71,
+              "observationIds": {
+                "57d5a0527fe7abcae5c709235ad2e76f836c4bbed9bc3f4d1cb1220cdd675ff2": true,
+                "56d05fcbc78baee6ca0df817b802d36d64c157facc343d9dc1d80c89af368d52": true,
+                "b2413126b5397f21d837a5215c2d7bc269c09f77d9d00fa4fcf17da500323ee2": true,
+                "76afe227b5e14654f1365e9c91943412200672ce58e2f4e7181eebcbefc5e568": true,
+                "01041c708cf4ab84e253ce6beb433c4135ea58ffdfccff7b8dcd2f3447bb2e28": true,
+                "383accb2359cd81c82cff864fb9c45ae9b7d1c374cdcf8196f3f34cebe51444c": true,
+                "046d071dd705a6bdc90814ac04f844b33b41afb6c1fb5c8ac94ef8aad8932ade": true,
+                "3369457802e6e7e85dd5f197fa5cfc1728a8fbc84e64e2ee8baa2d223f34d8d1": true,
+                "7660a75a78a8b5e1eb5b1f31dcd866d4b3c4c9069191efd6130d45c305e89ab3": true,
+                "4b1c26b5ab99265b0f3083cebf43da96950d29c021abfbe2f496414977d26307": true,
+                "2da22da7edcf3ed3b53a546fb592217f869aa3b9585117214f667bff1099558d": true,
+                "1feb257a4f0c3bb06035a6ab1738a30943e811f8817476b2bdfeb1d08d68be58": true,
+                "73d53bb20c212f5d16929fd715944f4aa7bab490b7ff14640d55b1ff8d2e097a": true,
+                "dda6e17e0812f55997688a46ce6b5ae934dff7656cfd3560dee52e711f614a35": true,
+                "be77775873c89842e8653efe406d5dee80b0a7ddcdfaf45ccb66559bb441864b": true,
+                "8248cc6d46a44239d4429fa43fc91e531d728a79fed474c9f717ccf8479b13af": true,
+                "942b9194097e46c243742ba43e267972eabb5bc344a7d6a26ad9aa9cae8b7467": true,
+                "3e08e3ace58d0545febe54e18195389ba749fee72849880392abfce57bf97dd0": true,
+                "4b8ba45d2a9740c7d6ddcf256492cd2d68354c42f4735b49eea2a51f4f498bcc": true,
+                "7da8b67b2dc2ebefc7a6c921efc0cfafc01d54038afdce153faea983906673fb": true,
+                "f6fa7a466c688d15ef107459df51dabe71842928f0fb0e7097fc5c288e30314c": true,
+                "cdc997add2163ee4d0868004c7c0cdc5bdcdc5fe81b70d462014bffff57fd166": true,
+                "1325fc662c5b8da9d96a3d3fb9acab316ecde1d3f6bc08809134f6f5c2d36bfc": true,
+                "0c1f3d0444250f6abadb02021bab45441d84fc7e70b6cdb88d3cf96934034906": true,
+                "7e17c3feaa9d05bae3971ad943965782ab17a4db91210ecce66c524a09322a95": true,
+                "99bc5e6193ea9f257bff87c8350eb3e494fe74fc6bc91461cd6e28d0e3559bf8": true,
+                "b410643ba705e3d87694c68a874fcbfceb358dc847474fefe59d2d646ef5c383": true,
+                "4f4c0a8e306320f5bac8144677edb2841cd13c4688100cb5b57e91848047aa44": true,
+                "a24988c1087a0f6e336d498069be327cf5bad77f53ddeeed118599691b9c95bb": true,
+                "922085542845fd85083c4315d62c5f77a4fb2985a13aa5a77850c61f134f8901": true,
+                "88115359c3c827684f564ff0bccab910469817cd22e5c2b41914494d4e11f954": true,
+                "e39c6272851a11b06689912f6933d39326d64f8f16411e5c408ef550b89b23b8": true,
+                "241735e57b0a4f7ac0995b72f0b1d42e390cfad9c7108ae9bf060ec46fcd1073": true,
+                "f21a6a68a4f48e1fa95ce430ba83b9202c2e73788969d8d9da68f33346ccdafd": true,
+                "3b46781144fb1fdb6818be7ed3fd082729c8a13908be59d827c1d2a23a279550": true,
+                "5835471627a5e2e88a06292d92f18ac1f3061d012b3351f1a077c40ea0fb1164": true,
+                "df58ccfb5c24866c4b9b17e3b5e2e1e70f6fba8aaf4fea90c04f6105ffa5fa63": true,
+                "09424d534a4a6fd6828f11f3e46476b0f4a08b49cee36e4b7940bbde4281f1c8": true,
+                "9faeeb927a9618d844e93eeb94f7ba5ea2d3a77b5f5954c2baeac881164c7387": true,
+                "9290cca285c618301ef1caebb32f0ad545c78795d0f4793c16716f3348397eaf": true,
+                "d1edbe304885881aefde25aa965dd390b17e7fd2b741cbff103cd61b615263c6": true,
+                "c9952d74552f3e5d60b346441248f5d45846c5e9f6bcb8578c2ea57ca68ae54d": true,
+                "8b4f30cf0122fe2fd654940e3dd69e9f47576279ac1dff2d0cd218773e4e366a": true,
+                "faeeb1ded79aa756df2a8dc04cc6f519a53210671881294f8cd9e19523b5a38e": true,
+                "bca47f5b6fcd00ec287c12a06e96b8e9d066fab08212187a980fdad95e75c808": true,
+                "e764434f6a7d2dfc603f06791739338b9ddb14c6598cb5c9d578f62dcbf553a4": true,
+                "569ffeced6e5dc073bf4bd0af584106016132c27958fc8ee694acd130ac00383": true,
+                "2ffa720130dd7940d589fec3c029551fa400141ab0ecb5e95778032e5accfac6": true,
+                "71ec94226bbbd167ec8be95ce05f9d7031b6011a3f8de228587d69ba85ea392c": true,
+                "504c73fb191be1b651066933ba504af3eda9469f0821204455cf9818664eb5e8": true,
+                "a9d90cacab8aaf478b513353fb6b66b007b6aab8b748c486c4dcf20cfde887d1": true,
+                "eeeade3b463b95c0a9fea985d2c8ec0248290c3d8e1f4b802c25494803ee9612": true,
+                "d451544ce92aa82726437a5e119388837ce03947ea8bede56d64dc7766dff90d": true,
+                "15f726906cbd9a06de69dc793171e354ba79b2e2be25146b742ac89a6a7cfe82": true,
+                "21d5dae5099fbe1e9c6bff368a05a3a1fc3a1ade5849ee0916ffc34b11077593": true,
+                "1dc010b3d8e13f73e883275ea69bc3fb36e2c52dd984b4bc39ea6e8994f27f8d": true,
+                "9b741a3c176b844fce0c3e6c02c7e0ca6655d244f8de69c98d8b175c1729639a": true,
+                "1d3bdde00bb910d205a4e8224d7888e0402378ed66a1bce6c1550e29cb3f5cb8": true,
+                "7f9242dd38a472059a61b4db6ef6ccf76db3a99981a79821203e8a24c78efe3c": true,
+                "b94b9eba0be1e57b0ad58c630f05dd413c551bc784f661571b761b89ab9ef6ae": true,
+                "2816305a6dc16b652dbb96751f1d71e009405c163f27e69694f6f0796d591193": true,
+                "7fa54ed5f37d27ac347535b0671d8834737bfd3b4d913dd8370fb204950f22e6": true,
+                "9fa9c0739d211ec4ea118e1c48c1fd252ef6b4de5234a8c133d55bb6303b7161": true,
+                "ffc3d0e39fe4b0e2df6fb9618e577688f838139a233d71b6dce4a099ed32b808": true,
+                "10a474a94bef89d920feacf867171dc07ed4ab5cb7d77093cf6cac85bf1f5fc2": true,
+                "e8efc8108df7df3c2d489bea4efe5eb8b62be13681a200d0c66523d11fc6e4e0": true,
+                "3442eb1583ec676faeeb4e8dca054146ffcdaa28ea8b0597ce2207f6d7603ab4": true,
+                "6f265ed5d219601371e1f092bf28298ae1912521127ddc7501a084cc76b1bba0": true,
+                "0fcfa83b410e45a7e8d7efa133dd8dd8dfc4a7ed26397c326fba4b29aa631036": true,
+                "e8303e24abc2ba1300b5d2b06fe272ef9bc64368c28b230b42344ea73438b836": true,
+                "298e60c631a430baa6055ff0da9b2b3578b3f46853998716dc5bdef82677219a": true
+              },
+              "latest": {
+                "eventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003:71",
+                "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003",
+                "sessionGeneration": 1,
+                "sequence": 71,
+                "frame": 71,
+                "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+                "fingerprint": "3552fb390cf27f2c5cca3aab57398ba4d5e8ce9d995513a9bea696b83870eacc"
+              }
+            },
+            "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003:71"
+          }
+        }
+      }
+    }
+  },
+  "fleet": {
+    "generatedAt": "2026-12-04T04:31:11.969985478Z",
+    "totalVehicles": 3,
+    "availableVehicles": 3,
+    "staleVehicles": 0,
+    "unavailableVehicles": 0,
+    "healthyVehicles": 3,
+    "warningVehicles": 0,
+    "criticalVehicles": 0,
+    "vehicles": [
+      {
+        "vehicleId": "vehicle-001",
+        "thingId": "sdv:vehicle-001",
+        "healthStatus": "HEALTHY",
+        "availability": "AVAILABLE",
+        "activeFaults": [],
+        "lidar": {
+          "distanceMeters": 25,
+          "sensorAvailable": true
+        },
+        "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+        "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001:71",
+        "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-001",
+        "sessionGeneration": 1,
+        "sequence": 71,
+        "frame": 71,
+        "recoveryState": "NONE",
+        "recoveryStartedAt": null,
+        "sourceSilent": false,
+        "telemetry": {
+          "speedKmh": 25.2,
+          "batteryPercent": 65.0,
+          "coolantTemperatureCelsius": 87.5,
+          "coolantPressureKpa": 195.0,
+          "frontLeftTirePressureKpa": 225,
+          "provenance": {
+            "speedKmh": "SYNTHETIC",
+            "batteryPercent": "SYNTHETIC",
+            "coolantTemperatureCelsius": "SYNTHETIC",
+            "coolantPressureKpa": "SYNTHETIC",
+            "frontLeftTirePressureKpa": "SYNTHETIC",
+            "lidar": "SYNTHETIC"
+          }
+        }
+      },
+      {
+        "vehicleId": "vehicle-002",
+        "thingId": "sdv:vehicle-002",
+        "healthStatus": "HEALTHY",
+        "availability": "AVAILABLE",
+        "activeFaults": [],
+        "lidar": {
+          "distanceMeters": 30,
+          "sensorAvailable": true
+        },
+        "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+        "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002:71",
+        "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-002",
+        "sessionGeneration": 1,
+        "sequence": 71,
+        "frame": 71,
+        "recoveryState": "NONE",
+        "recoveryStartedAt": null,
+        "sourceSilent": false,
+        "telemetry": {
+          "speedKmh": 28.8,
+          "batteryPercent": 72.0,
+          "coolantTemperatureCelsius": 90.5,
+          "coolantPressureKpa": 204.0,
+          "frontLeftTirePressureKpa": 233,
+          "provenance": {
+            "speedKmh": "SYNTHETIC",
+            "batteryPercent": "SYNTHETIC",
+            "coolantTemperatureCelsius": "SYNTHETIC",
+            "coolantPressureKpa": "SYNTHETIC",
+            "frontLeftTirePressureKpa": "SYNTHETIC",
+            "lidar": "SYNTHETIC"
+          }
+        }
+      },
+      {
+        "vehicleId": "vehicle-003",
+        "thingId": "sdv:vehicle-003",
+        "healthStatus": "HEALTHY",
+        "availability": "AVAILABLE",
+        "activeFaults": [],
+        "lidar": {
+          "distanceMeters": 35,
+          "sensorAvailable": true
+        },
+        "sourceTimestamp": "2026-12-04T04:31:11.715Z",
+        "lastEventId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003:71",
+        "sessionId": "qa-sdv-synthetic-8e8dd3eb4025-vehicle-003",
+        "sessionGeneration": 1,
+        "sequence": 71,
+        "frame": 71,
+        "recoveryState": "NONE",
+        "recoveryStartedAt": null,
+        "sourceSilent": false,
+        "telemetry": {
+          "speedKmh": 32.4,
+          "batteryPercent": 79.0,
+          "coolantTemperatureCelsius": 93.5,
+          "coolantPressureKpa": 213.0,
+          "frontLeftTirePressureKpa": 241,
+          "provenance": {
+            "speedKmh": "SYNTHETIC",
+            "batteryPercent": "SYNTHETIC",
+            "coolantTemperatureCelsius": "SYNTHETIC",
+            "coolantPressureKpa": "SYNTHETIC",
+            "frontLeftTirePressureKpa": "SYNTHETIC",
+            "lidar": "SYNTHETIC"
+          }
+        }
+      }
+    ]
+  },
+  "mqttSourceToObserverMs": {
+    "vehicle-001": {
+      "count": 65,
+      "median": 78.0,
+      "max": 131.0
+    },
+    "vehicle-002": {
+      "count": 44,
+      "median": 82.0,
+      "max": 136.0
+    },
+    "vehicle-003": {
+      "count": 65,
+      "median": 79.0,
+      "max": 138.0
+    }
+  }
+}
