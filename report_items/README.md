@@ -13,7 +13,7 @@ suggested IEEE-style captions with the figure sequence number.
 | [Original project](architecture/original-project.svg) · [PNG](architecture/original-project.png) | Fig. X. Original single-vehicle proposal with backend health rules, twin persistence and diagnostic interfaces. | [Project proposal](../docs/Version_1/01-project-proposal.md) |
 | [MVP](architecture/mvp.svg) · [PNG](architecture/mvp.png) | Fig. X. Recorded single-vehicle obstruction and clearance path from simulator to MQTT observation. | [MVP baseline and provenance](../evidence/v1/baseline.md) |
 | [Phase V1](architecture/v1.svg) · [PNG](architecture/v1.png) | Fig. X. Two independent synthetic vehicle paths into individual twins and a fleet dashboard, with a separate Linux lifecycle pilot. | [V1 architecture](../docs/09-architecture-diagrams.md) · [V1 merged-main evidence](../evidence/v1/merged-main-20261115/README.md) |
-| [Phase V2](architecture/v2.svg) · [PNG](architecture/v2.png) | Fig. X. Three-vehicle telemetry with CARLA and synthetic source options, native diagnostic reads, managed lifecycle and offline analytics. The seven Eclipse projects are KUKSA, Velocitas, Mosquitto, Ditto, uProtocol, OpenSOVD and Kanto. | [V2 contracts](../docs/v2-interface-contracts.md) · [C5 runtime](../integration/v2/README.md) · [Synthetic fallback](../evidence/v2/ankit/synthetic-demo/README.md) |
+| [Phase V2](architecture/v2.svg) · [PNG](architecture/v2.png) | Fig. X. Three-vehicle design with CARLA and synthetic source options, native diagnostic reads, managed lifecycle and offline analytics. The live CARLA demo omitted the native and Kanto services. The seven Eclipse projects are KUKSA, Velocitas, Mosquitto, Ditto, uProtocol, OpenSOVD and Kanto. | [V2 contracts](../docs/v2-interface-contracts.md) · [C5 runtime](../integration/v2/README.md) · [Synthetic fallback](../evidence/v2/ankit/synthetic-demo/README.md) |
 | [Fleet enhancement proposal](architecture/previous-proposal.svg) · [PNG](architecture/previous-proposal.png) | Fig. X. Historical multi-vehicle enhancement proposal with optional CANought translation. | [Earlier proposal](../docs/04-proposed-architecture.md) |
 
 ### Detailed diagrams
@@ -48,6 +48,15 @@ suggested IEEE-style captions with the figure sequence number.
 | [Fleet side-by-side](skills/fleet-frontend-side-by-side.png) | Fig. X. Matched stale-state screenshots from the original and customized frontend-design skill runs. | [Selection and qualitative comparison](../docs/findings/v2-frontend-skill-comparison.md) |
 | [TDD evaluation](skills/tdd-skill-evaluation.svg) · [PNG](skills/tdd-skill-evaluation.png) | Fig. X. Hidden-check coverage, blind rubric scores and agent elapsed time for the TDD skill pair. | [TDD finding and limitations](../docs/findings/v2-tdd-skill-comparison.md) |
 | [Earlier workflow evaluation](skills/workflow-evaluation.png) | Fig. X. Historical overview of paired debugging, verification and frontend-design studies. | [Debugging](../evidence/v2/task-1/skill-evaluation.md) · [Verification](../evidence/v2/ankit/measurements-comparison/README.md#dated-verification-skill-comparison) · [Frontend](../docs/findings/v2-frontend-skill-comparison.md) |
+
+## Live CARLA demo evidence
+
+The [CARLA figure and caption index](final-runtime-evidence.md) covers the live
+Fleet, Vehicles, Diagnostics and Performance captures, the CARLA chase view,
+and four measurement figures. The 5 Hz demo ran from a separate runtime branch.
+It recorded 12 of 15 passing scenario trials, sampled Ditto readback and a Beam
+run that rejected all CARLA rows. The [rubric index](evidence_index.md) tracks
+the remaining formal acceptance gaps.
 
 [Dashboard and demo screenshots](screenshots/README.md) ·
 [Comparative tables](tables/README.md) ·

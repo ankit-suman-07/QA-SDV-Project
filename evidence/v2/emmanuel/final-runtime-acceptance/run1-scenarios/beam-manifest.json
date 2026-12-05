@@ -1,0 +1,36 @@
+{
+  "schemaVersion": "1.0.0",
+  "runId": "runtime-20261205T011832Z",
+  "scope": "RECORDED_MQTT",
+  "implementationSha": "d1065698ce7aa969c25fd34297975d3ea5083bda",
+  "windowStart": "2026-12-05T01:19:33.743Z",
+  "windowEnd": "2026-12-05T01:29:02.832Z",
+  "captureSha256": "45cdfb914c7391b40ec6cbc06a0a764a112c22333eea944102c0202427c7b743",
+  "evidence": {
+    "health": "CAPTURED",
+    "status": "CAPTURED",
+    "healthReceipts": "NOT_CAPTURED",
+    "statusReadback": "NOT_CAPTURED",
+    "ingressDispositions": "NOT_CAPTURED"
+  },
+  "authorizedSessions": {
+    "vehicle-001": [
+      {
+        "sessionId": "e2e-20261205T011849Z-001",
+        "sessionGeneration": 1
+      }
+    ],
+    "vehicle-002": [
+      {
+        "sessionId": "e2e-20261205T011849Z-002",
+        "sessionGeneration": 1
+      }
+    ],
+    "vehicle-003": [
+      {
+        "sessionId": "e2e-20261205T011849Z-003",
+        "sessionGeneration": 1
+      }
+    ]
+  }
+}

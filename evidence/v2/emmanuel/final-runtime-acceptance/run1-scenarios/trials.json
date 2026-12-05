@@ -1,0 +1,686 @@
+{
+  "baseline": {
+    "vehicle-001": {
+      "messages": 150,
+      "healthy": 150
+    },
+    "vehicle-002": {
+      "messages": 150,
+      "healthy": 149
+    },
+    "vehicle-003": {
+      "messages": 149,
+      "healthy": 149
+    }
+  },
+  "trials": [
+    {
+      "scenario": "SENSOR_FAILURE",
+      "trial": 1,
+      "vehicleId": "vehicle-001",
+      "inject": {
+        "sentAt": "2026-12-05T01:20:03.744Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"INJECT\"}"
+      },
+      "injectToFirstFaultS": 0.415,
+      "firstFaultHealth": "CRITICAL",
+      "injectToCriticalS": 0.415,
+      "criticalEventId": "vehicle-001-s1-394",
+      "clear": {
+        "sentAt": "2026-12-05T01:20:09.167Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"CLEAR\"}"
+      },
+      "clearToRecoveryInProgressS": 0.297,
+      "clearToHealthyS": 1.846,
+      "healthyEventId": "vehicle-001-s1-460",
+      "isolation": {
+        "vehicle-002": {
+          "messages": 34,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-003": {
+          "messages": 34,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SENSOR_FAILURE",
+      "trial": 2,
+      "vehicleId": "vehicle-001",
+      "inject": {
+        "sentAt": "2026-12-05T01:20:16.215Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"INJECT\"}"
+      },
+      "injectToFirstFaultS": 2.366,
+      "firstFaultHealth": "CRITICAL",
+      "injectToCriticalS": 2.366,
+      "criticalEventId": "vehicle-001-s1-519",
+      "clear": {
+        "sentAt": "2026-12-05T01:20:23.597Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"CLEAR\"}"
+      },
+      "clearToRecoveryInProgressS": 0.243,
+      "clearToHealthyS": 2.332,
+      "healthyEventId": "vehicle-001-s1-612",
+      "isolation": {
+        "vehicle-002": {
+          "messages": 44,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-003": {
+          "messages": 43,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SENSOR_FAILURE",
+      "trial": 3,
+      "vehicleId": "vehicle-001",
+      "inject": {
+        "sentAt": "2026-12-05T01:20:31.036Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"INJECT\"}"
+      },
+      "injectToFirstFaultS": 0.087,
+      "firstFaultHealth": "CRITICAL",
+      "injectToCriticalS": 0.087,
+      "criticalEventId": "vehicle-001-s1-665",
+      "clear": {
+        "sentAt": "2026-12-05T01:20:36.131Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"CLEAR\"}"
+      },
+      "clearToRecoveryInProgressS": 0.333,
+      "clearToHealthyS": 2.22,
+      "healthyEventId": "vehicle-001-s1-736",
+      "isolation": {
+        "vehicle-002": {
+          "messages": 36,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-003": {
+          "messages": 35,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SENSOR_FAILURE",
+      "trial": 4,
+      "vehicleId": "vehicle-001",
+      "inject": {
+        "sentAt": "2026-12-05T01:20:43.657Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"INJECT\"}"
+      },
+      "injectToFirstFaultS": 0.306,
+      "firstFaultHealth": "CRITICAL",
+      "injectToCriticalS": 0.306,
+      "criticalEventId": "vehicle-001-s1-790",
+      "clear": {
+        "sentAt": "2026-12-05T01:20:48.981Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"CLEAR\"}"
+      },
+      "clearToRecoveryInProgressS": 0.334,
+      "clearToHealthyS": 2.101,
+      "healthyEventId": "vehicle-001-s1-864",
+      "isolation": {
+        "vehicle-002": {
+          "messages": 36,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-003": {
+          "messages": 38,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SENSOR_FAILURE",
+      "trial": 5,
+      "vehicleId": "vehicle-001",
+      "inject": {
+        "sentAt": "2026-12-05T01:20:56.335Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"INJECT\"}"
+      },
+      "injectToFirstFaultS": 0.405,
+      "firstFaultHealth": "CRITICAL",
+      "injectToCriticalS": 0.405,
+      "criticalEventId": "vehicle-001-s1-912",
+      "clear": {
+        "sentAt": "2026-12-05T01:21:01.750Z",
+        "kind": "SENSOR_FAILURE",
+        "vehicleId": "vehicle-001",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-001\",\"fault\":\"SENSOR_FAILURE\",\"action\":\"CLEAR\"}"
+      },
+      "clearToRecoveryInProgressS": 0.439,
+      "clearToHealthyS": 2.42,
+      "healthyEventId": "vehicle-001-s1-974",
+      "isolation": {
+        "vehicle-002": {
+          "messages": 32,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-003": {
+          "messages": 32,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SOURCE_PAUSE",
+      "trial": 1,
+      "vehicleId": "vehicle-003",
+      "inject": {
+        "sentAt": "2026-12-05T01:21:09.249Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"INJECT\"}"
+      },
+      "healthMessagesDuringPause": 0,
+      "sourceSilentSeen": false,
+      "pauseToSourceSilentS": null,
+      "clear": {
+        "sentAt": "2026-12-05T01:21:17.438Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"CLEAR\"}"
+      },
+      "resumeToFreshHealthS": 0.222,
+      "resumedEventId": "vehicle-003-s1-1036",
+      "isolation": {
+        "vehicle-001": {
+          "messages": 45,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-002": {
+          "messages": 43,
+          "states": [
+            "HEALTHY",
+            "WARNING"
+          ],
+          "faults": [
+            "LIDAR_OBSTRUCTION"
+          ]
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SOURCE_PAUSE",
+      "trial": 2,
+      "vehicleId": "vehicle-003",
+      "inject": {
+        "sentAt": "2026-12-05T01:21:22.974Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"INJECT\"}"
+      },
+      "healthMessagesDuringPause": 0,
+      "sourceSilentSeen": false,
+      "pauseToSourceSilentS": null,
+      "clear": {
+        "sentAt": "2026-12-05T01:21:31.104Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"CLEAR\"}"
+      },
+      "resumeToFreshHealthS": 0.271,
+      "resumedEventId": "vehicle-003-s1-1086",
+      "isolation": {
+        "vehicle-001": {
+          "messages": 44,
+          "states": [
+            "HEALTHY",
+            "WARNING"
+          ],
+          "faults": [
+            "LIDAR_OBSTRUCTION"
+          ]
+        },
+        "vehicle-002": {
+          "messages": 45,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SOURCE_PAUSE",
+      "trial": 3,
+      "vehicleId": "vehicle-003",
+      "inject": {
+        "sentAt": "2026-12-05T01:21:36.465Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"INJECT\"}"
+      },
+      "healthMessagesDuringPause": 0,
+      "sourceSilentSeen": false,
+      "pauseToSourceSilentS": null,
+      "clear": {
+        "sentAt": "2026-12-05T01:21:44.585Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"CLEAR\"}"
+      },
+      "resumeToFreshHealthS": 0.506,
+      "resumedEventId": "vehicle-003-s1-1140",
+      "isolation": {
+        "vehicle-001": {
+          "messages": 43,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-002": {
+          "messages": 41,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SOURCE_PAUSE",
+      "trial": 4,
+      "vehicleId": "vehicle-003",
+      "inject": {
+        "sentAt": "2026-12-05T01:21:50.137Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"INJECT\"}"
+      },
+      "healthMessagesDuringPause": 0,
+      "sourceSilentSeen": false,
+      "pauseToSourceSilentS": null,
+      "clear": {
+        "sentAt": "2026-12-05T01:21:58.268Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"CLEAR\"}"
+      },
+      "resumeToFreshHealthS": 0.057,
+      "resumedEventId": "vehicle-003-s1-1194",
+      "isolation": {
+        "vehicle-001": {
+          "messages": 39,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-002": {
+          "messages": 41,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "SOURCE_PAUSE",
+      "trial": 5,
+      "vehicleId": "vehicle-003",
+      "inject": {
+        "sentAt": "2026-12-05T01:22:03.545Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "INJECT",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"INJECT\"}"
+      },
+      "healthMessagesDuringPause": 0,
+      "sourceSilentSeen": false,
+      "pauseToSourceSilentS": null,
+      "clear": {
+        "sentAt": "2026-12-05T01:22:11.666Z",
+        "kind": "SOURCE_PAUSE",
+        "vehicleId": "vehicle-003",
+        "verb": "CLEAR",
+        "actionId": null,
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-003\",\"fault\":\"SOURCE_PAUSE\",\"action\":\"CLEAR\"}"
+      },
+      "resumeToFreshHealthS": 0.225,
+      "resumedEventId": "vehicle-003-s1-1248",
+      "isolation": {
+        "vehicle-001": {
+          "messages": 43,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-002": {
+          "messages": 42,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "LIDAR_OBSTRUCTION",
+      "trial": 1,
+      "vehicleId": "vehicle-002",
+      "inject": {
+        "sentAt": "2026-12-05T01:22:17.022Z",
+        "kind": "LIDAR_OBSTRUCTION",
+        "vehicleId": "vehicle-002",
+        "verb": "INJECT",
+        "actionId": "final-inject-c16c8bfc",
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-002\",\"actionId\":\"final-inject-c16c8bfc\",\"traceId\":\"trace-final-inject-c16c8bfc\",\"action\":\"INJECT_SCENARIO\",\"scenario\":\"LIDAR_OBSTRUCTION\",\"status\":\"ACCEPTED\",\"requestedAt\":\"2026-12-05T01:22:17.376805Z\",\"deadline\":\"2026-12-05T01:22:27.376805Z\",\"updatedAt\":\"2026-12-05T01:22:17.85"
+      },
+      "injectToFirstFaultS": 3.019,
+      "firstFaultHealth": "WARNING",
+      "injectToCriticalS": 4.696,
+      "criticalEventId": "vehicle-002-s1-1770",
+      "clear": {
+        "sentAt": "2026-12-05T01:22:26.726Z",
+        "kind": "LIDAR_OBSTRUCTION",
+        "vehicleId": "vehicle-002",
+        "verb": "CLEAR",
+        "actionId": "final-clear-344355a3",
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-002\",\"actionId\":\"final-clear-344355a3\",\"traceId\":\"trace-final-clear-344355a3\",\"action\":\"CLEAR_SCENARIO\",\"scenario\":\"LIDAR_OBSTRUCTION\",\"status\":\"ACCEPTED\",\"requestedAt\":\"2026-12-05T01:22:26.830886Z\",\"deadline\":\"2026-12-05T01:22:36.830886Z\",\"updatedAt\":\"2026-12-05T01:22:26.96817"
+      },
+      "clearToRecoveryInProgressS": 0.406,
+      "clearToHealthyS": 2.579,
+      "healthyEventId": "vehicle-002-s1-1844",
+      "isolation": {
+        "vehicle-001": {
+          "messages": 58,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-003": {
+          "messages": 58,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "LIDAR_OBSTRUCTION",
+      "trial": 2,
+      "vehicleId": "vehicle-002",
+      "inject": {
+        "sentAt": "2026-12-05T01:22:34.515Z",
+        "kind": "LIDAR_OBSTRUCTION",
+        "vehicleId": "vehicle-002",
+        "verb": "INJECT",
+        "actionId": "final-inject-ae2f2c23",
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-002\",\"actionId\":\"final-inject-ae2f2c23\",\"traceId\":\"trace-final-inject-ae2f2c23\",\"action\":\"INJECT_SCENARIO\",\"scenario\":\"LIDAR_OBSTRUCTION\",\"status\":\"ACCEPTED\",\"requestedAt\":\"2026-12-05T01:22:34.558083Z\",\"deadline\":\"2026-12-05T01:22:44.558083Z\",\"updatedAt\":\"2026-12-05T01:22:34.93"
+      },
+      "injectToFirstFaultS": 0.51,
+      "firstFaultHealth": "WARNING",
+      "injectToCriticalS": 1.554,
+      "criticalEventId": "vehicle-002-s1-1906",
+      "clear": {
+        "sentAt": "2026-12-05T01:22:41.076Z",
+        "kind": "LIDAR_OBSTRUCTION",
+        "vehicleId": "vehicle-002",
+        "verb": "CLEAR",
+        "actionId": "final-clear-0263e802",
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-002\",\"actionId\":\"final-clear-0263e802\",\"traceId\":\"trace-final-clear-0263e802\",\"action\":\"CLEAR_SCENARIO\",\"scenario\":\"LIDAR_OBSTRUCTION\",\"status\":\"ACCEPTED\",\"requestedAt\":\"2026-12-05T01:22:41.191903Z\",\"deadline\":\"2026-12-05T01:22:51.191903Z\",\"updatedAt\":\"2026-12-05T01:22:41.33453"
+      },
+      "clearToRecoveryInProgressS": 0.33,
+      "clearToHealthyS": 1.594,
+      "healthyEventId": "vehicle-002-s1-1974",
+      "isolation": {
+        "vehicle-001": {
+          "messages": 39,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-003": {
+          "messages": 39,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "PASSED"
+    },
+    {
+      "scenario": "LIDAR_OBSTRUCTION",
+      "trial": 3,
+      "vehicleId": "vehicle-002",
+      "inject": {
+        "sentAt": "2026-12-05T01:22:47.938Z",
+        "kind": "LIDAR_OBSTRUCTION",
+        "vehicleId": "vehicle-002",
+        "verb": "INJECT",
+        "actionId": "final-inject-4ec4c7ee",
+        "http": 503,
+        "response": "{\"timestamp\":\"2026-12-05T01:22:48.504Z\",\"status\":503,\"error\":\"Service Unavailable\",\"path\":\"/api/v2/diagnostics/actions\"}"
+      },
+      "injectToFirstFaultS": null,
+      "firstFaultHealth": null,
+      "injectToCriticalS": null,
+      "criticalEventId": null,
+      "clear": {
+        "sentAt": "2026-12-05T01:24:48.597Z",
+        "kind": "LIDAR_OBSTRUCTION",
+        "vehicleId": "vehicle-002",
+        "verb": "CLEAR",
+        "actionId": "final-clear-6df10418",
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-002\",\"actionId\":\"final-clear-6df10418\",\"traceId\":\"trace-final-clear-6df10418\",\"action\":\"CLEAR_SCENARIO\",\"scenario\":\"LIDAR_OBSTRUCTION\",\"status\":\"ACCEPTED\",\"requestedAt\":\"2026-12-05T01:24:48.731301Z\",\"deadline\":\"2026-12-05T01:24:58.731301Z\",\"updatedAt\":\"2026-12-05T01:24:49.21437"
+      },
+      "clearToRecoveryInProgressS": null,
+      "clearToHealthyS": 0.235,
+      "healthyEventId": "vehicle-002-s1-3238",
+      "isolation": {
+        "vehicle-001": {
+          "messages": 722,
+          "states": [
+            "HEALTHY",
+            "WARNING"
+          ],
+          "faults": [
+            "LIDAR_OBSTRUCTION"
+          ]
+        },
+        "vehicle-003": {
+          "messages": 725,
+          "states": [
+            "HEALTHY",
+            "WARNING"
+          ],
+          "faults": [
+            "LIDAR_OBSTRUCTION"
+          ]
+        }
+      },
+      "status": "FAILED"
+    },
+    {
+      "scenario": "LIDAR_OBSTRUCTION",
+      "trial": 4,
+      "vehicleId": "vehicle-002",
+      "inject": {
+        "sentAt": "2026-12-05T01:25:24.295Z",
+        "kind": "LIDAR_OBSTRUCTION",
+        "vehicleId": "vehicle-002",
+        "verb": "INJECT",
+        "actionId": "final-inject-08629b29",
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-002\",\"actionId\":\"final-inject-08629b29\",\"traceId\":\"trace-final-inject-08629b29\",\"action\":\"INJECT_SCENARIO\",\"scenario\":\"LIDAR_OBSTRUCTION\",\"status\":\"ACCEPTED\",\"requestedAt\":\"2026-12-05T01:25:24.479854Z\",\"deadline\":\"2026-12-05T01:25:34.479854Z\",\"updatedAt\":\"2026-12-05T01:25:25.07"
+      },
+      "injectToFirstFaultS": 5.503,
+      "firstFaultHealth": "CRITICAL",
+      "injectToCriticalS": 5.503,
+      "criticalEventId": "vehicle-002-s1-3604",
+      "clear": {
+        "sentAt": "2026-12-05T01:25:34.806Z",
+        "kind": "LIDAR_OBSTRUCTION",
+        "vehicleId": "vehicle-002",
+        "verb": "CLEAR",
+        "actionId": "final-clear-2a623636",
+        "http": 202,
+        "response": "{\"vehicleId\":\"vehicle-002\",\"actionId\":\"final-clear-2a623636\",\"traceId\":\"trace-final-clear-2a623636\",\"action\":\"CLEAR_SCENARIO\",\"scenario\":\"LIDAR_OBSTRUCTION\",\"status\":\"ACCEPTED\",\"requestedAt\":\"2026-12-05T01:25:34.849211Z\",\"deadline\":\"2026-12-05T01:25:44.849211Z\",\"updatedAt\":\"2026-12-05T01:25:35.17410"
+      },
+      "clearToRecoveryInProgressS": null,
+      "clearToHealthyS": null,
+      "healthyEventId": null,
+      "isolation": {
+        "vehicle-001": {
+          "messages": 23,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        },
+        "vehicle-003": {
+          "messages": 24,
+          "states": [
+            "HEALTHY"
+          ],
+          "faults": []
+        }
+      },
+      "status": "FAILED"
+    },
+    {
+      "scenario": "LIDAR_OBSTRUCTION",
+      "trial": 5,
+      "vehicleId": "vehicle-002",
+      "status": "FAILED",
+      "reason": "target not HEALTHY within 45 s before inject"
+    }
+  ],
+  "finishedAt": "2026-12-05T01:30:57.206Z"
+}

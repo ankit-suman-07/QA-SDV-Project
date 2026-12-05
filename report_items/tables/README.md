@@ -6,7 +6,7 @@
 |---|---|---|---|
 | MVP | One synthetic vehicle | Direct obstruction injection and clearance through KUKSA, Velocitas and MQTT | Historical record with missing console corroboration. Five passing timings per action. |
 | V1 | Two synthetic vehicles on independent edge paths | Targeted fault and clear, peers isolated, individual Ditto twins, fleet Thing, API and browser. Three separate same-device Linux Kanto cycles. | Prepared live services with synthetic inputs. Five inject and five clear trials in the timing campaign. |
-| V2 CARLA | Three real CARLA actors with front LiDAR | Live source capture and replay with distinct per-vehicle sessions. In the dropout run, vehicles 001 and 002 each produced 299 observations, while targeted 003 produced 249. | Separate source and component evidence. Joined CARLA pipeline acceptance remains open. |
+| V2 CARLA | Three real CARLA actors with front LiDAR | Live source capture and replay with distinct per-vehicle sessions. In the dropout run, vehicles 001 and 002 each produced 299 observations, while targeted 003 produced 249. | The joined 5 Hz demo adds Fleet and Diagnostics captures and 12 passing trials of 15. Formal 10 Hz acceptance remains open. [CARLA demo](../final-runtime-evidence.md) |
 | V2 fallback | Three synthetic sources alongside real services | Six telemetry fields per vehicle, targeted inject and clear, sensor failure, dropout and recovery, peer isolation, sampled MQTT-to-Ditto correlation, native diagnostics and Beam | Bounded prepared-host rehearsal and two wrapper restarts. Managed Kanto restart, live rollover and persistence endurance remain open. |
 
 Sources [MVP](../../evidence/v1/baseline.md) · [V1 trials](../../evidence/v1/verification-20261115T024001Z/README.md) · [V1 Kanto](../../evidence/v1/merged-main-20261115/README.md) · [CARLA sessions](../../evidence/v2/emmanuel/carla-per-vehicle-sessions/README.md) · [V2 fallback](../../evidence/v2/ankit/synthetic-demo/README.md)
@@ -31,7 +31,7 @@ samples are unavailable. Sources [V1 resource summary](../../evidence/v1/verific
 |---|---|---|
 | V1 prepared campaign | Command-to-twin readback medians 4.138 s inject and 2.552 s clear, n = 5 per action | Command, scenario and readback polling all contribute. No direct Ditto service latency is derived. |
 | V2 prepared synthetic rehearsal | Sampled API results and all three sampled Ditto twin IDs matched recorded MQTT events. Source configured at 4 Hz per vehicle. | Tuned Ditto 3.8.4 with increased memory and Thing size and search disabled. The capture has no receipt latency distribution or confirmed write-throughput estimate. |
-| V2 CARLA acceptance | Real Ditto provisioning, ETag and readback probes exist. | Sustained 10 Hz workload readiness, readback headroom, authorization/cutover and 30-minute endurance remain open. |
+| V2 CARLA demo | Per-vehicle median GET latency was 65, 58 and 47 ms. Median persisted source ages were 34.7, 33.5 and 32.6 s. | GET latency measures the read. Source age measures freshness at readback. The run captured no write receipts. Sustained 10 Hz readiness, live cutover and 30-minute endurance remain open. [5 Hz demo metrics](../../evidence/v2/emmanuel/final-runtime-acceptance/run1-scenarios/metrics.json) |
 
 Sources [V1 statistics](../../evidence/v1/verification-20261115T024001Z/statistics.json) · [V2 rehearsal](../../evidence/v2/ankit/synthetic-demo/README.md) · [C5 probes and limitations](../../evidence/v2/ankit/integration-environment/README.md)
 

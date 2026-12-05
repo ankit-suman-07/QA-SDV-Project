@@ -20,8 +20,8 @@ and [captured MQTT events](../../evidence/v2/ankit/synthetic-demo/capture.jsonl)
 They cover inject, clear, sensor failure, dropout, the selected vehicle's fresh
 recovery, and healthy peers.
 
-The tracked baseline has no confirmed three-vehicle CARLA screenshot. The
-[real CARLA actor manifest](../../evidence/v2/emmanuel/carla-fleet-runner/live-2/manifest.json)
-and [run summary](../../evidence/v2/emmanuel/carla-fleet-runner/live-2/summary.json)
-are the available source-run evidence. A three-actor capture with visible IDs
-and a joined CARLA dashboard capture remain open visual evidence.
+The [live CARLA captions](../final-runtime-evidence.md#screenshots)
+cover the chase camera behind vehicle-001 and joined dashboard captures of all
+three CARLA-backed vehicles. A simulator frame with all three actors visible
+remains open. The [actor manifest](../../evidence/v2/emmanuel/carla-fleet-runner/live-2/manifest.json)
+records all three actors for the earlier source run.
