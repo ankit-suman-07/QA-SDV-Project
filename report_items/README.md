@@ -57,3 +57,10 @@ Linux Kanto pilot. Their original diagrams and timing charts are retained.
 - Final release reference and any remaining owner skill evaluation assets.
   Main CI, native component checks and synthetic Beam results are already
   indexed in the [verification summary](verification/README.md).
+
+## Final live CARLA runtime evidence
+
+Live three-vehicle CARLA screenshots, repeated fault/recovery timing, source-to-MQTT
+latency, Ditto readback, container resources, the Beam attempt on a CARLA capture and the
+rubric coverage are indexed in [final-runtime-evidence.md](final-runtime-evidence.md)
+(2026-12-05, demo stack, with failed trials and gaps).

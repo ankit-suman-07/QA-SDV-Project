@@ -1,0 +1,38 @@
+{
+  "analyticsPipelineRevision": "sha256:974403175b941538cd6a854211bbb1172264a295bd6220080c835b938ee78ed2",
+  "captureSha256": "45cdfb914c7391b40ec6cbc06a0a764a112c22333eea944102c0202427c7b743",
+  "fleetRecovery": {
+    "eligibleCompletedSamples": 0,
+    "excludedIntervals": null,
+    "exclusionsByReason": {},
+    "knownObservedOnsets": null,
+    "observedDurationMeanMs": null,
+    "observedDurationSumMs": 0.0
+  },
+  "implementationSha": "d1065698ce7aa969c25fd34297975d3ea5083bda",
+  "inputAccounting": {
+    "capturedRows": 5032,
+    "conflictingRows": 0,
+    "eligibleByBoundary": {
+      "health": 0,
+      "healthReceipt": 0,
+      "status": 0
+    },
+    "exactDuplicatesByBoundary": {
+      "health": 0,
+      "healthReceipt": 0,
+      "status": 0
+    },
+    "ingressRejectedDeliveries": null,
+    "parserRejectedRows": 0,
+    "rejectionReasons": {
+      "OUTSIDE_CAPTURE_WINDOW": 1,
+      "PROVENANCE_MISMATCH": 5020,
+      "REFERENCE_MISMATCH": 11
+    },
+    "semanticRejectedRows": 5032
+  },
+  "runId": "runtime-20261205T011832Z",
+  "schemaVersion": "1.0.0",
+  "scope": "RECORDED_MQTT"
+}

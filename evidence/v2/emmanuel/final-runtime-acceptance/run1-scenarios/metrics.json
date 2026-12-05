@@ -1,0 +1,956 @@
+{
+  "baseline": {
+    "vehicle-001": {
+      "messages": 150,
+      "healthy": 150
+    },
+    "vehicle-002": {
+      "messages": 150,
+      "healthy": 149
+    },
+    "vehicle-003": {
+      "messages": 149,
+      "healthy": 149
+    }
+  },
+  "scenarios": {
+    "SENSOR_FAILURE": {
+      "trials": 5,
+      "passed": 5,
+      "failed": [],
+      "injectToFirstFaultS": {
+        "n": 5,
+        "median": 0.405,
+        "min": 0.087,
+        "max": 2.366,
+        "p95": 2.366
+      },
+      "injectToCriticalS": {
+        "n": 5,
+        "median": 0.405,
+        "min": 0.087,
+        "max": 2.366,
+        "p95": 2.366
+      },
+      "clearToRecoveryInProgressS": {
+        "n": 5,
+        "median": 0.333,
+        "min": 0.243,
+        "max": 0.439,
+        "p95": 0.439
+      },
+      "clearToHealthyS": {
+        "n": 5,
+        "median": 2.22,
+        "min": 1.846,
+        "max": 2.42,
+        "p95": 2.42
+      },
+      "isolation": [
+        {
+          "trial": 1,
+          "peers": {
+            "vehicle-002": {
+              "messages": 34,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-003": {
+              "messages": 34,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 2,
+          "peers": {
+            "vehicle-002": {
+              "messages": 44,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-003": {
+              "messages": 43,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 3,
+          "peers": {
+            "vehicle-002": {
+              "messages": 36,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-003": {
+              "messages": 35,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 4,
+          "peers": {
+            "vehicle-002": {
+              "messages": 36,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-003": {
+              "messages": 38,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 5,
+          "peers": {
+            "vehicle-002": {
+              "messages": 32,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-003": {
+              "messages": 32,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        }
+      ],
+      "peerCarriedInjectedFault": 0
+    },
+    "SOURCE_PAUSE": {
+      "trials": 5,
+      "passed": 5,
+      "failed": [],
+      "pauseToStatusSourceSilentS": {
+        "n": 5,
+        "median": 0.916,
+        "min": 0.519,
+        "max": 1.334,
+        "p95": 1.334
+      },
+      "resumeToFreshHealthS": {
+        "n": 5,
+        "median": 0.225,
+        "min": 0.057,
+        "max": 0.506,
+        "p95": 0.506
+      },
+      "healthMessagesDuringPause": [
+        0,
+        0,
+        0,
+        0,
+        0
+      ],
+      "isolation": [
+        {
+          "trial": 1,
+          "peers": {
+            "vehicle-001": {
+              "messages": 45,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-002": {
+              "messages": 43,
+              "states": [
+                "HEALTHY",
+                "WARNING"
+              ],
+              "faults": [
+                "LIDAR_OBSTRUCTION"
+              ]
+            }
+          }
+        },
+        {
+          "trial": 2,
+          "peers": {
+            "vehicle-001": {
+              "messages": 44,
+              "states": [
+                "HEALTHY",
+                "WARNING"
+              ],
+              "faults": [
+                "LIDAR_OBSTRUCTION"
+              ]
+            },
+            "vehicle-002": {
+              "messages": 45,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 3,
+          "peers": {
+            "vehicle-001": {
+              "messages": 43,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-002": {
+              "messages": 41,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 4,
+          "peers": {
+            "vehicle-001": {
+              "messages": 39,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-002": {
+              "messages": 41,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 5,
+          "peers": {
+            "vehicle-001": {
+              "messages": 43,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-002": {
+              "messages": 42,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        }
+      ],
+      "peerCarriedInjectedFault": 0
+    },
+    "LIDAR_OBSTRUCTION": {
+      "trials": 5,
+      "passed": 2,
+      "failed": [
+        {
+          "trial": 3,
+          "injectHttp": 503,
+          "clearHttp": 202,
+          "reason": null,
+          "injectToCriticalS": null,
+          "clearToHealthyS": 0.235
+        },
+        {
+          "trial": 4,
+          "injectHttp": 202,
+          "clearHttp": 202,
+          "reason": null,
+          "injectToCriticalS": 5.503,
+          "clearToHealthyS": null
+        },
+        {
+          "trial": 5,
+          "injectHttp": null,
+          "clearHttp": null,
+          "reason": "target not HEALTHY within 45 s before inject",
+          "injectToCriticalS": null,
+          "clearToHealthyS": null
+        }
+      ],
+      "injectToFirstFaultS": {
+        "n": 2,
+        "median": 1.764,
+        "min": 0.51,
+        "max": 3.019,
+        "p95": 3.019
+      },
+      "injectToCriticalS": {
+        "n": 2,
+        "median": 3.125,
+        "min": 1.554,
+        "max": 4.696,
+        "p95": 4.696
+      },
+      "clearToRecoveryInProgressS": {
+        "n": 2,
+        "median": 0.368,
+        "min": 0.33,
+        "max": 0.406,
+        "p95": 0.406
+      },
+      "clearToHealthyS": {
+        "n": 2,
+        "median": 2.087,
+        "min": 1.594,
+        "max": 2.579,
+        "p95": 2.579
+      },
+      "isolation": [
+        {
+          "trial": 1,
+          "peers": {
+            "vehicle-001": {
+              "messages": 58,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-003": {
+              "messages": 58,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 2,
+          "peers": {
+            "vehicle-001": {
+              "messages": 39,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-003": {
+              "messages": 39,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        },
+        {
+          "trial": 3,
+          "peers": {
+            "vehicle-001": {
+              "messages": 722,
+              "states": [
+                "HEALTHY",
+                "WARNING"
+              ],
+              "faults": [
+                "LIDAR_OBSTRUCTION"
+              ]
+            },
+            "vehicle-003": {
+              "messages": 725,
+              "states": [
+                "HEALTHY",
+                "WARNING"
+              ],
+              "faults": [
+                "LIDAR_OBSTRUCTION"
+              ]
+            }
+          }
+        },
+        {
+          "trial": 4,
+          "peers": {
+            "vehicle-001": {
+              "messages": 23,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            },
+            "vehicle-003": {
+              "messages": 24,
+              "states": [
+                "HEALTHY"
+              ],
+              "faults": []
+            }
+          }
+        }
+      ],
+      "peerCarriedInjectedFault": 0
+    }
+  },
+  "window": {
+    "start": "2026-12-05T01:19:33.743Z",
+    "end": "2026-12-05T01:29:02.832Z",
+    "seconds": 569.1
+  },
+  "sourceToObserverMs": {
+    "vehicle-001": {
+      "n": 1779,
+      "median": 371.0,
+      "min": 24.0,
+      "max": 212903.0,
+      "p95": 3413.0
+    },
+    "vehicle-002": {
+      "n": 1725,
+      "median": 377.0,
+      "min": 25.0,
+      "max": 212536.0,
+      "p95": 3456.0
+    },
+    "vehicle-003": {
+      "n": 1516,
+      "median": 452.0,
+      "min": 31.0,
+      "max": 212814.0,
+      "p95": 3967.0
+    }
+  },
+  "healthThroughputPerS": {
+    "vehicle-001": 3.13,
+    "vehicle-002": 3.03,
+    "vehicle-003": 2.66
+  },
+  "duplicateHealthDeliveries": {
+    "vehicle-001": 20,
+    "vehicle-002": 21,
+    "vehicle-003": 20
+  },
+  "statusMessages": {
+    "vehicle-001": 3,
+    "vehicle-002": 2,
+    "vehicle-003": 7
+  },
+  "rowsTotal": 5032,
+  "dittoReadback": {
+    "vehicle-001": {
+      "latencyMs": {
+        "n": 111,
+        "median": 65.1,
+        "min": 9.0,
+        "max": 8230.9,
+        "p95": 3449.8
+      },
+      "bytesFirst": 1756,
+      "bytesLast": 131145,
+      "persistedSourceAgeS": {
+        "n": 111,
+        "median": 34.741,
+        "min": 0.194,
+        "max": 325.995,
+        "p95": 300.528
+      }
+    },
+    "vehicle-002": {
+      "latencyMs": {
+        "n": 110,
+        "median": 58.15,
+        "min": 9.2,
+        "max": 4693.2,
+        "p95": 692.7
+      },
+      "bytesFirst": 1770,
+      "bytesLast": 127012,
+      "persistedSourceAgeS": {
+        "n": 110,
+        "median": 33.544,
+        "min": 0.126,
+        "max": 326.154,
+        "p95": 300.651
+      }
+    },
+    "vehicle-003": {
+      "latencyMs": {
+        "n": 110,
+        "median": 47.15,
+        "min": 7.1,
+        "max": 2889.5,
+        "p95": 792.8
+      },
+      "bytesFirst": 1758,
+      "bytesLast": 112371,
+      "persistedSourceAgeS": {
+        "n": 110,
+        "median": 32.557,
+        "min": 0.167,
+        "max": 326.072,
+        "p95": 300.57
+      }
+    }
+  },
+  "dittoReadbackErrors": 2,
+  "concurrentNonDemoContainers": [
+    "agones-check-control-plane",
+    "beautiful_haibt",
+    "pedantic_curie",
+    "qa-sdv-v1-ditto-connectivity-1",
+    "qa-sdv-v1-ditto-ditto-ui-1",
+    "qa-sdv-v1-ditto-gateway-1",
+    "qa-sdv-v1-ditto-mongodb-1",
+    "qa-sdv-v1-ditto-nginx-1",
+    "qa-sdv-v1-ditto-policies-1",
+    "qa-sdv-v1-ditto-swagger-ui-1",
+    "qa-sdv-v1-ditto-things-1",
+    "qa-sdv-v1-ditto-things-search-1",
+    "sweet_rosalind"
+  ],
+  "dockerStats": {
+    "agones-check-control-plane": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 69.165,
+        "min": 7.42,
+        "max": 390.27,
+        "p95": 332.76
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 1212.416,
+        "min": 1107.968,
+        "max": 1569.792,
+        "p95": 1497.088
+      }
+    },
+    "beautiful_haibt": {
+      "cpuPercent": {
+        "n": 9,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "memMiB": {
+        "n": 9,
+        "median": 16.96,
+        "min": 15.9,
+        "max": 18.93,
+        "p95": 18.93
+      }
+    },
+    "pedantic_curie": {
+      "cpuPercent": {
+        "n": 8,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 20.31,
+        "p95": 20.31
+      },
+      "memMiB": {
+        "n": 8,
+        "median": 39.685,
+        "min": 23.25,
+        "max": 48.88,
+        "p95": 48.88
+      }
+    },
+    "qa-sdv-carla-runner-host.docker.internal-2000": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 34.59,
+        "min": 0.02,
+        "max": 99.83,
+        "p95": 99.26
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 80.045,
+        "min": 64.96,
+        "max": 103.8,
+        "p95": 102.4
+      }
+    },
+    "qa-sdv-v1-ditto-connectivity-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 20.33,
+        "min": 1.09,
+        "max": 170.63,
+        "p95": 114.41
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 435.4,
+        "min": 389.6,
+        "max": 600.9,
+        "p95": 599.1
+      }
+    },
+    "qa-sdv-v1-ditto-ditto-ui-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 5.355,
+        "min": 4.105,
+        "max": 12.46,
+        "p95": 11.75
+      }
+    },
+    "qa-sdv-v1-ditto-gateway-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 17.725,
+        "min": 1.06,
+        "max": 160.45,
+        "p95": 109.51
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 410.5,
+        "min": 348.2,
+        "max": 431.6,
+        "p95": 429.9
+      }
+    },
+    "qa-sdv-v1-ditto-mongodb-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 2.16,
+        "min": 0.16,
+        "max": 17.29,
+        "p95": 13.43
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 57.825,
+        "min": 35.34,
+        "max": 85.63,
+        "p95": 84.18
+      }
+    },
+    "qa-sdv-v1-ditto-nginx-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 4.297,
+        "min": 3.672,
+        "max": 7.832,
+        "p95": 7.203
+      }
+    },
+    "qa-sdv-v1-ditto-policies-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 13.805,
+        "min": 1.03,
+        "max": 155.65,
+        "p95": 83.97
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 452.2,
+        "min": 388.0,
+        "max": 504.7,
+        "p95": 500.5
+      }
+    },
+    "qa-sdv-v1-ditto-swagger-ui-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 6.312,
+        "min": 4.73,
+        "max": 12.01,
+        "p95": 10.06
+      }
+    },
+    "qa-sdv-v1-ditto-things-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 18.215,
+        "min": 1.16,
+        "max": 182.39,
+        "p95": 117.98
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 448.8,
+        "min": 374.1,
+        "max": 495.3,
+        "p95": 483.9
+      }
+    },
+    "qa-sdv-v1-ditto-things-search-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 13.945,
+        "min": 0.84,
+        "max": 149.48,
+        "p95": 94.53
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 403.5,
+        "min": 361.0,
+        "max": 463.8,
+        "p95": 457.9
+      }
+    },
+    "qa-sdv-v2-e2e-ditto-connectivity-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 20.87,
+        "min": 1.02,
+        "max": 127.43,
+        "p95": 84.5
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 528.65,
+        "min": 477.7,
+        "max": 587.2,
+        "p95": 584.1
+      }
+    },
+    "qa-sdv-v2-e2e-ditto-ditto-ui-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 4.518,
+        "min": 3.562,
+        "max": 7.793,
+        "p95": 7.793
+      }
+    },
+    "qa-sdv-v2-e2e-ditto-gateway-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 74.205,
+        "min": 0.72,
+        "max": 194.73,
+        "p95": 138.38
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 508.45,
+        "min": 455.8,
+        "max": 878.7,
+        "p95": 873.2
+      }
+    },
+    "qa-sdv-v2-e2e-ditto-mongodb-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 5.635,
+        "min": 0.16,
+        "max": 42.55,
+        "p95": 18.97
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 219.8,
+        "min": 103.9,
+        "max": 372.2,
+        "p95": 343.4
+      }
+    },
+    "qa-sdv-v2-e2e-ditto-nginx-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 5.32,
+        "min": 0.0,
+        "max": 13.54,
+        "p95": 10.64
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 6.744,
+        "min": 4.98,
+        "max": 10.63,
+        "p95": 10.35
+      }
+    },
+    "qa-sdv-v2-e2e-ditto-policies-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 16.75,
+        "min": 0.78,
+        "max": 183.11,
+        "p95": 117.69
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 446.45,
+        "min": 379.5,
+        "max": 497.2,
+        "p95": 492.9
+      }
+    },
+    "qa-sdv-v2-e2e-ditto-swagger-ui-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 4.82,
+        "min": 4.117,
+        "max": 8.336,
+        "p95": 8.336
+      }
+    },
+    "qa-sdv-v2-e2e-ditto-things-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 163.16,
+        "min": 0.92,
+        "max": 270.32,
+        "p95": 222.26
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 1048.576,
+        "min": 508.3,
+        "max": 1069.056,
+        "p95": 1063.936
+      }
+    },
+    "qa-sdv-v2-e2e-kuksa-001": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 1.805,
+        "min": 0.0,
+        "max": 4.52,
+        "p95": 3.47
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 3.769,
+        "min": 3.242,
+        "max": 7.578,
+        "p95": 6.219
+      }
+    },
+    "qa-sdv-v2-e2e-kuksa-002": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 1.89,
+        "min": 0.0,
+        "max": 10.46,
+        "p95": 3.89
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 3.23,
+        "min": 3.121,
+        "max": 3.98,
+        "p95": 3.73
+      }
+    },
+    "qa-sdv-v2-e2e-kuksa-003": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 1.68,
+        "min": 0.0,
+        "max": 5.27,
+        "p95": 4.21
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 3.18,
+        "min": 2.883,
+        "max": 3.879,
+        "p95": 3.652
+      }
+    },
+    "qa-sdv-v2-e2e-mqtt-broker-1": {
+      "cpuPercent": {
+        "n": 86,
+        "median": 1.22,
+        "min": 0.01,
+        "max": 7.62,
+        "p95": 4.65
+      },
+      "memMiB": {
+        "n": 86,
+        "median": 3.139,
+        "min": 1.473,
+        "max": 8.18,
+        "p95": 7.805
+      }
+    },
+    "sweet_rosalind": {
+      "cpuPercent": {
+        "n": 3,
+        "median": 0.0,
+        "min": 0.0,
+        "max": 0.0,
+        "p95": 0.0
+      },
+      "memMiB": {
+        "n": 3,
+        "median": 29.97,
+        "min": 29.97,
+        "max": 29.97,
+        "p95": 29.97
+      }
+    }
+  }
+}
