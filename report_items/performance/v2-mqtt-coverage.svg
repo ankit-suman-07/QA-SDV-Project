@@ -1,0 +1,28 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="379" viewBox="0 0 1020 379" role="img">
+<title>Beam health-event coverage by vehicle</title>
+<rect width="1020" height="379" fill="white"/>
+<g font-family="DejaVu Sans" fill="black">
+<text x="38" y="46" text-anchor="start" font-size="30" font-weight="700">Beam health-event coverage by vehicle</text>
+<text x="38" y="79" text-anchor="start" font-size="18" font-weight="400">Unique observed MQTT events in a single 16.366 s synthetic-source capture</text>
+<path d="M292.0,106 V294" stroke="#bbb" fill="none"/>
+<text x="292.0" y="318" text-anchor="middle" font-size="16" font-weight="400">0</text>
+<path d="M454.5,106 V294" stroke="#bbb" fill="none"/>
+<text x="454.5" y="318" text-anchor="middle" font-size="16" font-weight="400">20</text>
+<path d="M617.0,106 V294" stroke="#bbb" fill="none"/>
+<text x="617.0" y="318" text-anchor="middle" font-size="16" font-weight="400">40</text>
+<path d="M779.5,106 V294" stroke="#bbb" fill="none"/>
+<text x="779.5" y="318" text-anchor="middle" font-size="16" font-weight="400">60</text>
+<path d="M942.0,106 V294" stroke="#bbb" fill="none"/>
+<text x="942.0" y="318" text-anchor="middle" font-size="16" font-weight="400">80</text>
+<text x="38" y="141" text-anchor="start" font-size="19" font-weight="700">vehicle-001</text>
+<text x="38" y="162" text-anchor="start" font-size="15" font-weight="400">65 events   ·   n = 65</text>
+<path d="M292.0,135 H820.125" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="199" text-anchor="start" font-size="19" font-weight="700">vehicle-002</text>
+<text x="38" y="220" text-anchor="start" font-size="15" font-weight="400">44 events   ·   n = 44</text>
+<path d="M292.0,193 H649.5" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="257" text-anchor="start" font-size="19" font-weight="700">vehicle-003</text>
+<text x="38" y="278" text-anchor="start" font-size="15" font-weight="400">65 events   ·   n = 65</text>
+<path d="M292.0,251 H820.125" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="350" text-anchor="start" font-size="16" font-weight="400">The capture also contains one status revision. Persistence receipts and status readback were absent.</text>
+</g>
+</svg>

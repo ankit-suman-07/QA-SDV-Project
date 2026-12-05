@@ -1,0 +1,36 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1020" height="437" viewBox="0 0 1020 437" role="img">
+<title>Ditto container CPU</title>
+<rect width="1020" height="437" fill="white"/>
+<g font-family="DejaVu Sans" fill="black">
+<text x="38" y="46" text-anchor="start" font-size="30" font-weight="700">Ditto container CPU</text>
+<text x="38" y="79" text-anchor="start" font-size="18" font-weight="400">Docker CPU percent under two different workloads</text>
+<path d="M292.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="292.0" y="376" text-anchor="middle" font-size="16" font-weight="400">0</text>
+<path d="M400.3333333333333,106 V352" stroke="#bbb" fill="none"/>
+<text x="400.3333333333333" y="376" text-anchor="middle" font-size="16" font-weight="400">5</text>
+<path d="M508.66666666666663,106 V352" stroke="#bbb" fill="none"/>
+<text x="508.66666666666663" y="376" text-anchor="middle" font-size="16" font-weight="400">10</text>
+<path d="M617.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="617.0" y="376" text-anchor="middle" font-size="16" font-weight="400">15</text>
+<path d="M725.3333333333333,106 V352" stroke="#bbb" fill="none"/>
+<text x="725.3333333333333" y="376" text-anchor="middle" font-size="16" font-weight="400">20</text>
+<path d="M833.6666666666666,106 V352" stroke="#bbb" fill="none"/>
+<text x="833.6666666666666" y="376" text-anchor="middle" font-size="16" font-weight="400">25</text>
+<path d="M942.0,106 V352" stroke="#bbb" fill="none"/>
+<text x="942.0" y="376" text-anchor="middle" font-size="16" font-weight="400">30</text>
+<text x="38" y="141" text-anchor="start" font-size="19" font-weight="700">V1 connectivity</text>
+<text x="38" y="162" text-anchor="start" font-size="15" font-weight="400">7.75 %   ·   n = 35</text>
+<path d="M370.43333333333334,135 H857.9333333333333 M370.43333333333334,128 v14 M857.9333333333333,128 v14" stroke="#394f60" stroke-width="3"/>
+<circle cx="459.91666666666663" cy="135" r="6" fill="black"/>
+<text x="38" y="199" text-anchor="start" font-size="19" font-weight="700">V2 gateway</text>
+<text x="38" y="220" text-anchor="start" font-size="15" font-weight="400">18.51 %   ·   n = 1</text>
+<path d="M292.0,193 H693.0500000000001" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="257" text-anchor="start" font-size="19" font-weight="700">V2 connectivity</text>
+<text x="38" y="278" text-anchor="start" font-size="15" font-weight="400">20.95 %   ·   n = 1</text>
+<path d="M292.0,251 H745.9166666666667" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="315" text-anchor="start" font-size="19" font-weight="700">V2 things</text>
+<text x="38" y="336" text-anchor="start" font-size="15" font-weight="400">24.92 %   ·   n = 1</text>
+<path d="M292.0,309 H831.9333333333334" stroke="#394f60" stroke-width="14"/>
+<text x="38" y="408" text-anchor="start" font-size="16" font-weight="400">V1 reports a median and range. Each V2 bar is one snapshot of the synthetic rehearsal.</text>
+</g>
+</svg>

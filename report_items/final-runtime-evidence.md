@@ -7,9 +7,9 @@ failed trials and limitations:
 [evidence/v2/emmanuel/final-runtime-acceptance](../evidence/v2/emmanuel/final-runtime-acceptance/README.md).
 This is demo evidence (5 Hz forwarding, synthetic session IDs), not the V2 acceptance run.
 Replace `X` with the figure number. This page adds to the figure list in
-[README.md](README.md); merge its rows into the PR #97 evidence index once that merges.
+[README.md](README.md) and supplies the CARLA evidence for the [rubric index](evidence_index.md).
 
-## Screenshots ([screenshots/v2-carla/](screenshots/v2-carla/))
+## Screenshots
 
 | Figure | Suggested caption | Acceptance | Source |
 |---|---|---|---|
@@ -20,14 +20,14 @@ Replace `X` with the figure number. This page adds to the figure list in
 | [06](screenshots/v2-carla/06-diagnostics-recovered-action-history.jpg) | Fig. X. After the clear, vehicle-002 is healthy with no faults; the action history correlates both actions with their action and trace IDs. | V2-02, V2-04 | run 3 |
 | [07](screenshots/v2-carla/07-fleet-sensor-failure-vehicle-001.jpg) | Fig. X. Sensor failure injected on vehicle-001 from the demo controls: critical `LIDAR_SENSOR_FAILURE`, LiDAR unavailable, peers healthy. The views are last known because the twins lagged. | V2-02, V2-03 | run 3 |
 | [04](screenshots/v2-carla/04-diagnostics-native-reads-unavailable.jpg) | Fig. X. uProtocol health and OpenSOVD trouble-code reads report the service as unavailable in the CARLA demo stack, which runs no native services. | V2-04 (unavailable handling); V2-06 not met here | run 3 |
-| [10](screenshots/v2-carla/10-performance-beam-carla-capture-rejected.jpg) · [11](screenshots/v2-carla/11-performance-beam-rejection-counts.jpg) | Fig. X. Performance page with the Beam summary of the CARLA capture: every row rejected by the synthetic-only provenance check. | V2-08 (gap) | run 1 Beam output |
+| [10](screenshots/v2-carla/10-performance-beam-carla-capture-rejected.jpg) · [11](screenshots/v2-carla/11-performance-beam-rejection-counts.jpg) | Fig. X. Performance page with the Beam summary of the CARLA capture: all 5,032 rows were rejected. The pipeline logged 5,020 provenance mismatches, 11 reference mismatches and one row outside the capture window. | V2-08 (gap) | run 1 Beam output |
 
-## Measurement figures ([performance/](performance/))
+## Measurement figures
 
 | Figure | Suggested caption | Acceptance | Source |
 |---|---|---|---|
 | [CARLA scenario timing](performance/v2-carla-scenario-timing.svg) · [PNG](performance/v2-carla-scenario-timing.png) | Fig. X. Live CARLA command to first matching MQTT health or status message, median and range of passed trials. Sensor failure 5/5 passed, obstruction 2/5, dropout 5/5. Clear times include the 2 s C4 recovery window. | V2-02 | [trials.json](../evidence/v2/emmanuel/final-runtime-acceptance/run1-scenarios/trials.json) · [metrics.json](../evidence/v2/emmanuel/final-runtime-acceptance/run1-scenarios/metrics.json) |
-| [Source to MQTT](performance/v2-carla-source-to-mqtt.svg) · [PNG](performance/v2-carla-source-to-mqtt.png) | Fig. X. CARLA source timestamp to MQTT observer latency per vehicle (medians 371, 377 and 452 ms; 1,779, 1,725 and 1,516 messages). Outliers from simulator stalls are hidden; maxima are about 212 s. | V2-01, V2-08 | same |
+| [Source to MQTT](performance/v2-carla-source-to-mqtt.svg) · [PNG](performance/v2-carla-source-to-mqtt.png) | Fig. X. CARLA source timestamp to MQTT observer latency per vehicle (medians 371, 377 and 452 ms; 1,779, 1,725 and 1,516 messages). Outliers from simulator stalls are hidden; maxima are about 212 s. | V2-01, V2-08 | [metrics.json](../evidence/v2/emmanuel/final-runtime-acceptance/run1-scenarios/metrics.json) |
 | [Ditto readback](performance/v2-carla-ditto-readback.svg) · [PNG](performance/v2-carla-ditto-readback.png) | Fig. X. Ditto twin GET latency and v2 property size over the session: twins grow to 110–128 KiB, and persisted data lags the source by a median of about 34 s. Session degradation without rollover. | V2-03, V2-08 | [twin-readback.jsonl](../evidence/v2/emmanuel/final-runtime-acceptance/run1-scenarios/twin-readback.jsonl) |
 | [Container CPU](performance/v2-carla-container-cpu.svg) · [PNG](performance/v2-carla-container-cpu.png) | Fig. X. Median and peak Docker CPU of the V2 demo containers in 5 s samples. V1 Ditto and an unrelated cluster ran concurrently. | V2-08 | [docker-stats.jsonl](../evidence/v2/emmanuel/final-runtime-acceptance/run1-scenarios/docker-stats.jsonl) |
 

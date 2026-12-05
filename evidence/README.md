@@ -1,5 +1,12 @@
 # SDV project evidence
 
+## V2 final report checkpoint — December 4, 2026
+
+The [report evidence index](../report_items/evidence_index.md) maps the pinned main
+revision, current CI, merged telemetry and synthetic demo, and remaining CARLA,
+Kanto, rollover and endurance acceptance to the rubric. The dated V1 records
+below retain their original gates and observations.
+
 ## Resumed final verification — November 15, 2026
 
 [Current readiness](../docs/findings/v1-release-readiness.md) supersedes earlier pending stop checkpoints below.
