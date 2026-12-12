@@ -13,7 +13,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[4]))
 from scripts.v1_dev.contract import parse_timestamp  # noqa: E402
 from scripts.v2_dev.observation_publisher import Publisher  # noqa: E402
 
-TOLERANCE = 0.5
 
 
 class Stub:
@@ -37,6 +36,25 @@ def replay(manifest, obs, publisher=Publisher):
     return counts
 
 
+START = {"INJECTED": "CLEARED", "DROPOUT_STARTED": "DROPOUT_ENDED", "DEGRADE_STARTED": "DEGRADE_ENDED"}
+
+
+def windows_of(truth):
+    """(start line, end frame) per scenario change. A start recorded again inside its
+    own open window (a retry after an unverified tick) is the same change."""
+    windows = []
+    for i, t in enumerate(truth):
+        if t["event"] not in START:
+            continue
+        if any(w["vehicleId"] == t["vehicleId"] and w["event"] == t["event"]
+               and w["frame"] <= t["frame"] < end for w, end in windows):
+            continue
+        end = next((u for u in truth[i + 1:] if u["vehicleId"] == t["vehicleId"]
+                    and u["event"] == START[t["event"]]), None)
+        windows.append((t, end["frame"] if end else 10**12))
+    return windows
+
+
 def main():
     run = Path(sys.argv[1])
     manifest = json.loads((run / "manifest.json").read_text())
@@ -44,13 +62,7 @@ def main():
     obs = {v["vehicleId"]: [json.loads(l) for l in (run / f"{v['vehicleId']}.jsonl").read_text().splitlines()]
            for v in manifest["vehicles"]}
 
-    START = {"INJECTED": "CLEARED", "DROPOUT_STARTED": "DROPOUT_ENDED", "DEGRADE_STARTED": "DEGRADE_ENDED"}
-    windows = []
-    for i, t in enumerate(truth):
-        if t["event"] in START:
-            end = next((u for u in truth[i + 1:] if u["vehicleId"] == t["vehicleId"]
-                        and u["event"] == START[t["event"]]), None)
-            windows.append((t, end["frame"] if end else 10**12))
+    windows = windows_of(truth)
 
     result = {"windows": [], "unaffected": {}, "publisher": {}}
     for t, end in windows:
@@ -58,9 +70,16 @@ def main():
         entry = {"vehicle": t["vehicleId"], "event": t["event"], "frames": [t["frame"], end],
                  "observations": len(rows), "expected": t["expected"]}
         if t["event"] == "INJECTED":
-            d = [o["lidar"]["distanceMeters"] for o in rows]
-            exp = t["expected"]["distanceMeters"]
-            entry.update(min=min(d), max=max(d), withinTolerance=sum(abs(x - exp) <= TOLERANCE for x in d))
+            # Road obstruction: the car approaches a fixed obstacle, slows and stops.
+            d = [o["lidar"]["distanceMeters"] for o in rows if o["lidar"]["sensorAvailable"]]
+            stop = next((u for u in truth if u["vehicleId"] == t["vehicleId"]
+                         and u["event"] == "STOPPED" and t["frame"] <= u["frame"] < end), None)
+            entry.update(min=min(d) if d else None, max=max(d) if d else None,
+                         warningBand=sum(5 < x <= 10 for x in d),
+                         criticalBand=sum(x <= 5 for x in d),
+                         stoppedAt=stop and {"frame": stop["frame"],
+                                             "geometricMeters": stop["expected"]["distanceMeters"],
+                                             "measuredMeters": stop["expected"]["measuredMeters"]})
             after = [o["lidar"]["distanceMeters"] for o in obs[t["vehicleId"]] if end <= o["frame"] < end + 20]
             entry["first20AfterClear"] = [min(after), max(after)] if after else None
         elif t["event"] == "DEGRADE_STARTED":

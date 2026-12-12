@@ -1,0 +1,42 @@
+{
+  "cleanup": {
+    "owned": 6,
+    "scenarioActors": 0,
+    "errors": []
+  },
+  "sessions": {
+    "vehicle-001": {
+      "sessionId": "synthetic-c5-001",
+      "sessionGeneration": 1
+    },
+    "vehicle-002": {
+      "sessionId": "synthetic-c5-002",
+      "sessionGeneration": 1
+    },
+    "vehicle-003": {
+      "sessionId": "synthetic-c5-003",
+      "sessionGeneration": 1
+    }
+  },
+  "counts": {
+    "vehicle-001": {
+      "observations": 349,
+      "missing": 0,
+      "stale": 0,
+      "dropped": 0
+    },
+    "vehicle-002": {
+      "observations": 349,
+      "missing": 0,
+      "stale": 0,
+      "dropped": 0
+    },
+    "vehicle-003": {
+      "observations": 349,
+      "missing": 0,
+      "stale": 0,
+      "dropped": 0
+    }
+  },
+  "maxWallLagSeconds": 0.054
+}

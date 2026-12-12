@@ -1,0 +1,61 @@
+{
+ "windows": [
+  {
+   "vehicle": "vehicle-002",
+   "event": "INJECTED",
+   "frames": [
+    585,
+    886
+   ],
+   "observations": 301,
+   "expected": {
+    "distanceMeters": 26.132,
+    "stateFrame": 584,
+    "sensorAvailable": true,
+    "placedAheadMeters": 30.0,
+    "obstacle": {
+     "x": 109.88,
+     "y": -1.44,
+     "yaw": -89.6
+    },
+    "vehicle": {
+     "x": 109.67,
+     "y": 28.56,
+     "yaw": -89.6
+    }
+   },
+   "min": 3.9738378524780273,
+   "max": 50.0,
+   "warningBand": 16,
+   "criticalBand": 264,
+   "stoppedAt": {
+    "frame": 636,
+    "geometricMeters": 3.717,
+    "measuredMeters": 3.9738378524780273
+   },
+   "first20AfterClear": [
+    50.0,
+    50.0
+   ]
+  }
+ ],
+ "unaffected": {
+  "vehicle-001": {
+   "observations": 799,
+   "unavailable": 0,
+   "readingsAtOrBelow5m": 0,
+   "minDistance": 16.015771865844727
+  },
+  "vehicle-003": {
+   "observations": 799,
+   "unavailable": 0,
+   "readingsAtOrBelow5m": 0,
+   "minDistance": 11.345067977905273
+  }
+ },
+ "publisher": {
+  "vehicle-001": "799/799",
+  "vehicle-002": "799/799",
+  "vehicle-003": "799/799"
+ }
+}

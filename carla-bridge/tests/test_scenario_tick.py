@@ -26,6 +26,12 @@ class FakeScenarioWorld:
     def __init__(self):
         self.props = set()
 
+    def advance(self, frame, seconds):
+        return []
+
+    def active(self, vid):
+        return vid in self.props
+
     def apply(self, vid, action, trigger, ids, frame, seconds):
         if action == "INJECT_SCENARIO":
             self.props.add(vid)
@@ -117,3 +123,57 @@ def test_timeline_step_ground_truth_waits_for_the_verified_tick():
         apply_and_tick(world, FakeScenarioWorld(), {}, [step],
                        types.SimpleNamespace(write=truth.append), FRAME, 50.0)
     assert truth == []
+
+
+class ConfirmingWorld(FakeScenarioWorld):
+    def __init__(self):
+        super().__init__()
+        self.confirmed, self.settled = [], []
+
+    def apply(self, vid, action, trigger, ids, frame, seconds):
+        self.props.add(vid)
+        return True, json.dumps({"vehicleId": vid, "event": "INJECTED"})
+
+    def confirm(self, vid, event):
+        self.confirmed.append((vid, event))
+
+    def settle_reactions(self, verified, discard=frozenset()):
+        self.settled.append((verified, set(discard)))
+
+
+class PlainWorld:
+    def __init__(self, frame=FRAME, fails=False):
+        self.frame, self.fails = frame, fails
+
+    def tick(self):
+        if self.fails:
+            raise RuntimeError("simulator time-out")
+        return self.frame
+
+
+@pytest.mark.parametrize("world,written", [(PlainWorld(), True), (PlainWorld(frame=FRAME + 1), False),
+                                           (PlainWorld(fails=True), False)])
+def test_vehicle_events_and_inject_confirmation_wait_for_the_verified_tick(world, written):
+    step = types.SimpleNamespace(vehicle_id="vehicle-002", action="INJECT_SCENARIO")
+    scenario_world, truth = ConfirmingWorld(), []
+    braking = json.dumps({"vehicleId": "vehicle-001", "event": "BRAKING"})
+    try:
+        apply_and_tick(world, scenario_world, {}, [step], types.SimpleNamespace(write=truth.append),
+                       FRAME, 50.0, vehicle_lines=[braking])
+    except RuntimeError:
+        pass
+    assert (len(truth) == 2) is written and (braking in truth) is written
+    assert scenario_world.confirmed == ([("vehicle-002", "INJECTED")] if written else [])
+    assert [v for v, _ in scenario_world.settled] == [written]   # kept only after a verified tick
+
+
+
+def test_reactions_of_a_vehicle_changed_on_the_same_tick_are_dropped():
+    step = types.SimpleNamespace(vehicle_id="vehicle-002", action="CLEAR_SCENARIO")
+    scenario_world, truth = ConfirmingWorld(), []
+    braking_002 = json.dumps({"vehicleId": "vehicle-002", "event": "BRAKING"})
+    braking_001 = json.dumps({"vehicleId": "vehicle-001", "event": "BRAKING"})
+    apply_and_tick(PlainWorld(), scenario_world, {}, [step], types.SimpleNamespace(write=truth.append),
+                   FRAME, 50.0, vehicle_lines=[braking_002, braking_001])
+    assert braking_001 in truth and braking_002 not in truth   # the change overrode that reaction
+    assert scenario_world.settled == [(True, {"vehicle-002"})]

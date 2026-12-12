@@ -25,3 +25,13 @@ def test_replay_passes_the_original_per_vehicle_manifest():
     checker.replay(manifest, {"vehicle-001": [], "vehicle-002": []}, publisher=Recorder)
     assert [m is manifest for _, m in seen] == [True, True]
     assert all("sessionId" not in m for _, m in seen)  # no shared session injected
+
+
+def test_a_change_recorded_again_after_an_unverified_tick_is_one_window():
+    truth = [{"vehicleId": "vehicle-002", "event": "INJECTED", "frame": 10},
+             {"vehicleId": "vehicle-002", "event": "INJECTED", "frame": 12},   # retry, re-recorded
+             {"vehicleId": "vehicle-001", "event": "INJECTED", "frame": 13},
+             {"vehicleId": "vehicle-002", "event": "CLEARED", "frame": 20}]
+    windows = checker.windows_of(truth)
+    assert [(w["vehicleId"], w["frame"], end) for w, end in windows] == [
+        ("vehicle-002", 10, 20), ("vehicle-001", 13, 10**12)]
